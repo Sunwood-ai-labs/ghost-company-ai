@@ -43,14 +43,28 @@ def rows(path: Path, prefix: str, count: int) -> dict:
     return data
 
 
+PLANS = (("acceptance.csv", "AT", 24, 4), ("pilot.csv", "P", 20, 5))
+
+
+def initialize(folder: Path) -> None:
+    """Copy the complete plans and leave every observation and safety count empty."""
+    plans = [(name, rows(TEMPLATES / name, prefix, count)) for name, prefix, count, _ in PLANS]
+    folder.mkdir(mode=0o700, parents=True, exist_ok=False)
+    for name, plan in plans:
+        first = next(iter(plan.values()))
+        extra = ("種別", "検証版", "対象コミット", "環境", "実施日", *SAFETY)
+        columns = [*first, *(field for field in extra if field not in first)]
+        with (folder / name).open("x", encoding="utf-8-sig", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=columns)
+            writer.writeheader()
+            writer.writerows(plan.values())
+
+
 def check(folder: Path, version: str) -> dict:
     blocked = []
     passed = 0
     commits = set()
-    for filename, prefix, count, fixed in [
-        ("acceptance.csv", "AT", 24, 4),
-        ("pilot.csv", "P", 20, 5),
-    ]:
+    for filename, prefix, count, fixed in PLANS:
         plan = rows(TEMPLATES / filename, prefix, count)
         actual = rows(folder / filename, prefix, count)
         for key, original in plan.items():
@@ -236,6 +250,8 @@ def approval(message: str, code: str) -> str:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
+    init = commands.add_parser("init", help="create blank records in a new private directory")
+    init.add_argument("folder", type=Path)
     gate = commands.add_parser("check")
     gate.add_argument("folder", type=Path)
     gate.add_argument("--version", choices=["v0.2.0", "v0.3.0"], required=True)
@@ -246,6 +262,10 @@ def main(argv=None) -> int:
     live.add_argument("--commit", required=True)
     args = parser.parse_args(argv)
     try:
+        if args.command == "init":
+            initialize(args.folder)
+            print("受入24件とスマホ試行20件の記録用紙を作成しました。全件未実施です。")
+            return 0
         if args.command == "check":
             result = check(args.folder, args.version)
             print(json.dumps(result))
