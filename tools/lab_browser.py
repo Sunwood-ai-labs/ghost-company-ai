@@ -160,12 +160,29 @@ async def exercise(root, tls, pin):
                         path = "/page" if restart else "/login/" + key
                         response = await page.goto(base + path)
                         check(response and response.ok and visits == [(path, expected)])
-                        check(await page.evaluate("localStorage.getItem('marker')") == expected)
+                        marker = await page.evaluate("localStorage.getItem('marker')")
+                        if marker != expected:
+                            print(
+                                f"AT-12 marker mismatch profile={key} restart={restart}"
+                                f" missing={marker is None}",
+                                flush=True,
+                            )
+                        check(marker == expected)
                         if not restart:
                             await page.evaluate("v => localStorage.setItem('marker', v)", account)
                             check(await page.evaluate("localStorage.getItem('marker')") == account)
                             await page.goto(base + "/page")
                             check(visits[-1] == ("/page", account))
+                            # The login UI closes its tab before the persistent context.
+                            # Check visibility in a second renderer, then follow that order.
+                            witness = await ctx.new_page()
+                            await witness.goto(base + "/page")
+                            check(visits[-1] == ("/page", account))
+                            check(
+                                await witness.evaluate("localStorage.getItem('marker')") == account
+                            )
+                            await page.close()
+                            await witness.close()
             print("AT-12: independent sessions and public reset passed", flush=True)
 
             async def grant(key):

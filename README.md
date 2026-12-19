@@ -6,18 +6,32 @@
 
 Mattermost の本人 DM から、自分のマシンに調査や開発を頼めます。Bot が実行予定の Python を全文で返すので、対象ファイルと処理を読んでから、その場で承認・拒否できます。進捗と結果も元のスレッドに届きます。
 
-**開発版 0.3.0.dev0**　[導入前の確認](docs/isolation.md) · [検証結果と未確認項目](docs/verification.md) · [検証の記録方法](docs/acceptance.md) · [公開中の開発履歴](https://github.com/Sunwood-ai-labs/ghost-company-ai/commits/develop/) · [Git Flow](CONTRIBUTING.md)
+**v0.1.0**　[変更点](docs/releases/v0.1.0.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [検証記録](docs/verification.md)
+
+## 使い方を選ぶ
+
+| やりたいこと | 最初に開く場所 | 必要なもの |
+| --- | --- | --- |
+| 承認の前後で何が変わるか試す | [ローカルデモ](#まずは手元で試す) | Python 3.11 以上、Git |
+| スマホのチャットから依頼する | [本人 DM での起動](#本人の-dm-から動かす) | Linux、Docker、専用 Bot、モデル |
+| 登録したページを質問する | [ブラウザの分離と共有設定](docs/browser.md) | Chromium、個人用ページには別の OS ユーザーも必要 |
+| 調査、修正、検査を順に頼む | [3人構成](#3人で修正案を作る) | 専用 Git リポジトリ、名簿、検査の定義 |
+| Ghost Bot の人格や記憶を確認する | [手元での管理](#ghost-bot-を管理する) | The Harness の専用環境 |
+| 他のツールとの違いを知る | [Ghost Bot 65項目](docs/ghost-bot-audit.md) · [M3 Code 74項目](docs/m3-code-audit.md) · [追加機能](docs/coverage.md) | 比較開始時点と各版の差を併記 |
+
+この版は本人と専用 Bot の DM で依頼を受けます。グループや公開チャンネルへの投稿では作業を開始しません。通常版の配布と、本人による [スマートフォン20課題の受入判定](docs/acceptance.md) は別に管理しています。
 
 ## まずは手元で試す
 
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
+ghostco --version
 ghostco demo --output ../ghostco-demo
 cat ../ghostco-demo/hello.txt
 ```
@@ -26,10 +40,11 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\ghostco.exe --version
 .\.venv\Scripts\ghostco.exe demo --output ..\ghostco-demo
 Get-Content -Encoding utf8 ..\ghostco-demo\hello.txt
 ```
@@ -40,6 +55,14 @@ Get-Content -Encoding utf8 ..\ghostco-demo\hello.txt
 ## 本人の DM から動かす
 
 最初は、破棄できる Linux 環境で試してください。専用の Mattermost Bot、その Bot と1対1で話す本人のユーザー ID、ローカルの Docker Engine、Chat Completions 対応モデルを用意します。受信プロセスは Mattermost に外向きに接続します。インターネットから受信するためのポート開放は不要です。
+
+| 設定 | 指定方法 |
+| --- | --- |
+| `GHOSTCO_HOME` | 台帳・設定・成果物の専用ディレクトリ。Linux は所有者のみアクセス可。新規環境の既定は `~/.ghostco` |
+| `GHOSTCO_WORKSPACE` | 実行対象だけを置いた既存ディレクトリの絶対パス。保存先と重ねない |
+| `MM_URL` | Mattermost の HTTPS サイト。`/api/v4` を付けない。HTTP はループバック限定 |
+| `MM_OWNER_ID` | 本人のユーザー ID。表示名やメールアドレスは不可 |
+| `MM_BOT_TOKEN` | 専用 Bot のトークン。対話端末なら省略して起動時に非表示入力する。サービス起動時は秘密管理から渡す |
 
 1. **実行先を決める**　既存のプロジェクトから離れた、新しい作業先を作ります。通常実行はネットワークを切った Linux コンテナを使います。イメージは事前に取得してください。
 2. **モデルを登録する**　下は同じマシンで Ollama が稼働し、`qwen2.5:3b` を取得済みの場合です。`setup` は設定を保存します。接続確認は最初の依頼時です。
@@ -107,6 +130,30 @@ ghostco serve --roster /path/to/roster.json --checks /path/to/checks.json
 
 QA には開発時とは別の承認が必要です。差し戻しは1回、合計5工程まで。最終報告にあるジョブ番号と提出版を使い、`ghostco review "$JOB_ID" "$PATCH_REF"` で [手元の差分と検証記録](docs/workflow.md) を読めます。元の作業ツリーへの反映、マージ、公開、本番反映は自動で行いません。
 
+## Ghost Bot を管理する
+
+[専用環境の導入手順](docs/upstream.md) に従い、`GHOSTCO_HARNESS_VENV` を設定します。The Harness 0.93.0 と agent 0.7.0 を使います。通常の DM やデモには不要です。
+
+```sh
+ghostco ghost --help
+ghostco ghost list --json
+ghostco agent about --identity sora
+```
+
+`sora` は作成済みの人格 ID に置き換えます。`new`、`use`、`list`、`about`、`card`、`memory`、`usage`、`doctor` の8操作を管理端末から呼び出せます。記憶やカードには個人情報が含まれ得ます。チャットで管理コマンドを実行する機能はありません。この選択は3人の社員名簿とは独立しています。
+
+## 困ったとき
+
+| 症状 | まず確認すること |
+| --- | --- |
+| 依頼に反応しない | Bot 専用アカウントとの1対1の DM、`MM_OWNER_ID`、新規投稿、接続先を確認。編集や再配送では開始しない |
+| 承認できない | 本人の同じスレッドで、最新の8桁の番号と期限を確認。過去の番号、他の依頼、別工程では無効 |
+| `UNKNOWN` のまま | 同じスレッドで `!status`。ホスト記録と照合できるまで実行を保留。[中断時の照合](docs/isolation.md#中断後の照合) |
+| Docker で書けない | イメージ、専用ディレクトリの ACL、UID 65534 の権限を確認。QA のコピーは読み取り専用 |
+| 資料を読めない | `ghostco panel` で本人確認・共有設定を見直し、閲覧用スレッドで `!check`。初期状態は共有オフ |
+| 担当の割り当てが保留される | 名簿の3担当、許可した操作、基準コミット、検査ファイルの場所を確認。[名簿と提出版](docs/team.md) |
+| 旧設定と衝突する | 旧プロセスを停止し、保存先を明示。コピーで [移行と復元](docs/migration.md) を確認 |
+
 ## 運用上の注意
 
 - **送信範囲**　DM は Mattermost に残り得ます。依頼、実行出力、共有を許可したページ本文は設定したモデルに渡ります。外部モデルには HTTPS と `--key-env MY_MODEL_API_KEY` のような環境変数名を使います。キーの値を設定ファイルやコマンドに書かないでください。
@@ -117,12 +164,13 @@ QA には開発時とは別の承認が必要です。差し戻しは1回、合�
 
 ```sh
 python -m pip install '.[test,browser]'
-python -m unittest discover -s tests -v
+python -m pytest -q tests
+python -m tools.check_docs --tag v0.1.0
 ruff check src tests tools
 ```
 
 [本人 DM の通信](docs/lab.md) · [実モデルと Docker](docs/inference-lab.md) · [Chromium と HTTPS](docs/browser-lab.md) · [Linux の権限分離](docs/broker-lab.md) · [受け渡しの仕様](docs/team.md)
 
-[検証ワークフロー](.github/workflows/verify.yml) は使い捨ての Ubuntu で手動実行します。リリースには別途、[受入試験とスマートフォン試行](docs/acceptance.md) の実測が必要です。公開中の `develop` は開発用で、正式リリースはまだありません。
+[検証ワークフロー](.github/workflows/verify.yml) は使い捨ての Ubuntu で手動実行します。ローカルでスキップした試験、使い捨て環境で観測した結果、本人の [受入試験とスマートフォン試行](docs/acceptance.md) は分けて記録します。
 
-[MIT License](LICENSE)
+変更は [develop](https://github.com/Sunwood-ai-labs/ghost-company-ai/commits/develop/) で公開し、[Git Flow](CONTRIBUTING.md) に沿って検証した版を `main` でタグ付けします。[すべてのリリース](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases) · [MIT License](LICENSE)
