@@ -331,8 +331,19 @@ class Router:
         return details
 
     async def _stop(self, run: Run, *, notify=True):
+        if notify and self.ledger.get(run.job_id).state in {
+            "DONE",
+            "FAILED",
+            "CANCELLED",
+            "EXPIRED",
+        }:
+            # A completed job can still be sending its final report.
+            return await self.reply(run.scope, self.status(run.scope))
         run.stopping = True
         job = self.ledger.stop(run.job_id)
+        if run.task and not run.task.done():
+            # Cancel now so a slow receipt cannot prolong execution or inference.
+            run.task.cancel()
         if notify:
             await self.reply(run.scope, "停止の依頼を受け付けました。終了を確認しています。")
         if job.run_id and job.state == "UNKNOWN":
@@ -341,8 +352,7 @@ class Router:
                 self.ledger.reconcile(
                     run.job_id, job.run_id, "CANCELLED" if result.state == "DONE" else result.state
                 )
-        if run.task and not run.task.done():
-            run.task.cancel()
+        if run.task:
             await asyncio.gather(run.task, return_exceptions=True)
         self.active = None
         if notify:

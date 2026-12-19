@@ -162,3 +162,59 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         await self.router.active.task
         self.model.propose.assert_not_called()
         self.assertIn("FAILED", self.dm.sent[-1][1])
+
+    async def test_stop_during_result_delivery_preserves_success(self):
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        send = self.dm.send
+
+        async def delayed(channel, root, text, **options):
+            if text.startswith("DONE　J-"):
+                entered.set()
+                await asyncio.wait_for(release.wait(), 4)
+            await send(channel, root, text, **options)
+
+        self.dm.send = delayed
+        await self.start()
+        await self.send("vote", "!approve " + self.ticket)
+        await asyncio.wait_for(entered.wait(), 3)
+        try:
+            await self.send("stop", "!stop")
+            self.assertIn("DONE", self.dm.sent[-1][1])
+            self.assertFalse(self.task.cancelled())
+        finally:
+            release.set()
+        await asyncio.wait_for(self.task, 3)
+        self.assertEqual(self.ledger.latest(self.scope).delivery_kind, "result")
+        self.assertIn("report", self.dm.sent[-1][1])
+
+    async def test_slow_stop_receipt_does_not_delay_host_interrupt(self):
+        # The active process stays inside our own disposable test workspace.
+        self.model.propose.side_effect = [
+            Proposal("待機", self.proposal.code + "\nimport time\ntime.sleep(8)")
+        ]
+        await self.start()
+        await self.send("vote", "!approve " + self.ticket)
+        for _ in range(100):
+            if self.path.exists():
+                break
+            await asyncio.sleep(0.02)
+        self.assertTrue(self.path.exists())
+        run_id = self.ledger.latest(self.scope).run_id
+        send = self.dm.send
+        observed = []
+
+        async def delayed(channel, root, text, **options):
+            if "受け付けました" in text:
+                for _ in range(45):
+                    if self.host.lookup(run_id).state != "UNKNOWN":
+                        break
+                    await asyncio.sleep(0.025)
+                observed.append(self.host.lookup(run_id).state)
+            await send(channel, root, text, **options)
+
+        self.dm.send = delayed
+        await self.send("stop", "!stop")
+        self.assertEqual(observed, ["CANCELLED"])
+        self.assertIn("受け付け", self.dm.sent[-2][1])
+        self.assertIn("CANCELLED", self.dm.sent[-1][1])
