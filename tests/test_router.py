@@ -3,7 +3,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from ghostco.config import Settings
 from ghostco.host import Host
@@ -80,6 +80,15 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("example", self.model.propose.call_args.kwargs["changes"])
         await self.send("private", "!status", "wrong")
         self.assertNotIn("example", self.dm.sent[-1][1])
+
+    async def test_chat_does_not_dispatch_local_ghost_commands(self):
+        self.model.propose.side_effect = [Proposal("説明だけ")]
+        with patch("ghostco.upstream.main") as manage:
+            await self.send("root", "ghostco ghost memory --identity sample")
+            await asyncio.wait_for(self.router.active.task, 3)
+            manage.assert_not_called()
+            self.model.propose.assert_awaited_once()
+            self.assertFalse(self.path.exists())
 
     async def test_reject(self):
         await self.start()

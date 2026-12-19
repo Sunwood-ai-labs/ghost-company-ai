@@ -35,7 +35,7 @@ jobs:
           sudo -n env -i PATH=/usr/bin:/bin timeout -k 3s 35s "$(command -v python)" -B -m tools.lab_broker --disposable-ubuntu
           ghostco demo
           nekoshift --version
-          GHOSTCO_BROWSER_CHANNEL=chrome GHOSTCO_TEST_DOCKER=1 GHOSTCO_TEST_PYTEST=1 GHOSTCO_TEST_CHROMIUM=1 python -m unittest discover -s tests -v
+          GHOSTCO_BROWSER_CHANNEL=chrome GHOSTCO_TEST_DOCKER=1 GHOSTCO_TEST_PYTEST=1 GHOSTCO_TEST_CHROMIUM=1 python -m pytest -q tests
       - if: matrix.suite == 'transport'
         run: python -m tools.lab_mattermost
       - if: matrix.suite == 'inference'
