@@ -1,5 +1,7 @@
 # Ghost Bot の機能と Ghost Company 基準版の対応
 
+> これ以降に追加された機能は [版ごとの差分](coverage.md) で確認できます。
+
 The Harness v0.93.0 の [Ghost Bot 概説](https://github.com/EvolvingLMMs-Lab/the-harness/blob/92b71df667a90050b459d26f0abfa158da6bd160/packages/agent/README.md)・[コマンド一覧](https://github.com/EvolvingLMMs-Lab/the-harness/blob/92b71df667a90050b459d26f0abfa158da6bd160/packages/agent/commands.toml)・[実装](https://github.com/EvolvingLMMs-Lab/the-harness/blob/92b71df667a90050b459d26f0abfa158da6bd160/packages/agent/harness_agent/cli.py) と、Ghost Company [303b7b4](https://github.com/Sunwood-ai-labs/ghost-company-ai/tree/303b7b43ca3397b534c76a61d3efa36d043c9fbc) のコードとテストを照合した。基準版より後の変更は含めていない。
 
 **CEOがグループで社員を呼ぶ場面**では、原典の Commons に所有者と複数のBotが参加し、全員宛てや個別宛てを識別できる。「CEO」はここでの利用例で、専用の権限や全員の応答を保証するものではない。基準版は本人とBotのDMだけを受け付ける。チームモードでは一つの依頼が調査、開発、品質確認の順に進む。社員が同じ部屋で会話する機能は含まれない。
