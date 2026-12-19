@@ -15,10 +15,16 @@ from .host import IMAGE, PYTEST_IMAGE, Host
 from .ledger import Ledger
 from .mattermost import Mattermost
 from .model import Model, ModelConfig
+from .office import Office
 from .router import Router
 
 
-async def serve(settings: Settings, team: tuple[Path, Path] | None, image: str = IMAGE):
+async def serve(
+    settings: Settings,
+    team: tuple[Path, Path] | None,
+    image: str = IMAGE,
+    office_path: Path | None = None,
+):
     with instance_lock(settings.home, settings.workspace):
         if team:
             from .team import Roster, RosterError
@@ -37,9 +43,16 @@ async def serve(settings: Settings, team: tuple[Path, Path] | None, image: str =
         ledger = Ledger(settings.ledger)
         ledger.import_posts(settings.site, settings.owner, received)
         ledger.recover()
-        transport = Mattermost(settings.site, settings.owner, settings.token)
+        office = None
+        if office_path is not None:
+            if not team or office_path.resolve(strict=True).is_relative_to(settings.workspace):
+                raise ValueError("部屋の設定は3人構成で、作業先の外に置いてください。")
+            office = Office.load(office_path, ledger, settings.site, settings.owner)
+        transport = Mattermost(
+            settings.site, settings.owner, settings.token, rooms=office.rooms if office else None
+        )
         host = Host(settings.home / "host", image=image)
-        router = Router(settings, ledger, host, model, transport, team=team)
+        router = Router(settings, ledger, host, model, transport, team=team, office=office)
         try:
             print("Ghost Company　専用Botで接続を開始します。", flush=True)
             await transport.serve(router.handle)
@@ -50,7 +63,9 @@ async def serve(settings: Settings, team: tuple[Path, Path] | None, image: str =
 
 
 def parser():
-    cli = argparse.ArgumentParser(description="Ghost Company | Mattermost 本人DMからの承認付き作業")
+    cli = argparse.ArgumentParser(
+        description="Ghost Company | Mattermost から依頼し、本人 DM で実行を承認"
+    )
     cli.add_argument(
         "--version", action="version", version="Ghost Company " + version("ghost-company-ai")
     )
@@ -71,6 +86,9 @@ def parser():
     )
     service.add_argument("--roster", type=Path)
     service.add_argument("--checks", type=Path)
+    service.add_argument(
+        "--office", type=Path, metavar="ROOMS", help="CEO が依頼できる部屋の設定。3人構成でのみ有効"
+    )
     review_cmd = cmd.add_parser("review", help="提出された修正案とQA結果をローカルで確認")
     review_cmd.add_argument("job")
     review_cmd.add_argument("patch")
@@ -119,9 +137,11 @@ def main():
         elif args.command == "serve":
             if bool(args.roster) != bool(args.checks):
                 raise ValueError("3人構成では --roster と --checks の両方を指定してください。")
+            if args.office and not args.roster:
+                raise ValueError("--office には --roster と --checks が必要です。")
             team = (args.roster, args.checks) if args.roster else None
             image = PYTEST_IMAGE if args.runtime == "pytest" else IMAGE
-            asyncio.run(serve(Settings.environment(), team, image))
+            asyncio.run(serve(Settings.environment(), team, image, args.office))
         elif args.command == "review":
             from .review import review
 

@@ -48,7 +48,7 @@ def command(text: str, bot_name: str) -> tuple[str, str] | None:
         return text[1:].lower(), ""
     roles = set()
     direct = re.match(r"^!(team|dev|research|qa)(?:\s+|$)", text, re.IGNORECASE)
-    japanese = re.match(r"^(?:みんな|全員)(?:へ)?[、,：:\s]+", text)
+    japanese = re.match(r"^(?:(?:みんな|全員)(?:へ)?[、,：:\s]+|指示[:：]\s*)", text)
     if direct or japanese:
         roles.add(direct[1].lower() if direct else "team")
         text = text[(direct or japanese).end() :].strip()
