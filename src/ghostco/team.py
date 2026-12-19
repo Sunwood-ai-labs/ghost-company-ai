@@ -330,7 +330,7 @@ class TeamCase:
         for ref, raw in self._records.items():
             path = self.directory / (ref + ".json")
             _require(not path.is_symlink() and path.is_file() and path.read_bytes() == raw)
-        if self._work is not None and self.step in (2, 4):
+        if self._work is not None and self.step in (0, 2, 4):
             self._verified_qa = False
             _require(_read(self._work) == self._candidate)
             self._verified_qa = True
@@ -398,9 +398,10 @@ class TeamCase:
         self._expect(0)
         return self._advance("R", summary, checks)
 
-    def _copy(self) -> Path:
+    def _copy(self, *, baseline=False) -> Path:
         if self._work is None:
-            root = Path(tempfile.mkdtemp(dir=self.directory, prefix=_ROUTE[self.step] + "-"))
+            role = "QA" if baseline else _ROUTE[self.step]
+            root = Path(tempfile.mkdtemp(dir=self.directory, prefix=role + "-"))
             for name, content in self._candidate.items():
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -432,6 +433,12 @@ class TeamCase:
         ref = self._advance("P", summary, checks, changed=_encoded(changed), deleted=deleted)
         self._candidate = {n: b for n, b in self._base.items() if n not in deleted} | changed
         return ref
+
+    def baseline_workspace(self) -> Path:
+        """Read-only input for a QA-only request. No submitted patch is implied."""
+        self._expect(0)
+        self.roster.employee("QA")
+        return self._copy(baseline=True)
 
     def qa_workspace(self) -> Path:
         self._expect(2, 4)

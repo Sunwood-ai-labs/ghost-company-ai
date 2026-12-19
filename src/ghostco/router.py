@@ -1,4 +1,4 @@
-"""Route one trusted owner DM at a time. Only this process can authorize a host request."""
+"""Route one trusted owner request at a time. Only this process can authorize a host request."""
 
 from __future__ import annotations
 
@@ -18,8 +18,15 @@ from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
 from .model import Model, ModelError, NextStep, Proposal, exact_source
+from .office import HELP as OFFICE_HELP
+from .office import LABEL, MEMBERS, Office, command
 from .team import RosterError, progress
 
+_STAGES = {
+    "Research": "**Research**　登録資料を調べています。",
+    "Dev": "**Dev**　作業コピーで修正案を作ります。",
+    "QA": "**QA**　読み取り専用コピーで検査します。",
+}
 HELP = """新規 DM に依頼を書き、返信で追記できます。
 !approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
 !status　直近の状態を確認　!stop　作業を停止
@@ -52,7 +59,8 @@ class Pending:
 
 
 class Run:
-    def __init__(self, router: Router, scope: Scope, job: Job):
+    def __init__(self, router: Router, scope: Scope, job: Job, assignment: str = ""):
+        self.assignment = assignment
         self.router, self.scope, self.job_id = router, scope, job.job_id
         self.home, self.workspace = router.settings.home, router.settings.workspace
         self.case_id = (
@@ -73,9 +81,30 @@ class Run:
             raise Halt("EXPIRED", "依頼の期限に達しました。")
         return left
 
+    async def guard_room(self):
+        if self.assignment and not await self.router.room_valid(self.scope):
+            raise Halt(
+                "FAILED", "依頼元の部屋・メンバー・親投稿を再確認できません。作業を中止しました。"
+            )
+
     async def say(self, text: str, kind="progress"):
         ok = await self.router.reply(self.scope, text, approval=kind == "approval")
         self.router.ledger.delivery(self.job_id, kind, ok)
+        if self.assignment:
+            if kind == "received" and not ok:
+                raise Halt("FAILED", "専用DMに配信できませんでした。")
+            if kind == "progress":
+                # Never pass model output, approval material or literal workspace data to a room.
+                role = text.partition(" が")[0]
+                if role in _STAGES:
+                    await self.guard_room()
+                    await self.router.notice(self.scope, _STAGES[role])
+            if kind in ("stop", "result"):
+                state = self.router.ledger.get(self.job_id).state
+                suffix = (
+                    "詳細はCEOのDMで確認できます。" if ok else "CEOのDMへの配信を確認できません。"
+                )
+                await self.router.notice(self.scope, f"**{LABEL[state]}**　{suffix}")
         if not ok and kind == "approval":
             raise Halt("FAILED", "承認依頼を配信できず、実行を中止しました。")
 
@@ -96,6 +125,7 @@ class Run:
 
     async def propose(self, instructions, messages, **options):
         self.time_left()
+        await self.guard_room()
         self.router.ledger.reserve_call(self.job_id)
         if self.router.host.image == PYTEST_IMAGE:
             instructions += "\n実行環境は Python 3.12 と pytest。pytest.main で対象を絞り、終了コードと件数を確認。無関係な拡張機能の追加・取得は禁止。"
@@ -105,10 +135,12 @@ class Run:
 
     async def _answer(self, question, body):
         self.time_left()
+        await self.guard_room()
         self.router.ledger.reserve_call(self.job_id)
         return await self.router.model.read(question, body)
 
     async def research(self, profile_id, question):
+        await self.guard_room()
         selection = await asyncio.to_thread(self.router.browser.select, profile_id)
         return await self.router.browser.ask(selection, question, self._answer)
 
@@ -141,6 +173,7 @@ class Run:
         verify: Callable[[], None] | None = None,
     ) -> Result | None:
         self.time_left()
+        await self.guard_room()
         code = proposal.code
         if not code:
             raise ValueError("実行コードがありません。")
@@ -169,6 +202,8 @@ class Run:
                 f"期限は発行から最大300秒です。\n!approve {token}\n!reject {token}",
                 "approval",
             )
+            if self.assignment:
+                await self.router.notice(self.scope, "**承認待ち**　CEOのDMに実行案を送りました。")
             try:
                 allowed = await asyncio.wait_for(wait.choice, max(0, expiry - db.clock()))
             except TimeoutError:
@@ -176,6 +211,7 @@ class Run:
             if not allowed:
                 await self.say("拒否を受け付けました。提示したコードは実行しません。")
                 return None
+            await self.guard_room()
             if verify:
                 verify()
             left = self.time_left()
@@ -272,7 +308,10 @@ class Run:
             )
             return "DONE", answer
         if self.router.team:
-            from .workflow import run_team
+            from .workflow import run_special, run_team
+
+            if self.assignment in {"research", "qa"}:
+                return await run_special(self, text, *self.router.team, self.assignment)
 
             return await run_team(self, text, *self.router.team)
         return await self.single(conversation, text)
@@ -282,6 +321,9 @@ class Run:
         try:
             db.begin(self.job_id)
             async with asyncio.timeout(self.time_left()):
+                if self.assignment:
+                    await self.guard_room()
+                    await self.router.connect_topic(self.scope)
                 await self.say(
                     f"受付　{self.case_id} / J-{self.job_id}\n!status で経過を確認できます。",
                     "received",
@@ -314,7 +356,11 @@ class Run:
         job = db.finish(self.job_id, state)
         if job.state == "EXPIRED":
             report = "期限または処理上限に達しました。残りの処理は続行しません。"
-            if self.router.team and conversation.selection is None:
+            if (
+                self.router.team
+                and self.assignment in {"", "team"}
+                and conversation.selection is None
+            ):
                 report += "\n" + progress(db.artifacts(self.job_id), job.step)
         if self.changes and self.changes not in report:
             report += "\n" + self.changes
@@ -332,17 +378,53 @@ class Router:
         *,
         browser: Browser | None = None,
         team: tuple[Path, Path] | None = None,
+        office: Office | None = None,
     ):
         self.settings, self.ledger, self.host = settings, ledger, host
         self.model, self.transport = model, transport
         self.browser = browser or Browser(settings.home)
-        self.team = team
+        self.team, self.office = team, office
+        if office:
+            if not team or settings.site != office.site or settings.owner != office.owner:
+                raise ValueError("オフィスの名簿とサイト設定を確認してください。")
+            office.restore(transport)
         self.threads: OrderedDict[Scope, Conversation] = OrderedDict()
         self.active: Run | None = None
 
+    async def room_valid(self, scope: Scope) -> bool:
+        try:
+            return bool(
+                self.office
+                and scope.channel in self.office.rooms
+                and await self.transport.validate_room(scope.channel, scope.root)
+            )
+        except (RuntimeError, OSError, ValueError):
+            return False
+
+    async def connect_topic(self, scope: Scope) -> None:
+        if not self.office:
+            raise ValueError("部屋が登録されていません。")
+        if not self.office.private(scope):
+            direct = await self.transport.open_topic(
+                "グループで依頼した作業です。\nこのスレッドで承認・拒否してください。\n!status で確認　!stop で停止"
+            )
+            self.office.bind(scope, *direct)
+
+    async def notice(self, scope: Scope, text: str):
+        try:
+            await self.transport.announce(scope.channel, scope.root, text)
+        except (RuntimeError, OSError, ValueError):
+            # Never redirect a failed group notice to another room.
+            return
+
     async def reply(self, scope: Scope, text: str, *, approval: bool = False) -> bool:
         try:
-            await self.transport.send(scope.channel, scope.root, text, approval=approval)
+            target = (scope.channel, scope.root)
+            if self.office and scope.channel in self.office.rooms:
+                target = self.office.private(scope)
+                if not target:
+                    return False
+            await self.transport.send(*target, text, approval=approval)
             return True
         except (RuntimeError, OSError, ValueError):
             return False
@@ -416,9 +498,70 @@ class Router:
         if self.active:
             await self._stop(self.active, notify=False)
 
+    async def handle_office(self, scope: Scope, post: Post):
+        if not self.office or scope.channel not in self.office.rooms:
+            return
+        parsed = command(post.text, self.transport.bot_name)
+        if not parsed:
+            return
+        action, text = parsed
+        if not await self.room_valid(scope):
+            return
+        current = self.active
+        if (
+            action in {"team", "research", "qa"}
+            and not current
+            and not self.office.paused(scope.channel)
+        ):
+            return await self.accept(scope, post, text, Conversation(), assignment=action)
+        if not self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+            return
+        if action == "help":
+            message = OFFICE_HELP
+        elif action == "members":
+            message = MEMBERS
+        elif action in ("pause", "resume"):
+            self.office.pause(scope.channel, action == "pause")
+            message = (
+                "この部屋で新しい依頼の受付を停止しました。進行中の作業は元のスレッドで !stop を使えます。"
+                if action == "pause"
+                else "この部屋で依頼の受付を再開しました。"
+            )
+        elif action in ("status", "stop"):
+            if action == "stop" and current and current.scope == scope:
+                return await self._stop(current)
+            job = self.ledger.latest(scope)
+            if not job:
+                message = "このスレッドに依頼はありません。"
+            else:
+                if job.state == "UNKNOWN" and job.run_id:
+                    await self.host.refresh(job.run_id)
+                    self.status(scope)
+                    job = self.ledger.get(job.job_id)
+                message = f"**{LABEL[job.state]}**　詳細はCEOのDMで確認してください。"
+        elif self.office.paused(scope.channel):
+            message = "この部屋の受付は停止中です。!resume で再開できます。"
+        else:
+            message = "別の作業が進行中です。完了後にもう一度依頼してください。"
+        await self.notice(scope, message)
+
     async def handle(self, post: Post):
         scope = Scope(self.settings.site, self.settings.owner, post.channel, post.root)
+        if post.office:
+            return await self.handle_office(scope, post)
+        if self.office and post.channel in self.office.rooms:
+            return
+        source = self.office.source(post.channel, post.root) if self.office else None
         text = post.text.strip()
+        if source:
+            scope = source
+            if text not in ("!status", "!stop") and not _VOTE.fullmatch(text):
+                if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                    await self.reply(
+                        scope,
+                        "ここは承認・拒否・状況確認・停止専用です。新規の依頼は元の部屋から送ってください。",
+                    )
+                return
         run = self.active
         current = run if run and run.scope == scope else None
         conversation = self.threads.get(scope)
@@ -442,6 +585,15 @@ class Router:
                     return await self._stop(current)
                 return await self.reply(scope, self.status(scope))
             if match := _VOTE.fullmatch(text):
+                if (
+                    source
+                    and current
+                    and match[1] == "approve"
+                    and not await self.room_valid(scope)
+                ):
+                    return await self.reply(
+                        scope, "依頼元を再確認できず、承認を保留しました。!stop で取り消せます。"
+                    )
                 if not current or not current.decide(match[2].lower(), match[1] == "approve"):
                     await self.reply(scope, "このスレッドに有効な確認番号がありません。")
                 return
@@ -472,15 +624,24 @@ class Router:
             if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                 await self.reply(scope, "閲覧専用です。!check または !ask を使用してください。")
             return
+        return await self.accept(scope, post, text, conversation or Conversation())
+
+    async def accept(
+        self, scope: Scope, post: Post, text: str, conversation: Conversation, *, assignment=""
+    ):
         try:
             job = self.ledger.receive(scope, post.post_id, str(self.settings.workspace))
         except Busy as error:
+            if assignment:
+                return await self.notice(
+                    scope, "処理中または終了未確認の作業があるため、受付を保留しました。"
+                )
             return await self.reply(scope, str(error))
         if not job:
             return
-        conversation = conversation or Conversation()
-        self._remember(scope, conversation)
-        run = Run(self, scope, job)
+        if not assignment:
+            self._remember(scope, conversation)
+        run = Run(self, scope, job, assignment)
         self.active = run
 
         async def supervise():

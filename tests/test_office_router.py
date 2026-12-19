@@ -1,0 +1,213 @@
+import asyncio
+import json
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock
+
+from ghostco.config import Settings
+from ghostco.host import Host
+from ghostco.ledger import Ledger, Scope
+from ghostco.mattermost import Post
+from ghostco.model import Proposal
+from ghostco.office import Office
+from ghostco.router import Router
+
+
+def fixture(base):
+    repo = base / "repo"
+    repo.mkdir()
+    (repo / "settings.json").write_bytes(b'{"login_timeout_seconds":1}')
+    for args in [["init", "-q"], ["add", "settings.json"], ["commit", "-qm", "fixture"]]:
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Lab",
+                "-c",
+                "user.email=lab@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                *args,
+            ],
+            cwd=repo,
+            timeout=6,
+            check=True,
+            capture_output=True,
+        )
+    examples = Path(__file__).resolve().parents[1] / "examples"
+    return repo, examples / "roster.example.json", examples / "checks.example.json"
+
+
+O, B, C, M, D, R, P = (c * 26 for c in "obcmdrp")
+
+
+class Chat:
+    bot_name = "labrobot"
+
+    def __init__(self):
+        self.private = []
+        self.notices = []
+        self.tickets = asyncio.Queue()
+        self.topics = []
+        self.valid = True
+        self.available = True
+
+    async def open_topic(self, text):
+        if not self.available:
+            raise RuntimeError("DM unavailable")
+        self.trust_topic(D, P)
+        return D, P
+
+    def trust_topic(self, channel, root):
+        self.topics.append((channel, root))
+
+    async def send(self, channel, root, text, *, approval=False):
+        self.private.append((channel, root, text))
+        if approval:
+            self.tickets.put_nowait(re.search(r"!approve ([a-f0-9]{8})", text)[1])
+
+    async def announce(self, channel, root, text):
+        assert channel == C
+        if not self.valid:
+            raise RuntimeError("membership changed")
+        self.notices.append((root, text))
+
+    async def validate_room(self, channel, root):
+        return self.valid and channel == C
+
+
+class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        repo, roster, checks = fixture(base)
+        self.team = (roster, checks)
+        self.cfg = Settings(base / "home", repo, "lab", O, "")
+        self.db = Ledger(self.cfg.ledger)
+        self.host = Host(self.cfg.home / "host", unsafe_local=True)
+        self.addCleanup(self.host.close)
+        path = base / "rooms.json"
+        path.write_text(
+            json.dumps({"rooms": [{"type": "G", "members": [O, B, M], "channel_id": C}]})
+        )
+        self.office = Office.load(path, self.db, "lab", O)
+        self.chat = Chat()
+        self.model = AsyncMock()
+        self.model.propose.return_value = Proposal("private detail", "print('private program')")
+        self.browser = Mock()
+        self.browser.select.return_value = "work"
+        self.browser.ask = AsyncMock(return_value="private research")
+        self.scope = Scope("lab", O, C, R)
+        self.start()
+
+    def start(self):
+        self.router = Router(
+            self.cfg,
+            self.db,
+            self.host,
+            self.model,
+            self.chat,
+            browser=self.browser,
+            team=self.team,
+            office=self.office,
+        )
+        self.addAsyncCleanup(self.router.close)
+
+    async def group(self, command, pid=R, root=R):
+        await self.router.handle(Post(pid, C, root, command, office=True))
+
+    async def dm(self, command, pid, root=P):
+        await self.router.handle(Post(pid, D, root, command))
+
+    async def ticket(self):
+        return await asyncio.wait_for(self.chat.tickets.get(), 4)
+
+    def clean_room(self):
+        public = str(self.chat.notices)
+        for forbidden in [
+            "!approve",
+            "!reject",
+            "private",
+            "settings.json",
+            "LOGIN_TIMEOUT",
+            "python exact",
+            "J-",
+        ]:
+            self.assertNotIn(forbidden, public)
+        self.assertTrue(all((c, p) == (D, P) for c, p, _ in self.chat.private))
+
+    async def test_group_commands_and_rejection(self):
+        await self.group("雑談", "general", "general")
+        self.assertIsNone(self.router.active)
+        self.assertFalse(self.chat.notices)
+        await self.group("@all 修正依頼")
+        task = self.router.active.task
+        token = await self.ticket()
+        self.assertEqual(self.db.latest(self.scope).state, "WAITING")
+        await self.group("!approve " + token, "wrong")
+        await self.dm("!approve " + token, "cross", M)
+        self.chat.private.clear()
+        self.assertEqual(self.db.latest(self.scope).state, "WAITING")
+        await self.group("!status", "status")
+        self.assertIn("承認待ち", self.chat.notices[-1][1])
+        await self.dm("!reject " + token, "reject")
+        await asyncio.wait_for(task, 5)
+        self.assertEqual(self.db.latest(self.scope).state, "FAILED")
+        self.clean_room()
+        self.assertNotIn(token, str(self.chat.notices))
+        await self.group("@all 修正依頼")
+        self.assertIsNone(self.router.active)
+        self.start()
+        await self.dm("!status", "query")
+        self.assertIn("FAILED", self.chat.private[-1][2])
+        self.assertIn((D, P), self.chat.topics)
+
+    async def test_research_private_and_room_pause(self):
+        await self.group("!pause", "pause")
+        await self.group("@Research 資料を調査", "held")
+        self.browser.ask.assert_not_awaited()
+        await self.group("!resume", "resume")
+        await self.group("@Research 資料を調査")
+        await asyncio.wait_for(self.router.active.task, 5)
+        self.assertIn("private research", self.chat.private[-1][-1])
+        self.assertIn("完了", self.chat.notices[-1][1])
+        self.model.propose.assert_not_called()
+        self.clean_room()
+
+    async def test_membership_change_blocks_pending_execution(self):
+        await self.group("@labrobot 修正依頼")
+        ticket = await self.ticket()
+        run = self.router.active
+        self.chat.valid = False
+        await self.dm("!approve " + ticket, "revoked")
+        self.assertNotEqual(self.db.latest(self.scope).state, "RUNNING")
+        await self.dm("!stop", "stop")
+        await asyncio.wait_for(asyncio.gather(run.task, return_exceptions=True), 4)
+        self.assertEqual(self.db.latest(self.scope).state, "CANCELLED")
+        self.clean_room()
+
+    async def test_private_delivery_is_required_before_work(self):
+        self.chat.available = False
+        await self.group("@all 作業依頼")
+        await asyncio.wait_for(self.router.active.task, 4)
+        self.assertEqual(self.db.latest(self.scope).state, "FAILED")
+        self.model.propose.assert_not_called()
+        self.browser.ask.assert_not_called()
+        self.clean_room()
+
+    async def test_qa_never_uses_live_tree_or_model(self):
+        await self.group("@QA 基準版を検査")
+        run = self.router.active
+        t = await self.ticket()
+        req = run.pending.request
+        self.assertTrue(req.readonly)
+        self.assertNotEqual(self.cfg.workspace, req.workspace)
+        self.model.propose.assert_not_called()
+        self.browser.ask.assert_not_called()
+        await self.dm("!reject " + t, "reject")
+        await asyncio.wait_for(run.task, 3)
+        self.clean_room()
