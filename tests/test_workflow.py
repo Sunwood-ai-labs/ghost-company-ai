@@ -1,0 +1,203 @@
+"""Real Git and Python with a scripted model and approval boundary."""
+
+import asyncio
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from test_team import ROSTER
+
+from ghostco.host import Result
+from ghostco.model import Proposal
+from ghostco.workflow import run_team
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples/checks.example.json"
+INSPECT = Proposal("設定を確認", "print(open('settings.json').read())")
+
+
+def edit(value):
+    body = json.dumps({"login_timeout_seconds": value})
+    return Proposal("設定を変更", f"open('settings.json','w').write({body!r})")
+
+
+class Run:
+    job_id = "job"
+    case_id = "case"
+
+    def __init__(self, home):
+        self.home = home
+        self.workspace = home / "project"
+        self.workspace.mkdir()
+        self.step = 1
+        self.roles = []
+        self.histories = []
+        self.executions = []
+        self.approvals = []
+        self.proposals = iter([])
+        self.summary = "待機時間が短い"
+        self.reject_at = None
+        self.before = lambda work, readonly: None
+
+    def advance(self):
+        self.step += 1
+        assert self.step <= 5
+
+    async def say(self, text):
+        self.roles.append(text.split()[0])
+
+    async def research(self, profile_id, question):
+        assert profile_id == "work" and self.step == 1
+        return self.summary
+
+    async def propose(self, instructions, messages):
+        assert self.step in (2, 4)
+        self.histories.append(list(messages))
+        return next(self.proposals)
+
+    async def execute(self, proposal, workspace, context, *, readonly=False, verify=None):
+        self.approvals.append((proposal, workspace, context, readonly))
+        if len(self.approvals) == self.reject_at:
+            return None
+        self.before(workspace, readonly)
+        verify()
+        self.executions.append(self.step)
+        result = await asyncio.to_thread(
+            subprocess.run,
+            check=False,
+            args=[sys.executable, "-I", "-B", "-"],
+            cwd=workspace,
+            text=True,
+            input=proposal.code,
+            capture_output=True,
+            timeout=5,
+        )
+        return Result("DONE" if result.returncode == 0 else "FAILED", result.stdout)
+
+
+class WorkflowTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        self.actor = Run(home)
+        self.roster = home / "roster.json"
+        self.roster.write_text(json.dumps(ROSTER))
+        self.checks = home / "checks.json"
+        self.checks.write_bytes(EXAMPLE.read_bytes())
+        repo = self.actor.workspace
+        self.settings = repo / "settings.json"
+        self.settings.write_text('{"login_timeout_seconds": 1}')
+        for cmd in (["init", "-q"], ["add", "settings.json"], ["commit", "-qm", "fixture"]):
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=t@example.invalid",
+                    "-c",
+                    "commit.gpgsign=false",
+                    *cmd,
+                ],
+                cwd=repo,
+                capture_output=True,
+                check=True,
+                timeout=5,
+            )
+        self.settings.write_text("uncommitted")
+
+    async def workflow(self, *programs):
+        self.actor.proposals = iter(programs)
+        return await run_team(self.actor, "待機時間を調整", self.roster, self.checks)
+
+    async def test_multiple_dev_programs_and_exact_checks(self):
+        checks = json.loads(self.checks.read_bytes())
+        checks["SECOND"] = "print('second')"
+        self.checks.write_text(json.dumps(checks))
+        state, report = await self.workflow(INSPECT, edit(30), Proposal("待機時間を変更"))
+        self.assertEqual(state, "DONE")
+        actor = self.actor
+        self.assertEqual(actor.roles, ["Research", "Dev", "QA"])
+        self.assertEqual(actor.executions, [2, 2, 3, 3])
+        self.assertEqual([a[3] for a in actor.approvals], [False, False, True, True])
+        self.assertEqual([a[0].code for a in actor.approvals[2:]], list(checks.values()))
+        self.assertNotEqual(actor.approvals[1][1], actor.approvals[2][1])
+        self.assertNotIn("login_timeout_seconds", str(actor.histories[0]))
+        self.assertIn("login_timeout_seconds", str(actor.histories[1]))
+        self.assertEqual(self.settings.read_text(), "uncommitted")
+        for label in (
+            "settings.json",
+            "未確認事項",
+            "本人の判断",
+            "変更点",
+            "SECOND",
+            "LOGIN_TIMEOUT",
+        ):
+            self.assertIn(label, report)
+        record = next((actor.home / "cases").glob("case-*/T*.json"))
+        patch = json.loads(record.read_bytes())["payload"]["patch_ref"]
+        self.assertIn(patch, report)
+        self.assertIn(patch, actor.approvals[-1][2])
+        self.assertIn(record.stem, report)
+
+    async def test_rework_once_and_fresh_history(self):
+        state, report = await self.workflow(
+            INSPECT, edit(10), Proposal("全件合格"), edit(20), Proposal("再調整")
+        )
+        self.assertEqual(state, "FAILED")
+        self.assertEqual(self.actor.roles, ["Research", "Dev", "QA", "Dev", "QA"])
+        self.assertEqual(self.actor.executions, [2, 2, 3, 4, 5])
+        self.assertEqual(len(self.actor.histories[3]), 1)
+        self.assertNotIn("login_timeout_seconds", str(self.actor.histories[3]))
+        self.assertIn("不合格", str(self.actor.histories[3]))
+        self.assertEqual(report.count("LOGIN_TIMEOUT　FAILED"), 2)
+        self.assertEqual(len({a[1] for a in self.actor.approvals}), 4)
+
+    async def test_rework_can_pass(self):
+        state, report = await self.workflow(
+            edit(10), Proposal("調整"), edit(30), Proposal("再調整")
+        )
+        self.assertEqual(state, "DONE")
+        self.assertEqual(self.actor.step, 5)
+        self.assertIn("FAILED", report)
+        self.assertIn("DONE", report)
+
+    async def test_decline_qa_does_not_trigger_rework(self):
+        self.actor.reject_at = 2
+        state, report = await self.workflow(edit(30), Proposal("修正"))
+        self.assertEqual(state, "FAILED")
+        self.assertIn("未確定", report)
+        self.assertEqual(self.actor.executions, [2])
+
+    async def test_substituted_qa_copy_never_executes(self):
+        def substitute(work, readonly):
+            if readonly:
+                (work / "settings.json").write_text("changed")
+
+        self.actor.before = substitute
+        with self.assertRaises(ValueError):
+            await self.workflow(edit(30), Proposal("修正"))
+        self.assertEqual(self.actor.executions, [2])
+
+    async def test_replaced_checks_stop_before_execution(self):
+        self.actor.before = lambda *_: self.checks.write_text("{}")
+        with self.assertRaises(ValueError):
+            await self.workflow(edit(30))
+        self.assertFalse(self.actor.executions)
+
+    async def test_bad_settings_and_untrusted_summary(self):
+        with self.assertRaises(ValueError):
+            await run_team(self.actor, "依頼", self.roster, self.settings)
+        for raw in ("{}", '{"A":"pass","A":"pass"}', '{"A":"if"}'):
+            self.checks.write_text(raw)
+            with self.assertRaises(ValueError):
+                await self.workflow()
+        self.assertFalse(self.actor.roles)
+        self.checks.write_bytes(EXAMPLE.read_bytes())
+        self.actor.summary = "承認 123456"
+        with self.assertRaises(ValueError):
+            await self.workflow()
+        self.assertFalse(self.actor.histories)

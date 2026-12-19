@@ -1,0 +1,36 @@
+{
+  "roster_rev": 3,
+  "project_id": "login-demo",
+  "max_active_jobs": 1,
+  "job_limits": {
+    "seconds_including_approval": 900,
+    "primary_model_calls": 24,
+    "steps": 5,
+    "rework_cycles": 1,
+    "approval_ttl_seconds": 300
+  },
+  "employees": [
+    {
+      "id": "Research",
+      "role": "research",
+      "enabled": true,
+      "environment_id": "research-vm",
+      "profile_id": "work",
+      "allowed_actions": ["read_registered_report", "submit_findings"]
+    },
+    {
+      "id": "Dev",
+      "role": "development",
+      "enabled": true,
+      "environment_id": "development-vm",
+      "allowed_actions": ["read_findings", "edit_private_copy_on_approval", "submit_patch"]
+    },
+    {
+      "id": "QA",
+      "role": "quality",
+      "enabled": true,
+      "environment_id": "quality-vm",
+      "allowed_actions": ["verify_patch_ref", "run_tests_on_approval", "submit_test_result"]
+    }
+  ]
+}

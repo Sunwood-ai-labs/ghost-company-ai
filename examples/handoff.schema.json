@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ghost Company v0.3.0 — 社員間の引き継ぎ案",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "case_id",
+    "job_id",
+    "step",
+    "from",
+    "to",
+    "roster_rev",
+    "base_ref",
+    "artifact_ref",
+    "summary",
+    "checks"
+  ],
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "job_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "step": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+    },
+    "from": {
+      "enum": [
+        "Research",
+        "Dev",
+        "QA"
+      ]
+    },
+    "to": {
+      "enum": [
+        "Research",
+        "Dev",
+        "QA"
+      ]
+    },
+    "roster_rev": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "base_ref": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "artifact_ref": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9_]{0,47}$"
+      },
+      "uniqueItems": true,
+      "maxItems": 16
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "step": {
+          "const": 1
+        },
+        "from": {
+          "const": "Research"
+        },
+        "to": {
+          "const": "Dev"
+        }
+      }
+    },
+    {
+      "properties": {
+        "step": {
+          "const": 2
+        },
+        "from": {
+          "const": "Dev"
+        },
+        "to": {
+          "const": "QA"
+        }
+      }
+    },
+    {
+      "properties": {
+        "step": {
+          "const": 3
+        },
+        "from": {
+          "const": "QA"
+        },
+        "to": {
+          "const": "Dev"
+        }
+      }
+    },
+    {
+      "properties": {
+        "step": {
+          "const": 4
+        },
+        "from": {
+          "const": "Dev"
+        },
+        "to": {
+          "const": "QA"
+        }
+      }
+    }
+  ]
+}
