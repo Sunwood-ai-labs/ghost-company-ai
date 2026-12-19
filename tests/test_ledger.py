@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 from threading import Barrier
 
-from ghostco.ledger import Busy, BudgetExceeded, Ledger, Scope
+from ghostco.ledger import BudgetExceeded, Busy, Ledger, Scope
 
 
 class LedgerTests(unittest.TestCase):
@@ -151,8 +151,8 @@ with path.with_suffix('.txt').open('a') as output:
 os._exit(17)
 """
         cmd = [sys.executable, "-c", script, str(self.path), self.workspace]
-        self.assertEqual(subprocess.run(cmd, timeout=5).returncode, 17)
+        self.assertEqual(subprocess.run(cmd, timeout=5, check=False).returncode, 17)
         self.db.recover()
         self.assertEqual(self.db.latest(self.scope).state, "UNKNOWN")
-        self.assertEqual(subprocess.run(cmd, timeout=5).returncode, 0)
+        self.assertEqual(subprocess.run(cmd, timeout=5, check=False).returncode, 0)
         self.assertEqual(self.path.with_suffix(".txt").read_text(), "once")
