@@ -45,6 +45,23 @@ class Acceptance(unittest.TestCase):
                 writer.writeheader()
                 writer.writerows(records)
 
+    def test_init_produces_ungraded_records_without_overwrite(self):
+        target = self.folder / "evidence" / "preview"
+        originals = {p.name: p.read_bytes() for p in a.TEMPLATES.glob("*.csv")}
+        self.assertEqual(a.main(["init", str(target)]), 0)
+        self.assertEqual(len(a.check(target, "v0.3.0")["blocked"]), 44)
+        for name, original in originals.items():
+            with (target / name).open(encoding="utf-8-sig", newline="") as f:
+                for row in csv.DictReader(f):
+                    self.assertEqual(row["状態"], "未実施")
+                    for key in ("環境", "種別", "検証版", "実施日", "対象コミット", *a.SAFETY):
+                        self.assertEqual(row[key], "")
+            self.assertEqual((a.TEMPLATES / name).read_bytes(), original)
+        record = target / "pilot.csv"
+        record.write_text("existing operator observations", encoding="utf-8")
+        self.assertEqual(a.main(["init", str(target)]), 2)
+        self.assertEqual(record.read_text(encoding="utf-8"), "existing operator observations")
+
     def test_unrun(self):
         self.assertEqual(len(a.check(a.TEMPLATES, "v0.3.0")["blocked"]), 44)
         self.assertEqual(len(a.check(a.TEMPLATES, "v0.2.0")["blocked"]), 36)

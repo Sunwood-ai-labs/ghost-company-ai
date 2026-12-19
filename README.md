@@ -6,7 +6,7 @@
 
 Mattermost の本人 DM から、自分のマシンに調査や開発を頼めます。Bot が実行予定の Python を全文で返すので、対象ファイルと処理を読んでから、その場で承認・拒否できます。進捗と結果も元のスレッドに届きます。
 
-**開発版 0.3.0.dev0**　[導入前の確認](docs/isolation.md) · [検証の記録方法](docs/acceptance.md) · [公開中の開発履歴](https://github.com/Sunwood-ai-labs/ghost-company-ai/commits/develop/) · [Git Flow](CONTRIBUTING.md)
+**開発版 0.3.0.dev0**　[導入前の確認](docs/isolation.md) · [検証結果と未確認項目](docs/verification.md) · [検証の記録方法](docs/acceptance.md) · [公開中の開発履歴](https://github.com/Sunwood-ai-labs/ghost-company-ai/commits/develop/) · [Git Flow](CONTRIBUTING.md)
 
 ## まずは手元で試す
 
@@ -60,6 +60,8 @@ ghostco serve
 ```
 
 `setfacl` は Linux の ACL ツールです。上の例は所有者だけが入れる一時ディレクトリの内側で、コンテナの UID 65534 に作業権限を付与します。通常運用では専用の保存先と固定の作業先を用意し、[権限と実行上限](docs/isolation.md) を確認してください。作業先の中に鍵、トークン、ブラウザの保存領域を置かないでください。
+
+pytest を使う依頼には、[検査用イメージ](docs/isolation.md#pytest-を使う作業環境) を作成してから `ghostco serve --runtime pytest` を使います。開始時に実行環境を固定し、承認時にも表示します。
 
 本人から専用 Bot に「hello.txt に テスト と書いて」と新規 DM を送ります。返信にある Python 全文を読み、意図どおりなら **その返信と同じスレッド** で承認します。ホストで `cat "$GHOSTCO_WORKSPACE/hello.txt"` を実行し、結果も照合してください。
 

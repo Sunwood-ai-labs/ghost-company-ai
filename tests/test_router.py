@@ -9,7 +9,7 @@ from ghostco.config import Settings
 from ghostco.host import Host
 from ghostco.ledger import Ledger, Scope
 from ghostco.mattermost import Post
-from ghostco.model import Proposal
+from ghostco.model import NextStep, Proposal
 from ghostco.router import Router
 
 
@@ -227,3 +227,37 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         await self.send("follow", "作成したファイル名だけ教えてください")
         await self.router.active.task
         self.assertEqual(self.model.propose.call_args.kwargs["paths"], ("example",))
+
+    async def test_success_requires_a_report_decision_before_more_code(self):
+        self.model.propose.side_effect = [self.proposal, self.proposal, Proposal("報告")]
+        await self.start()
+        await self.send("vote", "!approve " + self.ticket)
+        for _ in range(100):
+            if self.task.done() or not self.dm.tickets.empty():
+                break
+            await asyncio.sleep(0.02)
+        self.assertTrue(self.dm.tickets.empty(), "execution output elicited another approval")
+        await asyncio.wait_for(self.task, 4)
+        self.assertTrue(self.model.propose.call_args.kwargs["after_success"])
+        self.assertEqual(self.ledger.latest(self.scope).state, "FAILED")
+        self.assertEqual(self.path.read_text(), "once")
+
+    async def test_remaining_work_needs_a_new_approval_and_budget(self):
+        self.model.propose.side_effect = [
+            self.proposal,
+            NextStep("内容の確認"),
+            Proposal("確認", "print(open('example').read())"),
+            Proposal("報告"),
+        ]
+        await self.start()
+        await self.send("vote", "!approve " + self.ticket)
+        other = await asyncio.wait_for(self.dm.tickets.get(), 4)
+        self.assertNotEqual(other, self.ticket)
+        self.assertEqual(self.ledger.latest(self.scope).calls, 3)
+        await self.send("stale", "!approve " + self.ticket)
+        self.assertEqual(self.ledger.latest(self.scope).state, "WAITING")
+        await self.send("vote2", "!approve " + other)
+        await asyncio.wait_for(self.task, 4)
+        self.assertEqual(self.path.read_text(), "once")
+        self.assertEqual(self.ledger.latest(self.scope).calls, 4)
+        self.assertEqual(self.ledger.latest(self.scope).state, "DONE")

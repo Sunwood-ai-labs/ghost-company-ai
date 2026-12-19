@@ -22,6 +22,7 @@ State = Literal["DONE", "FAILED", "CANCELLED", "UNKNOWN"]
 UNCONFIRMED = "変更は未確認"
 OUTPUT_LIMIT = 16384
 IMAGE = "python:3.12-slim"
+PYTEST_IMAGE = "ghostco-pytest:3.12"
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,7 @@ class Request:
     workspace: Path
     readonly: bool
     digest: str
+    image: str = IMAGE
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,7 @@ def _seal(req: Request) -> bytes:
         str(req.workspace),
         req.readonly,
         req.digest,
+        req.image,
     ]
     return hashlib.sha256(json.dumps(fields, ensure_ascii=False).encode()).digest()
 
@@ -223,6 +226,8 @@ def _container(req: Request) -> list[str]:
         "ghostco-" + req.run_id,
         "--network=none",
         "--read-only",
+        "--tmpfs",
+        "/tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges",
         "--pids-limit=64",
@@ -235,7 +240,7 @@ def _container(req: Request) -> list[str]:
         mount,
         "--log-driver=none",
         "--entrypoint=python",
-        IMAGE,
+        req.image,
         "-I",
         "-X",
         "utf8",
@@ -246,7 +251,10 @@ def _container(req: Request) -> list[str]:
 
 
 class Host:
-    def __init__(self, home: Path, *, unsafe_local: bool = False):
+    def __init__(self, home: Path, *, unsafe_local: bool = False, image: str = IMAGE):
+        if image not in (IMAGE, PYTEST_IMAGE) or (unsafe_local and image != IMAGE):
+            raise ValueError("実行環境の設定を確認してください。")
+        self.image = image
         self.home = Path(home).resolve()
         self.home.mkdir(parents=True, exist_ok=True, mode=0o700)
         self._unsafe_local = unsafe_local is True
@@ -276,6 +284,7 @@ class Host:
             root,
             readonly,
             hashlib.sha256(code.encode()).hexdigest(),
+            self.image,
         )
         self._issued[req.run_id] = _seal(req)
         return req

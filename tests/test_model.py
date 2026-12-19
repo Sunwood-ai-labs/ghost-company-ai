@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import httpx
 
-from ghostco.model import Model, ModelConfig, ModelError, Proposal
+from ghostco.model import Model, ModelConfig, ModelError, NextStep, Proposal
 
 
 class ModelTests(unittest.IsolatedAsyncioTestCase):
@@ -144,3 +144,48 @@ class ModelTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaises(ModelError):
                 await model.propose("", question, paths=paths)
+
+    async def test_success_decision_is_data_only(self):
+        cfg = ModelConfig("http://127.0.0.1:8080/v1", "local")
+
+        def respond(request):
+            schema = json.loads(request.content)["response_format"]["json_schema"]["schema"]
+            self.assertEqual(set(schema["properties"]), {"decision", "summary"})
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": json.dumps(response)}}]}
+            )
+
+        model = Model(cfg, transport=httpx.MockTransport(respond))
+        messages = [{"role": "user", "content": "実行記録"}]
+        response = {"decision": "report", "summary": "報告"}
+        self.assertEqual(await model.propose("", messages, after_success=True), Proposal("報告"))
+        response = {"decision": "continue", "summary": "確認"}
+        self.assertEqual(await model.propose("", messages, after_success=True), NextStep("確認"))
+        for response in (
+            {"decision": "continue", "summary": "工程", "code": "pass"},
+            {"decision": "run", "summary": "工程"},
+            {"decision": "report", "summary": " "},
+        ):
+            with self.assertRaises(ModelError):
+                await model.propose("", messages, after_success=True)
+
+    async def test_today_is_grounded_in_japan_time_separately_from_page(self):
+        from datetime import datetime, timedelta, timezone
+
+        jst = timezone(timedelta(hours=9))
+        cfg = ModelConfig("http://127.0.0.1:8080/v1", "local")
+        earlier = datetime.now(jst).date().isoformat()
+
+        def respond(request):
+            messages = json.loads(request.content)["messages"]
+            dates = (earlier, datetime.now(jst).date().isoformat())
+            self.assertTrue(any(f"日本時間の本日 {day}" in messages[0]["content"] for day in dates))
+            payload = json.loads(messages[1]["content"])
+            self.assertEqual(payload["document"], "x" * 6000)
+            self.assertEqual(payload["question"], "今日が期限の通知は？")
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": '{"summary":"確認"}'}}]}
+            )
+
+        model = Model(cfg, transport=httpx.MockTransport(respond))
+        self.assertEqual(await model.read("今日が期限の通知は？", "x" * 6500), "確認")

@@ -16,7 +16,7 @@ _CODE = 'from pathlib import Path\nPath("hello.txt").write_text("テスト", enc
 
 
 class Script:
-    async def propose(self, instructions, messages):
+    async def propose(self, instructions, messages, *, after_success=False):
         if len(messages) == 1:
             return Proposal("hello.txt にテストと書きます。", _CODE)
         return Proposal("hello.txt を作成しました。")

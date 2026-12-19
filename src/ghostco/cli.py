@@ -11,14 +11,14 @@ from pathlib import Path
 
 from .browser import panel
 from .config import Settings, home_dir, instance_lock, legacy_ids, migrate, restore
-from .host import Host
+from .host import IMAGE, PYTEST_IMAGE, Host
 from .ledger import Ledger
 from .mattermost import Mattermost
 from .model import Model, ModelConfig
 from .router import Router
 
 
-async def serve(settings: Settings, team: tuple[Path, Path] | None):
+async def serve(settings: Settings, team: tuple[Path, Path] | None, image: str = IMAGE):
     with instance_lock(settings.home, settings.workspace):
         if team:
             from .team import Roster
@@ -34,7 +34,7 @@ async def serve(settings: Settings, team: tuple[Path, Path] | None):
         ledger.import_posts(settings.site, settings.owner, received)
         ledger.recover()
         transport = Mattermost(settings.site, settings.owner, settings.token)
-        host = Host(settings.home / "host")
+        host = Host(settings.home / "host", image=image)
         router = Router(settings, ledger, host, model, transport, team=team)
         try:
             print("Ghost Company　専用Botで接続を開始します。", flush=True)
@@ -58,6 +58,12 @@ def parser():
     setup.add_argument("--model")
     setup.add_argument("--key-env", default="", help="APIキーを格納する環境変数の名前")
     service = cmd.add_parser("serve", help="本人DMで依頼を受け付ける")
+    service.add_argument(
+        "--runtime",
+        choices=("python", "pytest"),
+        default="python",
+        help="起動前に用意したDocker実行環境",
+    )
     service.add_argument("--roster", type=Path)
     service.add_argument("--checks", type=Path)
     review_cmd = cmd.add_parser("review", help="提出された修正案とQA結果をローカルで確認")
@@ -105,7 +111,8 @@ def main():
             if bool(args.roster) != bool(args.checks):
                 raise ValueError("3人構成では --roster と --checks の両方を指定してください。")
             team = (args.roster, args.checks) if args.roster else None
-            asyncio.run(serve(Settings.environment(), team))
+            image = PYTEST_IMAGE if args.runtime == "pytest" else IMAGE
+            asyncio.run(serve(Settings.environment(), team, image))
         elif args.command == "review":
             from .review import review
 

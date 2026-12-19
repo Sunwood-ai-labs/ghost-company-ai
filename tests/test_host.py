@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from ghostco.host import OUTPUT_LIMIT, Host, _container
+from ghostco.host import IMAGE, OUTPUT_LIMIT, PYTEST_IMAGE, Host, _container
 
 
 class HostTests(unittest.IsolatedAsyncioTestCase):
@@ -190,3 +190,38 @@ else:
         self.assertEqual((await host.stop(req.run_id)).state, "UNKNOWN")
         self.assertEqual(self.make_host().lookup(req.run_id).state, "UNKNOWN")
         self.assertEqual((await host.execute(req, 3)).state, "FAILED")
+
+    async def test_runtime_selection_is_fixed_for_each_request(self):
+        with self.assertRaises(ValueError):
+            Host(self.home, image="custom:untrusted")
+        host = Host(self.home, image=PYTEST_IMAGE)
+        self.addCleanup(host.close)
+        request = host.prepare(self.work, "pass", "owner")
+        command = _container(request)
+        self.assertIn(PYTEST_IMAGE, command)
+        self.assertIn("--network=none", command)
+        self.assertIn("--tmpfs", command)
+        self.assertIn("--read-only", command)
+        self.assertEqual((await host.execute(replace(request, image=IMAGE), 4)).state, "FAILED")
+        self.assertIsNone(host.lookup(request.run_id))
+
+    @unittest.skipUnless(
+        os.getenv("GHOSTCO_TEST_PYTEST") == "1", "requires the pytest runtime image"
+    )
+    async def test_live_read_only_pytest(self):
+        host = Host(self.home, image=PYTEST_IMAGE)
+        self.addCleanup(host.close)
+        self.work.chmod(0o755)
+        check = self.work / "test_scratch.py"
+        check.write_text(
+            "def test_scratch(tmp_path):\n    (tmp_path / 'proof').write_text('ok')\n",
+            encoding="utf8",
+        )
+        check.chmod(0o644)
+        code = "import pytest\nraise SystemExit(pytest.main(['-q', '-p', 'no:cacheprovider', 'test_scratch.py']))"
+        req = host.prepare(self.work, code, "QA", readonly=True)
+        result = await host.execute(req, 30)
+        self.assertEqual(result.state, "DONE", result.output)
+        self.assertIn("1 passed", result.output)
+        self.assertEqual(result.changes, "変更0件")
+        self.assertEqual(list(self.work.iterdir()), [check])
