@@ -1,0 +1,57 @@
+"""Research-side API. Only fixed profile IDs cross the broker boundary."""
+
+import asyncio
+import os
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+
+from . import broker
+from .engine import URLS, BrowserError, Engine, Selection, require
+
+
+class Browser:
+    def __init__(self, home: Path):
+        self._local = Engine(home)
+        self._uid = os.environ.get("GHOSTCO_BROWSER_UID", "")
+
+    def _request(self, op: str, selection: Selection) -> str:
+        require(self._uid.isdecimal())
+        return broker.request(int(self._uid), op, selection)
+
+    def select(self, profile_id: str) -> Selection:
+        require(profile_id in URLS)
+        if profile_id == "public":
+            revision = self._local.policy(profile_id).revision
+        else:
+            revision = self._request("select", Selection(profile_id, ""))
+        return Selection(profile_id, revision)
+
+    async def _run(self, selection: Selection, op: str) -> str:
+        if selection.profile_id != "public":
+            return await asyncio.to_thread(self._request, op, selection)
+        if op == "validate":
+            self._local.validate(selection, True)
+            return ""
+        return await self._local.inspect(selection, op == "read")
+
+    async def check(self, selection: Selection) -> str:
+        await self._run(selection, "check")
+        return "登録ページを確認しました。"
+
+    async def ask(
+        self, selection: Selection, question: str, answer: Callable[[str, str], Awaitable[str]]
+    ) -> str:
+        body = await self._run(selection, "read")
+        await self._run(selection, "validate")
+        result = await answer(question, body)
+        await self._run(selection, "validate")
+        return result
+
+
+def panel(home: Path, port: int = 8765, research_uid: int | None = None) -> None:
+    from .management import run
+
+    run(home, port, research_uid)
+
+
+__all__ = ["Browser", "BrowserError", "Selection", "panel"]

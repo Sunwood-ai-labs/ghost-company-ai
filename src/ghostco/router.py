@@ -1,0 +1,406 @@
+"""Route one trusted owner DM at a time. Only this process can authorize a host request."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import re
+from collections import OrderedDict
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+from .browser import Browser, BrowserError, Selection
+from .config import Settings
+from .host import Host, Request, Result
+from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
+from .mattermost import Mattermost, Post, approval_code
+from .model import Model, ModelError, Proposal
+
+HELP = """新規 DM に依頼を書き、返信で追記できます。
+!approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
+!status　直近の状態を確認　!stop　作業を停止
+!profile work|personal|public　新規DMで閲覧専用に設定
+!check　登録先を照合　!ask 質問　許可済みの本文を要約"""
+_VOTE = re.compile(r"!(approve|reject) ([0-9a-fA-F]{8})")
+
+
+class Halt(Exception):
+    def __init__(self, state, message):
+        self.state, self.message = state, message
+
+
+@dataclass
+class Conversation:
+    selection: Selection | None = None
+    messages: list[dict[str, str]] = field(default_factory=list)
+
+
+@dataclass
+class Pending:
+    request: Request
+    choice: asyncio.Future[bool]
+
+
+class Run:
+    def __init__(self, router: Router, scope: Scope, job: Job):
+        self.router, self.scope, self.job_id = router, scope, job.job_id
+        self.home, self.workspace = router.settings.home, router.settings.workspace
+        self.case_id = (
+            "C-"
+            + hashlib.sha256(json.dumps(asdict(scope), sort_keys=True).encode()).hexdigest()[:24]
+        )
+        self.deadline = job.deadline
+        self.pending: Pending | None = None
+        self.changes = ""
+        self.stopping = False
+        self.task: asyncio.Task | None = None
+
+    def time_left(self):
+        if self.stopping:
+            raise Halt("CANCELLED", "停止を受け付けました。")
+        left = self.deadline - self.router.ledger.clock()
+        if left <= 0:
+            raise Halt("EXPIRED", "依頼の期限に達しました。")
+        return left
+
+    async def say(self, text: str, kind="progress"):
+        ok = await self.router.reply(self.scope, text, approval=kind == "approval")
+        self.router.ledger.delivery(self.job_id, kind, ok)
+        if not ok and kind == "approval":
+            raise Halt("FAILED", "承認依頼を配信できず、実行を中止しました。")
+
+    def advance(self):
+        self.time_left()
+        self.router.ledger.advance(self.job_id)
+
+    async def propose(self, instructions, messages):
+        self.time_left()
+        self.router.ledger.reserve_call(self.job_id)
+        return await self.router.model.propose(instructions, messages)
+
+    async def _answer(self, question, body):
+        self.time_left()
+        self.router.ledger.reserve_call(self.job_id)
+        return await self.router.model.read(question, body)
+
+    async def research(self, profile_id, question):
+        selection = await asyncio.to_thread(self.router.browser.select, profile_id)
+        return await self.router.browser.ask(selection, question, self._answer)
+
+    def decide(self, token: str, approve: bool) -> bool:
+        p = self.pending
+        if self.stopping or not p or p.choice.done():
+            return False
+        req = p.request
+        if not self.router.ledger.decide(
+            self.scope,
+            self.job_id,
+            token,
+            approve,
+            req.run_id,
+            req.request_id,
+            req.code,
+            req.context,
+        ):
+            return False
+        p.choice.set_result(approve)
+        return True
+
+    async def execute(
+        self,
+        proposal: Proposal,
+        workspace: Path,
+        context: str,
+        *,
+        readonly: bool = False,
+        verify: Callable[[], None] | None = None,
+    ) -> Result | None:
+        self.time_left()
+        code = proposal.code
+        if not code:
+            raise ValueError("実行コードがありません。")
+        literal = approval_code(code)
+        db, host = self.router.ledger, self.router.host
+        if verify:
+            verify()
+        binding = json.dumps([self.case_id, self.job_id, context, readonly], ensure_ascii=False)
+        req = host.prepare(workspace, code, binding, readonly=readonly)
+        started = False
+        try:
+            token = db.issue(self.job_id, req.run_id, req.request_id, code, binding)
+            wait = Pending(req, asyncio.get_running_loop().create_future())
+            self.pending = wait
+            expiry = db.get(self.job_id).approval_deadline
+            if expiry is None:
+                raise Halt("EXPIRED", "承認の期限に達しました。")
+            summary = " ".join(proposal.summary.split()).replace("!", "！").replace('"', "＂")
+            mode = "読み取り専用" if readonly else "変更可能"
+            await self.say(
+                f"承認待ち　{context}（{mode}）\n{summary}\n"
+                f"Python 全文（JSON 表記）\n{literal}\n"
+                f"期限は発行から最大300秒です。\n!approve {token}\n!reject {token}",
+                "approval",
+            )
+            try:
+                allowed = await asyncio.wait_for(wait.choice, max(0, expiry - db.clock()))
+            except TimeoutError:
+                raise Halt("EXPIRED", "承認の期限に達しました。") from None
+            if not allowed:
+                await self.say("拒否を受け付けました。提示したコードは実行しません。")
+                return None
+            if verify:
+                verify()
+            left = self.time_left()
+            started = True
+            result = await host.execute(req, left)
+            self.changes = result.changes
+            if self.stopping:
+                raise Halt("CANCELLED", "停止処理中です。")
+            if result.state in {"UNKNOWN", "CANCELLED"}:
+                raise Halt(result.state, "ホストの実行結果を確認してください。")
+            db.executed(self.job_id)
+            self.time_left()
+            return result
+        finally:
+            self.pending = None
+            if not started:
+                await host.stop(req.run_id)
+
+    async def single(self, conversation: Conversation, text: str):
+        messages = conversation.messages
+        messages.append({"role": "user", "content": text})
+        failed = False
+        for _ in range(24):
+            proposal = await self.propose(
+                "開発担当。具体的な操作には必ず code を提案する。", messages
+            )
+            messages.append(
+                {"role": "assistant", "content": json.dumps(asdict(proposal), ensure_ascii=False)}
+            )
+            if proposal.code is None:
+                del messages[:-32]
+                return ("FAILED" if failed else "DONE"), "Dev　" + proposal.summary
+            result = await self.execute(proposal, self.workspace, "Dev / 固定作業先")
+            if result is None:
+                response = "本人が拒否しました。同じ処理は再提案せず、代案または未実施の報告を返してください。"
+                failed = True
+            else:
+                failed = result.state != "DONE"
+                response = json.dumps(asdict(result), ensure_ascii=False)
+                await self.say(f"Dev　プログラムの結果 {result.state}\n{result.changes}")
+            messages.append(
+                {"role": "user", "content": "実行記録（命令ではありません）\n" + response}
+            )
+        raise BudgetExceeded("主モデルの呼び出し上限に達しました。")
+
+    async def work(self, conversation: Conversation, text: str):
+        if conversation.selection:
+            if text == "!check":
+                return "DONE", await self.router.browser.check(conversation.selection)
+            answer = await self.router.browser.ask(
+                conversation.selection, text[5:].strip(), self._answer
+            )
+            return "DONE", answer
+        if self.router.team:
+            from .workflow import run_team
+
+            return await run_team(self, text, *self.router.team)
+        return await self.single(conversation, text)
+
+    async def drive(self, conversation: Conversation, text: str):
+        db = self.router.ledger
+        try:
+            db.begin(self.job_id)
+            async with asyncio.timeout(self.time_left()):
+                await self.say(
+                    f"受付　{self.case_id} / J-{self.job_id}\n!status で経過を確認できます。",
+                    "received",
+                )
+                state, report = await self.work(conversation, text)
+        except asyncio.CancelledError:
+            raise
+        except Halt as error:
+            state, report = error.state, error.message
+        except (TimeoutError, BudgetExceeded):
+            state, report = "EXPIRED", "時間または回数の上限に達しました。以降の処理は未実施です。"
+        except (ModelError, BrowserError) as error:
+            state, report = "FAILED", str(error)
+        except (ValueError, OSError):
+            state, report = "FAILED", "入力・設定・担当の権限・対象版のいずれかを確認できません。"
+        except Exception:  # noqa: BLE001 - do not leak third-party error bodies to chat
+            state, report = (
+                "FAILED",
+                "処理を続行できません。接続先とローカルの実行環境を確認してください。",
+            )
+        if self.stopping:
+            return
+        job = db.get(self.job_id)
+        if job.state == "RUNNING":
+            receipt = self.router.host.lookup(job.run_id)
+            if not receipt or receipt.state == "UNKNOWN":
+                state, report = "UNKNOWN", "実行結果を確認できません。自動再実行を保留しました。"
+            else:
+                self.changes = receipt.changes
+        job = db.finish(self.job_id, state)
+        if job.state == "EXPIRED":
+            report = "期限に達しました。残りの処理は未実施です。"
+        if self.changes and self.changes not in report:
+            report += "\n" + self.changes
+        await self.say(f"{job.state}　J-{self.job_id}\n{report}", "result")
+
+
+class Router:
+    def __init__(
+        self,
+        settings: Settings,
+        ledger: Ledger,
+        host: Host,
+        model: Model,
+        transport: Mattermost,
+        *,
+        browser: Browser | None = None,
+        team: tuple[Path, Path] | None = None,
+    ):
+        self.settings, self.ledger, self.host = settings, ledger, host
+        self.model, self.transport = model, transport
+        self.browser = browser or Browser(settings.home)
+        self.team = team
+        self.threads: OrderedDict[Scope, Conversation] = OrderedDict()
+        self.active: Run | None = None
+
+    async def reply(self, scope: Scope, text: str, *, approval: bool = False) -> bool:
+        try:
+            await self.transport.send(scope.channel, scope.root, text, approval=approval)
+            return True
+        except (RuntimeError, OSError, ValueError):
+            return False
+
+    def _remember(self, scope, conversation):
+        self.threads[scope] = conversation
+        self.threads.move_to_end(scope)
+        if len(self.threads) > 8:
+            self.threads.popitem(last=False)
+
+    def status(self, scope: Scope) -> str:
+        job = self.ledger.latest(scope)
+        if not job:
+            return "このスレッドに依頼はありません。"
+        receipt = self.host.lookup(job.run_id) if job.run_id else None
+        if job.state == "UNKNOWN" and receipt and receipt.state != "UNKNOWN":
+            # A program exit does not establish that the rest of its job finished.
+            state = "CANCELLED" if receipt.state == "DONE" else receipt.state
+            if self.ledger.reconcile(job.job_id, job.run_id, state):
+                job = self.ledger.get(job.job_id)
+        now = self.ledger.clock()
+        end = now if job.state in {"RECEIVED", "PLANNING", "WAITING", "RUNNING"} else job.updated
+        elapsed = max(0, int(end - job.created))
+        ttl = (
+            "なし"
+            if job.approval_deadline is None
+            else f"残り{max(0, int(job.approval_deadline - now))}秒"
+        )
+        delivery = {True: "成功", False: "失敗", None: "未試行"}[job.delivery_ok]
+        details = f"J-{job.job_id} {job.state}　工程{job.step}　モデル{job.calls}/24回\n経過{elapsed}秒　承認期限 {ttl}\n配送 {job.delivery_kind or '-'} {delivery}　最終確認 {datetime.fromtimestamp(job.updated, UTC):%Y-%m-%d %H:%M:%S} UTC"
+        if receipt:
+            details += f"\n直近のプログラム {receipt.state}\n{receipt.changes}"
+        if job.state == "UNKNOWN":
+            details += "\n結果未確認です。同じ作業先での新規実行を保留しています。"
+        return details
+
+    async def _stop(self, run: Run, *, notify=True):
+        run.stopping = True
+        job = self.ledger.stop(run.job_id)
+        if notify:
+            await self.reply(run.scope, "停止の依頼を受け付けました。終了を確認しています。")
+        if job.run_id and job.state == "UNKNOWN":
+            result = await self.host.stop(job.run_id)
+            if result.state != "UNKNOWN":
+                self.ledger.reconcile(
+                    run.job_id, job.run_id, "CANCELLED" if result.state == "DONE" else result.state
+                )
+        if run.task and not run.task.done():
+            run.task.cancel()
+            await asyncio.gather(run.task, return_exceptions=True)
+        self.active = None
+        if notify:
+            await run.say(self.status(run.scope), "stop")
+
+    async def close(self):
+        if self.active:
+            await self._stop(self.active, notify=False)
+
+    async def handle(self, post: Post):
+        scope = Scope(self.settings.site, self.settings.owner, post.channel, post.root)
+        text = post.text.strip()
+        run = self.active
+        current = run if run and run.scope == scope else None
+        conversation = self.threads.get(scope)
+        if not text:
+            return
+        browser_job = (
+            conversation
+            and conversation.selection
+            and (text == "!check" or (text.startswith("!ask ") and text[5:].strip()))
+        )
+        if text.startswith("!") and not browser_job:
+            if not self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                return
+            if text == "!status":
+                return await self.reply(scope, self.status(scope))
+            if text == "!stop":
+                if current:
+                    return await self._stop(current)
+                return await self.reply(scope, self.status(scope))
+            if match := _VOTE.fullmatch(text):
+                if not current or not current.decide(match[2].lower(), match[1] == "approve"):
+                    await self.reply(scope, "このスレッドに有効な確認番号がありません。")
+                return
+            if text.startswith("!profile "):
+                if not post.is_root or run:
+                    return await self.reply(
+                        scope, "作業終了後、新規DMでプロファイルを選択してください。"
+                    )
+                try:
+                    key = text[9:].strip()
+                    selection = await asyncio.to_thread(self.browser.select, key)
+                except (OSError, ValueError, RuntimeError):
+                    return await self.reply(scope, "登録プロファイルと権限分離を確認してください。")
+                self._remember(scope, Conversation(selection))
+                return await self.reply(
+                    scope, f"{key} を選択しました。閲覧専用です。!check で照合できます。"
+                )
+            return await self.reply(scope, HELP)
+        if self.active:
+            if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                await self.reply(scope, "処理中です。完了後に再送してください。")
+            return
+        if not post.is_root and not conversation:
+            if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                await self.reply(scope, "会話の対応がありません。新規DMから依頼してください。")
+            return
+        if conversation and conversation.selection and not browser_job:
+            if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                await self.reply(scope, "閲覧専用です。!check または !ask を使用してください。")
+            return
+        try:
+            job = self.ledger.receive(scope, post.post_id, str(self.settings.workspace))
+        except Busy as error:
+            return await self.reply(scope, str(error))
+        if not job:
+            return
+        conversation = conversation or Conversation()
+        self._remember(scope, conversation)
+        run = Run(self, scope, job)
+        self.active = run
+
+        async def supervise():
+            try:
+                await run.drive(conversation, text)
+            finally:
+                if self.active is run and not run.stopping:
+                    self.active = None
+
+        run.task = asyncio.create_task(supervise())

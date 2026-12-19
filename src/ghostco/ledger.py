@@ -1,0 +1,314 @@
+"""Durable job state. Call recover once under the bot's startup lock."""
+
+import hashlib
+import json
+import os
+import secrets
+import sqlite3
+import time
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import closing, contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+
+
+class Busy(RuntimeError):
+    """The post was seen but cannot be queued."""
+
+
+class BudgetExceeded(RuntimeError):
+    """No further work can be reserved."""
+
+
+@dataclass(frozen=True)
+class Scope:
+    site: str
+    owner: str
+    channel: str
+    root: str
+
+
+@dataclass(frozen=True)
+class Job:
+    job_id: str
+    state: str
+    created: float
+    deadline: float
+    updated: float
+    run_id: str
+    step: int
+    calls: int
+    event: int
+    approval_deadline: float | None
+    delivery_ok: bool | None
+    delivery_kind: str | None
+
+
+def _digest(*values: str) -> bytes:
+    return hashlib.sha256(json.dumps(values, ensure_ascii=False).encode()).digest()
+
+
+def _thread(scope: Scope) -> bytes:
+    return _digest(scope.site, scope.owner, scope.channel, scope.root)
+
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS posts (key BLOB PRIMARY KEY, job_id TEXT);
+CREATE TABLE IF NOT EXISTS jobs (
+    job_id TEXT PRIMARY KEY, thread BLOB, workspace BLOB, state TEXT,
+    created REAL, deadline REAL, updated REAL, run_id TEXT DEFAULT '',
+    step INTEGER DEFAULT 1, calls INTEGER DEFAULT 0, event INTEGER DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS by_thread ON jobs(thread);
+CREATE INDEX IF NOT EXISTS by_state ON jobs(state);
+CREATE TABLE IF NOT EXISTS approvals (
+    job_id TEXT, run_id TEXT, request_id TEXT, step INTEGER, digest BLOB,
+    issued REAL, expires REAL, consumed REAL, decision TEXT,
+    PRIMARY KEY(job_id, run_id, request_id)
+);
+CREATE TABLE IF NOT EXISTS deliveries (
+    job_id TEXT, kind TEXT, ok INTEGER, attempted REAL
+);
+CREATE INDEX IF NOT EXISTS by_job ON deliveries(job_id);
+"""
+_ACTIVE = ("RECEIVED", "PLANNING", "WAITING", "RUNNING")
+_FINAL = ("DONE", "FAILED", "CANCELLED", "EXPIRED")
+
+
+class Ledger:
+    def __init__(self, path: Path, clock: Callable[[], float] = time.time):
+        self.path = Path(path)
+        self.clock = clock
+        self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.path)) as db:
+            db.executescript(_SCHEMA)
+
+    @contextmanager
+    def _tx(self) -> Iterator[tuple[sqlite3.Connection, float]]:
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.row_factory = sqlite3.Row
+            db.execute("BEGIN IMMEDIATE")
+            now = self.clock()
+            db.execute(
+                """UPDATE approvals SET consumed=?, decision='EXPIRED'
+                          WHERE consumed IS NULL AND expires<=?""",
+                (now, now),
+            )
+            db.execute(
+                """UPDATE jobs SET state='EXPIRED', updated=?, event=event+1
+                          WHERE state IN ('RECEIVED','PLANNING','WAITING') AND
+                          (deadline<=? OR (state='WAITING' AND NOT EXISTS
+                          (SELECT 1 FROM approvals a WHERE a.job_id=jobs.job_id
+                           AND a.consumed IS NULL)))""",
+                (now, now),
+            )
+            yield db, now
+
+    @staticmethod
+    def _job(db: sqlite3.Connection, job_id: str) -> Job:
+        row = db.execute(
+            """SELECT job_id,state,created,deadline,updated,run_id,step,calls,event,
+            (SELECT expires FROM approvals WHERE job_id=j.job_id AND consumed IS NULL)
+            AS approval_deadline FROM jobs j WHERE job_id=?""",
+            (job_id,),
+        ).fetchone()
+        if row is None:
+            raise KeyError(job_id)
+        last = db.execute(
+            """SELECT kind,ok FROM deliveries WHERE job_id=?
+                             ORDER BY rowid DESC LIMIT 1""",
+            (job_id,),
+        ).fetchone()
+        return Job(
+            **row,
+            delivery_ok=bool(last["ok"]) if last else None,
+            delivery_kind=last["kind"] if last else None,
+        )
+
+    def get(self, job_id: str) -> Job:
+        with self._tx() as (db, _):
+            return self._job(db, job_id)
+
+    def latest(self, scope: Scope) -> Job | None:
+        with self._tx() as (db, _):
+            row = db.execute(
+                "SELECT job_id FROM jobs WHERE thread=? ORDER BY rowid DESC LIMIT 1",
+                (_thread(scope),),
+            ).fetchone()
+            return self._job(db, row[0]) if row else None
+
+    def import_posts(self, site: str, owner: str, post_ids: Iterable[str]) -> int:
+        with self._tx() as (db, _):
+            return db.executemany(
+                "INSERT OR IGNORE INTO posts(key) VALUES(?)",
+                ((_digest(site, owner, p),) for p in post_ids),
+            ).rowcount
+
+    def receive(self, scope: Scope, post_id: str, workspace: str) -> Job | None:
+        key = _digest(scope.site, scope.owner, post_id)
+        target = _digest(os.path.normcase(str(Path(workspace).resolve())))
+        with self._tx() as (db, now):
+            if not db.execute("INSERT OR IGNORE INTO posts(key) VALUES(?)", (key,)).rowcount:
+                return None
+            busy = db.execute(
+                """SELECT 1 FROM jobs WHERE state IN
+                ('RECEIVED','PLANNING','WAITING','RUNNING') OR
+                (state='UNKNOWN' AND workspace=?) LIMIT 1""",
+                (target,),
+            ).fetchone()
+            if not busy:
+                job_id = secrets.token_hex(16)
+                db.execute("UPDATE posts SET job_id=? WHERE key=?", (job_id, key))
+                db.execute(
+                    """INSERT INTO jobs(job_id,thread,workspace,state,created,deadline,updated)
+                              VALUES(?,?,?,'RECEIVED',?,?,?)""",
+                    (job_id, _thread(scope), target, now, now + 900, now),
+                )
+                return self._job(db, job_id)
+        # Commit the rejected post ID so redelivery cannot silently enqueue it.
+        raise Busy("処理中または結果確認待ちです。解消後に再送してください。")
+
+    @staticmethod
+    def _set(db: sqlite3.Connection, now: float, job_id: str, state: str) -> None:
+        db.execute(
+            """UPDATE jobs SET state=?,updated=?,event=event+1 WHERE job_id=?""",
+            (state, now, job_id),
+        )
+        db.execute(
+            """UPDATE approvals SET consumed=?,decision=?
+                      WHERE job_id=? AND consumed IS NULL""",
+            (now, state, job_id),
+        )
+
+    def recover(self) -> None:
+        with self._tx() as (db, now):
+            rows = db.execute(
+                "SELECT job_id,state FROM jobs WHERE state IN (?,?,?,?)", _ACTIVE
+            ).fetchall()
+            for row in rows:
+                state = "UNKNOWN" if row["state"] == "RUNNING" else "CANCELLED"
+                self._set(db, now, row["job_id"], state)
+
+    def _advance(self, job_id: str, action: str) -> Job:
+        with self._tx() as (db, now):
+            job = self._job(db, job_id)
+            if job.state != "EXPIRED":
+                expected = {"begin": "RECEIVED", "executed": "RUNNING"}.get(action, "PLANNING")
+                if job.state != expected:
+                    raise RuntimeError("ジョブの状態が一致しません")
+                if action == "call":
+                    if job.calls >= 24:
+                        raise BudgetExceeded("モデル呼び出し上限です")
+                    db.execute("UPDATE jobs SET calls=calls+1 WHERE job_id=?", (job_id,))
+                if action == "step":
+                    if job.step >= 5:
+                        raise BudgetExceeded("工程数の上限です")
+                    db.execute("UPDATE jobs SET step=step+1 WHERE job_id=?", (job_id,))
+                state = "EXPIRED" if now >= job.deadline else "PLANNING"
+                self._set(db, now, job_id, state)
+                return self._job(db, job_id)
+        raise BudgetExceeded("ジョブの期限に達しました")
+
+    def begin(self, job_id: str) -> Job:
+        return self._advance(job_id, "begin")
+
+    def reserve_call(self, job_id: str) -> Job:
+        return self._advance(job_id, "call")
+
+    def advance(self, job_id: str) -> Job:
+        return self._advance(job_id, "step")
+
+    def executed(self, job_id: str) -> Job:
+        return self._advance(job_id, "executed")
+
+    def issue(self, job_id: str, run_id: str, request_id: str, code: str, context: str = "") -> str:
+        if not run_id or not request_id or not code.strip() or len(code) > 8000:
+            raise ValueError("承認要求が不正です")
+        with self._tx() as (db, now):
+            job = self._job(db, job_id)
+            if job.state == "PLANNING":
+                token = secrets.token_hex(4)
+                self._set(db, now, job_id, "WAITING")
+                db.execute("UPDATE jobs SET run_id=? WHERE job_id=?", (run_id, job_id))
+                db.execute(
+                    """INSERT INTO approvals VALUES(?,?,?,?,?,?,?,NULL,NULL)""",
+                    (
+                        job_id,
+                        run_id,
+                        request_id,
+                        job.step,
+                        _digest(token, code, context),
+                        now,
+                        min(now + 300, job.deadline),
+                    ),
+                )
+                return token
+        if job.state == "EXPIRED":
+            raise BudgetExceeded("ジョブの期限に達しました")
+        raise RuntimeError("承認要求を発行できません")
+
+    def decide(
+        self,
+        scope: Scope,
+        job_id: str,
+        token: str,
+        approve: bool,
+        run_id: str,
+        request_id: str,
+        code: str,
+        context: str = "",
+    ) -> bool:
+        with self._tx() as (db, now):
+            changed = db.execute(
+                """UPDATE approvals SET consumed=?,decision=?
+                WHERE job_id=? AND run_id=? AND request_id=? AND digest=?
+                AND consumed IS NULL AND expires>? AND EXISTS (
+                    SELECT 1 FROM jobs j WHERE j.job_id=approvals.job_id AND j.thread=?
+                    AND j.run_id=approvals.run_id AND j.step=approvals.step
+                    AND j.state='WAITING' AND j.deadline>?)""",
+                (
+                    now,
+                    "APPROVE" if approve else "REJECT",
+                    job_id,
+                    run_id,
+                    request_id,
+                    _digest(token, code, context),
+                    now,
+                    _thread(scope),
+                    now,
+                ),
+            ).rowcount
+            if changed:
+                self._set(db, now, job_id, "RUNNING" if approve else "PLANNING")
+            return bool(changed)
+
+    def finish(self, job_id: str, state: str) -> Job:
+        if state not in (*_FINAL, "UNKNOWN"):
+            raise ValueError("終了状態が不正です")
+        with self._tx() as (db, now):
+            job = self._job(db, job_id)
+            if job.state in _ACTIVE:
+                self._set(db, now, job_id, state)
+            return self._job(db, job_id)
+
+    def stop(self, job_id: str) -> Job:
+        with self._tx() as (db, now):
+            job = self._job(db, job_id)
+            if job.state in _ACTIVE:
+                state = "UNKNOWN" if job.state == "RUNNING" else "CANCELLED"
+                self._set(db, now, job_id, state)
+            return self._job(db, job_id)
+
+    def reconcile(self, job_id: str, run_id: str, state: str) -> bool:
+        """Caller must have confirmed the outcome with the host."""
+        with self._tx() as (db, now):
+            job = self._job(db, job_id)
+            if job.state != "UNKNOWN" or not run_id or job.run_id != run_id or state not in _FINAL:
+                return False
+            self._set(db, now, job_id, state)
+            return True
+
+    def delivery(self, job_id: str, kind: str, ok: bool) -> None:
+        with self._tx() as (db, now):
+            self._job(db, job_id)
+            db.execute("INSERT INTO deliveries VALUES(?,?,?,?)", (job_id, kind, int(ok), now))

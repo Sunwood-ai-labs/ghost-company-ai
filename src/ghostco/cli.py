@@ -1,0 +1,114 @@
+"""Ghost Company console entry point. Network services are always opt-in."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import os
+import sys
+from importlib.metadata import version
+from pathlib import Path
+
+from .browser import panel
+from .config import Settings, home_dir, instance_lock, legacy_ids, migrate, restore
+from .host import Host
+from .ledger import Ledger
+from .mattermost import Mattermost
+from .model import Model, ModelConfig
+from .router import Router
+
+
+async def serve(settings: Settings, team: tuple[Path, Path] | None):
+    with instance_lock(settings.home, settings.workspace):
+        if team:
+            from .team import Roster
+            from .workflow import _load_checks
+
+            if team[0].resolve().is_relative_to(settings.workspace):
+                raise ValueError("名簿は作業先の外に置いてください。")
+            Roster.load(team[0])
+            _load_checks(team[1], settings.workspace)
+        model = Model(ModelConfig.load(settings.home))
+        ledger = Ledger(settings.ledger)
+        ledger.import_posts(
+            settings.site, settings.owner, legacy_ids(settings.home, settings.site, settings.owner)
+        )
+        ledger.recover()
+        transport = Mattermost(settings.site, settings.owner, settings.token)
+        host = Host(settings.home / "host")
+        router = Router(settings, ledger, host, model, transport, team=team)
+        try:
+            print("Ghost Company　専用Botで接続を開始します。", flush=True)
+            await transport.serve(router.handle)
+        finally:
+            await router.close()
+            await transport.close()
+            host.close()
+
+
+def parser():
+    cli = argparse.ArgumentParser(description="Ghost Company | Mattermost 本人DMからの承認付き作業")
+    cli.add_argument(
+        "--version", action="version", version="Ghost Company " + version("ghost-company-ai")
+    )
+    cmd = cli.add_subparsers(dest="command", required=True)
+    demo = cmd.add_parser("demo", help="外部接続なしで承認とファイル作成を試す")
+    demo.add_argument("--output", type=Path, help="新規作業フォルダ。省略時は終了後に削除")
+    setup = cmd.add_parser("setup", help="モデル接続先を保存")
+    setup.add_argument("--base-url", help="Chat Completions のベースURL（/v1 まで）")
+    setup.add_argument("--model")
+    setup.add_argument("--key-env", default="", help="APIキーを格納する環境変数の名前")
+    service = cmd.add_parser("serve", help="本人DMで依頼を受け付ける")
+    service.add_argument("--roster", type=Path)
+    service.add_argument("--checks", type=Path)
+    control = cmd.add_parser("panel", help="この端末でブラウザ共有設定を開く")
+    control.add_argument("--port", type=int, default=8765)
+    control.add_argument("--research-uid", type=int)
+    for name in ("migrate", "restore"):
+        sub = cmd.add_parser(name, help="停止中の旧設定を移行・復元")
+        sub.add_argument("source", type=Path)
+        sub.add_argument("target", type=Path)
+    return cli
+
+
+def main():
+    args = parser().parse_args()
+    if os.name == "posix":
+        os.umask(0o077)
+    try:
+        if args.command == "demo":
+            from .demo import demo
+
+            asyncio.run(demo(args.output))
+        elif args.command == "setup":
+            endpoint = (
+                args.base_url
+                or input("API ベース URL [http://127.0.0.1:11434/v1] ").strip()
+                or "http://127.0.0.1:11434/v1"
+            )
+            model = args.model or input("モデル名 ").strip()
+            config = ModelConfig(endpoint, model, args.key_env)
+            config.save(home_dir())
+            print(
+                "接続設定を保存しました。依頼、実行結果、共有を許可した資料が選択したモデルに送信されます。接続は未確認です。"
+            )
+        elif args.command == "serve":
+            if bool(args.roster) != bool(args.checks):
+                raise ValueError("3人構成では --roster と --checks の両方を指定してください。")
+            team = (args.roster, args.checks) if args.roster else None
+            asyncio.run(serve(Settings.environment(), team))
+        elif args.command == "panel":
+            panel(home_dir(), args.port, args.research_uid)
+        elif args.command == "migrate":
+            print("退避先", migrate(args.source, args.target))
+        elif args.command == "restore":
+            print("復元先", restore(args.source, args.target))
+    except KeyboardInterrupt:
+        return 130
+    except (ValueError, RuntimeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except (EOFError, OSError):
+        print("接続先、入力またはファイルの権限を確認してください。", file=sys.stderr)
+        return 2
+    return 0

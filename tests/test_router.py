@@ -1,0 +1,150 @@
+import asyncio
+import re
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock
+
+from ghostco.config import Settings
+from ghostco.host import Host
+from ghostco.ledger import Ledger, Scope
+from ghostco.mattermost import Post
+from ghostco.model import Proposal
+from ghostco.router import Router
+
+
+class DM:
+    def __init__(self):
+        self.sent = []
+        self.tickets = asyncio.Queue()
+        self.fail = ""
+
+    async def send(self, channel, root, text, *, approval=False):
+        if self.fail and self.fail in text:
+            raise OSError()
+        self.sent.append((root, text))
+        if approval:
+            self.tickets.put_nowait(re.search(r"!approve ([a-f0-9]{8})", text)[1])
+
+
+class RouterTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.work = root / "work"
+        self.work.mkdir()
+        settings = Settings(root / "home", self.work, "site", "owner", "")
+        self.ledger = Ledger(settings.ledger)
+        self.host = Host(settings.home / "host", unsafe_local=True)
+        self.addCleanup(self.host.close)
+        self.dm = DM()
+        self.model = AsyncMock()
+        self.router = Router(settings, self.ledger, self.host, self.model, self.dm)
+        self.addAsyncCleanup(self.router.close)
+        self.scope = Scope("site", "owner", "dm", "root")
+        self.path = self.work / "example"
+        self.proposal = Proposal("追記", "with open('example','a') as f: f.write('once')")
+        self.model.propose.side_effect = [self.proposal, Proposal("report"), Proposal("followup")]
+
+    async def send(self, pid, text="依頼", root="root"):
+        await self.router.handle(Post(pid, "dm", root, text))
+
+    async def start(self):
+        await self.send("root")
+        active = self.router.active
+        self.task = active.task
+        self.ticket = await asyncio.wait_for(self.dm.tickets.get(), 3)
+        self.assertFalse(self.path.exists())
+
+    async def test_approve_and_followup(self):
+        await self.start()
+        await self.send("other", "!approve " + self.ticket, "wrong")
+        await self.send("status", "!status")
+        self.assertIn("WAITING", self.dm.sent[-1][1])
+        self.assertNotIn(self.ticket, self.dm.sent[-1][1])
+        await self.send("busy", "別案件", "busy")
+        self.assertIn("処理中", self.dm.sent[-1][1])
+        await self.send("vote", "!approve " + self.ticket)
+        await self.send("second", "!approve " + self.ticket)
+        await asyncio.wait_for(self.task, 5)
+        self.assertEqual(self.path.read_text(), "once")
+        await self.send("root")
+        await self.send("busy", "別案件", "busy")
+        self.assertIsNone(self.router.active)
+        await self.send("follow", "ファイル名は？")
+        await asyncio.wait_for(self.router.active.task, 3)
+        history = self.model.propose.call_args.args[1]
+        self.assertEqual(history[0]["content"], "依頼")
+        self.assertIn("followup", self.dm.sent[-1][1])
+        await self.send("private", "!status", "wrong")
+        self.assertNotIn("example", self.dm.sent[-1][1])
+
+    async def test_reject(self):
+        await self.start()
+        await self.send("vote", "!reject " + self.ticket)
+        await self.task
+        await self.send("other", "!approve " + self.ticket)
+        self.assertFalse(self.path.exists())
+        self.assertEqual(self.ledger.latest(self.scope).state, "FAILED")
+
+    async def test_cancel_and_replay_stop(self):
+        await self.start()
+        await self.send("stop", "!stop")
+        self.assertIn("受け付け", self.dm.sent[-2][1])
+        self.assertIn("CANCELLED", self.dm.sent[-1][1])
+        await self.send("vote", "!approve " + self.ticket)
+        self.assertFalse(self.path.exists())
+        self.model.propose.side_effect = [self.proposal]
+        await self.send("next")
+        await asyncio.wait_for(self.dm.tickets.get(), 3)
+        await self.send("stop", "!stop")
+        self.assertEqual(self.ledger.latest(self.scope).state, "WAITING")
+
+    async def test_stop_after_write(self):
+        self.model.propose.side_effect = [
+            Proposal("記録後に待機", self.proposal.code + "\nimport time\ntime.sleep(10)")
+        ]
+        await self.start()
+        await self.send("vote", "!approve " + self.ticket)
+        async with asyncio.timeout(4):
+            for _ in range(100):
+                if self.path.exists() and self.path.read_bytes() == b"once":
+                    break
+                await asyncio.sleep(0.025)
+            else:
+                self.fail("missing write")
+        await self.send("stop", "!stop")
+        self.assertEqual(self.path.read_text(), "once")
+        self.assertEqual(self.ledger.latest(self.scope).state, "CANCELLED")
+        self.assertIn("example", self.dm.sent[-1][1])
+
+    async def test_delivery_failure_and_restart(self):
+        await self.start()
+        self.dm.fail = "report"
+        await self.send("vote", "!approve " + self.ticket)
+        await self.task
+        self.ledger.recover()
+        self.router.threads.clear()
+        await self.send("status", "!status")
+        self.assertIn("DONE", self.dm.sent[-1][1])
+        self.assertIn("失敗", self.dm.sent[-1][1])
+        await self.send("root")
+        self.assertEqual(self.path.read_text(), "once")
+
+    async def test_approval_delivery_failure(self):
+        self.dm.fail = "!approve"
+        await self.send("root")
+        await self.router.active.task
+        self.assertFalse(self.path.exists())
+        self.assertEqual(self.ledger.latest(self.scope).state, "FAILED")
+
+    async def test_browser_thread(self):
+        await self.send("root", "!profile public")
+        await self.send("file", "コードを実行して")
+        self.assertIn("閲覧専用", self.dm.sent[-1][1])
+        self.model.propose.assert_not_called()
+        await self.send("ask", "!ask 要約して")
+        await self.router.active.task
+        self.model.read.assert_not_called()
+        self.assertEqual(self.ledger.latest(self.scope).state, "FAILED")
