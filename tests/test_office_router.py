@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, Mock
 
 from ghostco.config import Settings
-from ghostco.host import Host
+from ghostco.host import Host, Result
 from ghostco.ledger import Ledger, Scope
 from ghostco.mattermost import Post
 from ghostco.model import Proposal
@@ -210,4 +210,75 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
         self.browser.ask.assert_not_called()
         await self.dm("!reject " + t, "reject")
         await asyncio.wait_for(run.task, 3)
+        self.clean_room()
+
+    async def test_qa_approves_only_registered_program_and_uses_committed_snapshot(self):
+        (self.cfg.workspace / "settings.json").write_text("uncommitted")
+        self.host.execute = AsyncMock(return_value=Result("DONE"))
+        await self.group("@QA 自由な命令に変えず検査してください")
+        run = self.router.active
+        ticket = await self.ticket()
+        req = run.pending.request
+        self.assertTrue(req.readonly)
+        self.assertEqual(
+            (req.workspace / "settings.json").read_bytes(), b'{"login_timeout_seconds":1}'
+        )
+        self.assertEqual(req.code, json.loads(self.team[1].read_bytes())["LOGIN_TIMEOUT"])
+        await self.dm("!approve " + ticket, "ok")
+        await asyncio.wait_for(run.task, 5)
+        self.host.execute.assert_awaited_once()
+        self.assertEqual(self.db.latest(self.scope).state, "DONE")
+        self.assertIn("LOGIN_TIMEOUT", self.chat.private[-1][2])
+        self.clean_room()
+
+    async def test_invalid_after_vote_blocks_host_before_start(self):
+        self.host.execute = AsyncMock()
+        await self.group("@Dev 提案")
+        run = self.router.active
+        token = await self.ticket()
+        self.chat.validate_room = AsyncMock(side_effect=[True, False])
+        await self.dm("!approve " + token, "ok")
+        await asyncio.wait_for(run.task, 5)
+        self.host.execute.assert_not_awaited()
+        self.assertEqual(self.db.latest(self.scope).state, "FAILED")
+        self.clean_room()
+
+    async def test_dm_topic_cannot_invoke_management_or_assign_work(self):
+        self.office.bind(self.scope, D, P)
+        self.chat.trust_topic(D, P)
+        for i, cmd in enumerate(
+            ("ghostco ghost memory", "!profile work", "みんな、対応", "!team go")
+        ):
+            await self.dm(cmd, "other" + str(i))
+        self.assertIsNone(self.router.active)
+        self.assertIsNone(self.db.latest(self.scope))
+        self.model.propose.assert_not_awaited()
+        self.browser.select.assert_not_called()
+        self.assertEqual(len(self.chat.private), 4)
+        self.clean_room()
+
+    async def test_pause_blocks_new_work_and_stop_is_scoped(self):
+        await self.group("@all 提案")
+        run = self.router.active
+        await self.ticket()
+        await self.group("!pause", "pause")
+        await self.group("!stop", "other_stop", M)
+        self.assertEqual(self.db.latest(self.scope).state, "WAITING")
+        await self.group("!stop", "stop")
+        self.assertEqual(self.db.latest(self.scope).state, "CANCELLED")
+        self.assertTrue(run.task.done())
+        await self.group("指示：再依頼", "unstarted")
+        self.assertIsNone(self.router.active)
+        await self.group("!resume", "resume")
+        await self.group("指示：再依頼", "unstarted")
+        self.assertIsNone(self.router.active)
+        self.clean_room()
+
+    async def test_ambiguous_or_plain_group_chat_never_starts_work(self):
+        for i, cmd in enumerate(("作業依頼", "!members", "@Research @QA 指示", "!help")):
+            await self.group(cmd, "info" + str(i))
+        self.assertIsNone(self.router.active)
+        self.assertEqual(len(self.chat.notices), 3)
+        self.assertFalse(self.chat.private)
+        self.assertFalse(self.chat.topics)
         self.clean_room()
