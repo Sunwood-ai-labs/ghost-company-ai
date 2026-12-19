@@ -68,7 +68,7 @@ class Fixture:
         self.record("research")
         return "追記が必要です"
 
-    async def propose(self, instructions, messages):
+    async def propose(self, instructions, messages, *, after_success=False):
         self.record("model")
         if len(messages) == 1:
             return Proposal("追記", "with open('counter', 'a') as f: f.write('x')")

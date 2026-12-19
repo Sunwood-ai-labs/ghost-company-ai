@@ -17,7 +17,7 @@ from .config import Settings
 from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
-from .model import Model, ModelError, Proposal, exact_source
+from .model import Model, ModelError, NextStep, Proposal, exact_source
 
 HELP = """新規 DM に依頼を書き、返信で追記できます。
 !approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
@@ -198,6 +198,7 @@ class Run:
         messages = conversation.messages
         messages.append({"role": "user", "content": text})
         failed = False
+        after_success = False
         for turn in range(24):
             instructions = "開発担当。具体的な操作には必ず code を提案する。"
             if verbatim and turn:
@@ -206,6 +207,25 @@ class Run:
                 proposal = await self.propose(instructions, messages, source=verbatim)
             elif verbatim:
                 proposal = await self.propose(instructions, messages, report=True)
+            elif after_success:
+                proposal = await self.propose("", messages, after_success=True)
+                after_success = False
+                if isinstance(proposal, NextStep):
+                    messages.extend(
+                        [
+                            {
+                                "role": "assistant",
+                                "content": json.dumps(asdict(proposal), ensure_ascii=False),
+                            },
+                            {
+                                "role": "user",
+                                "content": "元の依頼のうち、未実施の作業だけを検討してください。実行済みの操作は繰り返さないでください。",
+                            },
+                        ]
+                    )
+                    continue
+                if proposal.code is not None:
+                    raise Halt("FAILED", "結果の報告中に追加のプログラムを拒否しました。")
             elif not turn and conversation.paths and _NAMES_ONLY.search(text):
                 proposal = await self.propose(instructions, messages, paths=conversation.paths)
                 if proposal.code is not None:
@@ -232,6 +252,7 @@ class Run:
                 failed = True
             else:
                 failed = result.state != "DONE"
+                after_success = not failed
                 conversation.changes = result.changes
                 conversation.paths = result.paths
                 response = json.dumps(asdict(result), ensure_ascii=False)
