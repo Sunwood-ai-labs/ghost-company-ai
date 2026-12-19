@@ -29,6 +29,9 @@ class OfficeTests(unittest.TestCase):
             "@CHANNEL: 修正",
             "@labrobot　修正",
             "みんな、修正",
+            "指示：修正",
+            "全員へ　修正",
+            "＠全員、修正",
             "!team 修正",
             "@Research @Dev @QA 修正",
             "@here 修正",
@@ -43,6 +46,8 @@ class OfficeTests(unittest.TestCase):
             "普通の会話",
             "引用 @all 修正",
             "@CEO hello",
+            "指示を確認中です",
+            "指示：@other 相談",
             "@all @unknown test",
             "!approve deadbeef",
             "!profile work",
@@ -53,6 +58,11 @@ class OfficeTests(unittest.TestCase):
             self.assertIsNone(command(text, "labrobot"), text)
         self.assertEqual(command("@all", "labrobot"), ("help", ""))
         self.assertEqual(command("!members", "labrobot"), ("members", ""))
+
+    def test_example_can_be_loaded_outside_the_project(self):
+        path = Path(__file__).resolve().parents[1] / "examples" / "office.example.json"
+        office = Office.load(path, self.ledger, "lab", O)
+        self.assertEqual(office.rooms, {C: ("G", frozenset((O, B, M)))})
 
     def test_configuration_is_pinned(self):
         self.assertEqual(self.load().rooms, {C: ("G", frozenset((O, B, M)))})
