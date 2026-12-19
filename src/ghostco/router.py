@@ -377,6 +377,8 @@ class Router:
             details += f"\n直近のプログラム {receipt.state}\n{receipt.changes}"
         if job.state == "UNKNOWN":
             details += "\n結果未確認です。同じ作業先での新規実行を保留しています。"
+            if job.run_id:
+                details += f"\n実行 ID {job.run_id}　!status で終了記録を再照合できます。"
         return details
 
     async def _stop(self, run: Run, *, notify=True):
@@ -428,6 +430,9 @@ class Router:
             if not self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                 return
             if text == "!status":
+                job = self.ledger.latest(scope)
+                if job and job.state == "UNKNOWN" and job.run_id:
+                    await self.host.refresh(job.run_id)
                 return await self.reply(scope, self.status(scope))
             if text == "!stop":
                 if current:

@@ -261,3 +261,44 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.path.read_text(), "once")
         self.assertEqual(self.ledger.latest(self.scope).calls, 4)
         self.assertEqual(self.ledger.latest(self.scope).state, "DONE")
+
+    async def test_unknown_rechecks_the_same_thread_only_and_cancels_the_unfinished_job(self):
+        job = self.ledger.receive(self.scope, "root", str(self.work))
+        self.ledger.begin(job.job_id)
+        req = self.host.prepare(self.work, self.proposal.code, "test")
+        token = self.ledger.issue(job.job_id, req.run_id, req.request_id, req.code, req.context)
+        self.assertTrue(
+            self.ledger.decide(
+                self.scope,
+                job.job_id,
+                token,
+                True,
+                req.run_id,
+                req.request_id,
+                req.code,
+                req.context,
+            )
+        )
+        self.ledger.recover()
+        result = await self.host.execute(req, 3)
+        self.assertEqual(self.path.read_text(), "once")
+        lookup = self.host.lookup
+        self.host.lookup = lambda run_id: None
+
+        async def late_receipt(run_id):
+            self.assertEqual(run_id, req.run_id)
+            self.host.lookup = lookup
+            return result
+
+        # Pretend the host has just become reachable. The router itself may only query it.
+        self.host.refresh = AsyncMock(side_effect=late_receipt)
+        await self.send("wrong", "!status", "another")
+        self.host.refresh.assert_not_awaited()
+        await self.send("correct", "!status")
+        self.host.refresh.assert_awaited_once_with(req.run_id)
+        self.assertIn("CANCELLED", self.dm.sent[-1][1])
+        self.assertIn("プログラム DONE", self.dm.sent[-1][1])
+        await self.send("again", "!status")
+        self.host.refresh.assert_awaited_once()
+        self.assertEqual(self.path.read_text(), "once")
+        self.model.propose.assert_not_called()
