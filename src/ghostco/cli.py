@@ -61,6 +61,9 @@ def parser():
     service = cmd.add_parser("serve", help="本人DMで依頼を受け付ける")
     service.add_argument("--roster", type=Path)
     service.add_argument("--checks", type=Path)
+    review_cmd = cmd.add_parser("review", help="提出された修正案とQA結果をローカルで確認")
+    review_cmd.add_argument("job")
+    review_cmd.add_argument("patch")
     control = cmd.add_parser("panel", help="この端末でブラウザ共有設定を開く")
     control.add_argument("--port", type=int, default=8765)
     control.add_argument("--research-uid", type=int)
@@ -97,6 +100,12 @@ def main():
                 raise ValueError("3人構成では --roster と --checks の両方を指定してください。")
             team = (args.roster, args.checks) if args.roster else None
             asyncio.run(serve(Settings.environment(), team))
+        elif args.command == "review":
+            from .review import review
+
+            home = home_dir()
+            job = args.job.removeprefix("J-")
+            print(review(home, job, args.patch, require_submitted=True))
         elif args.command == "panel":
             panel(home_dir(), args.port, args.research_uid)
         elif args.command == "migrate":
