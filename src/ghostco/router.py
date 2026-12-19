@@ -18,6 +18,7 @@ from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
 from .model import Model, ModelError, NextStep, Proposal, exact_source
+from .team import RosterError, progress
 
 HELP = """新規 DM に依頼を書き、返信で追記できます。
 !approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
@@ -292,7 +293,7 @@ class Run:
             state, report = error.state, error.message
         except (TimeoutError, BudgetExceeded):
             state, report = "EXPIRED", "時間または回数の上限に達しました。以降の処理は未実施です。"
-        except (ModelError, BrowserError) as error:
+        except (ModelError, BrowserError, RosterError) as error:
             state, report = "FAILED", str(error)
         except (ValueError, OSError):
             state, report = "FAILED", "入力・設定・担当の権限・対象版のいずれかを確認できません。"
@@ -312,7 +313,9 @@ class Run:
                 self.changes = receipt.changes
         job = db.finish(self.job_id, state)
         if job.state == "EXPIRED":
-            report = "期限に達しました。残りの処理は未実施です。"
+            report = "期限または処理上限に達しました。残りの処理は続行しません。"
+            if self.router.team and conversation.selection is None:
+                report += "\n" + progress(db.artifacts(self.job_id), job.step)
         if self.changes and self.changes not in report:
             report += "\n" + self.changes
         await self.say(f"{job.state}　J-{self.job_id}\n{report}", "result")
@@ -372,11 +375,13 @@ class Router:
         details = f"J-{job.job_id} {job.state}　工程{job.step}　モデル{job.calls}/24回\n経過{elapsed}秒　承認期限 {ttl}\n配送 {job.delivery_kind or '-'} {delivery}　最終確認 {datetime.fromtimestamp(job.updated, UTC):%Y-%m-%d %H:%M:%S} UTC"
         refs = self.ledger.artifacts(job.job_id)
         if refs:
-            details += "\n確定した成果物\n" + "\n".join(refs)
+            details += "\n" + progress(refs, job.step)
         if receipt:
             details += f"\n直近のプログラム {receipt.state}\n{receipt.changes}"
         if job.state == "UNKNOWN":
             details += "\n結果未確認です。同じ作業先での新規実行を保留しています。"
+            if job.run_id:
+                details += f"\n実行 ID {job.run_id}　!status で終了記録を再照合できます。"
         return details
 
     async def _stop(self, run: Run, *, notify=True):
@@ -428,6 +433,9 @@ class Router:
             if not self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                 return
             if text == "!status":
+                job = self.ledger.latest(scope)
+                if job and job.state == "UNKNOWN" and job.run_id:
+                    await self.host.refresh(job.run_id)
                 return await self.reply(scope, self.status(scope))
             if text == "!stop":
                 if current:

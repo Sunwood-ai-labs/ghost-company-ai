@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import sqlite3
@@ -267,6 +268,11 @@ class Host:
                 "run_id TEXT PRIMARY KEY, state TEXT NOT NULL, changes TEXT NOT NULL)"
             )
 
+            self._db.execute(
+                "CREATE TABLE IF NOT EXISTS containers("
+                "run_id TEXT PRIMARY KEY, cid TEXT NOT NULL UNIQUE)"
+            )
+
     def close(self) -> None:
         self._db.close()
 
@@ -294,6 +300,47 @@ class Host:
             "SELECT state, changes FROM receipts WHERE run_id=?", (run_id,)
         ).fetchone()
         return Result(row[0], changes=row[1]) if row else None
+
+    async def refresh(self, run_id: str) -> Result | None:
+        """Recover a lost exit receipt. Never start, stop or remove a container here."""
+        receipt = self.lookup(run_id)
+        if (
+            not receipt
+            or receipt.state != "UNKNOWN"
+            or self._unsafe_local
+            or run_id in self._active
+            or not re.fullmatch(r"[0-9a-f]{32}", run_id)
+        ):
+            return receipt
+        row = self._db.execute("SELECT cid FROM containers WHERE run_id=?", (run_id,)).fetchone()
+        docker = shutil.which("docker")
+        if not docker or not row or not re.fullmatch(r"[0-9a-f]{64}", row[0]):
+            return receipt
+        cid = row[0]
+        try:
+            with tempfile.TemporaryDirectory(dir=self.home) as config:
+                observed = await _docker(
+                    [docker, "--config", config],
+                    "inspect",
+                    "--type=container",
+                    "--format",
+                    "{{.Id}} {{.Name}} {{.State.Status}} {{.State.ExitCode}}",
+                    cid,
+                    timeout=4,
+                )
+        except (OSError, ValueError):
+            return receipt
+        match = re.fullmatch(rf"{cid} /ghostco-{run_id} exited (0|[1-9][0-9]{{0,2}})", observed)
+        if not match or int(match[1]) > 255:
+            return receipt
+        state = "DONE" if match[1] == "0" else "FAILED"
+        # Another observer can have committed a stronger result during the query.
+        with self._db:
+            self._db.execute(
+                "UPDATE receipts SET state=?, changes=? WHERE run_id=? AND state='UNKNOWN'",
+                (state, UNCONFIRMED, run_id),
+            )
+        return self.lookup(run_id)
 
     def _save(self, run_id: str, result: Result) -> Result:
         with self._db:
@@ -361,11 +408,26 @@ class Host:
                     if remaining <= 0:
                         raise TimeoutError
                     cid = await _docker(cli, *_container(req), timeout=min(remaining, 30))
+                    if not re.fullmatch(r"[0-9a-f]{64}", cid):
+                        raise ValueError("コンテナ ID が不正です")
+                    recorded = False
                     try:
+                        with self._db:
+                            self._db.execute(
+                                "INSERT INTO containers VALUES (?,?)", (req.run_id, cid)
+                            )
                         result = Result("UNKNOWN")
                         result = await self._launch(req, deadline, stop, cli, cid)
+                        if result.state != "UNKNOWN":
+                            # Retain exit evidence even if the host dies during cleanup.
+                            self._save(req.run_id, result)
+                            recorded = True
                     finally:
-                        await _docker(cli, "rm", "-f", cid)
+                        if not recorded:
+                            # Stop any remaining process but retain the Docker exit record.
+                            await _docker(cli, "kill", cid)
+                        else:
+                            await _docker(cli, "rm", "-f", cid)
         except (OSError, ValueError) as exc:
             reason = (
                 "実行環境の応答期限を超えました"

@@ -182,7 +182,7 @@ else:
         req = host.prepare(self.work, "pass", "scope")
         with (
             patch("ghostco.host.shutil.which", return_value="docker"),
-            patch("ghostco.host._docker", side_effect=["synthetic-id", "synthetic-id"]),
+            patch("ghostco.host._docker", side_effect=["a" * 64, "a" * 64]),
             patch.object(host, "_launch", side_effect=ConnectionError),
         ):
             result = await host.execute(req, 3)
@@ -225,3 +225,44 @@ else:
         self.assertIn("1 passed", result.output)
         self.assertEqual(result.changes, "変更0件")
         self.assertEqual(list(self.work.iterdir()), [check])
+
+    async def test_refresh_requires_an_exact_exited_container_and_never_replays(self):
+        host = self.make_host(False)
+        cid = "b" * 64
+        req = host.prepare(self.work, "pass", "scope")
+        with (
+            patch("ghostco.host.shutil.which", return_value="docker"),
+            patch("ghostco.host._docker", side_effect=[cid, ConnectionError()]),
+            patch.object(host, "_launch", side_effect=ConnectionError),
+        ):
+            self.assertEqual((await host.execute(req, 2)).state, "UNKNOWN")
+        restarted = self.make_host(False)
+        name = "/ghostco-" + req.run_id
+        for status in [
+            ConnectionError(),
+            "c" * 64 + f" {name} exited 0",
+            f"{cid} /other exited 0",
+            f"{cid} {name} running 0",
+            f"{cid} {name} exited -1",
+            f"{cid} {name} exited 256",
+            f"{cid} {name} exited 0 extra",
+            f"{cid} {name} created 0",
+        ]:
+            with (
+                patch("ghostco.host.shutil.which", return_value="docker"),
+                patch("ghostco.host._docker", side_effect=[status]) as engine,
+            ):
+                self.assertEqual((await restarted.refresh(req.run_id)).state, "UNKNOWN")
+                self.assertEqual(engine.await_args.args[1], "inspect")
+                self.assertEqual(engine.await_args.args[-1], cid)
+                engine.assert_awaited_once()
+        with (
+            patch("ghostco.host.shutil.which", return_value="docker"),
+            patch("ghostco.host._docker", return_value=f"{cid} {name} exited 1") as engine,
+        ):
+            self.assertEqual((await restarted.refresh(req.run_id)).state, "FAILED")
+            self.assertEqual((await restarted.refresh(req.run_id)).state, "FAILED")
+            self.assertIsNone(await restarted.refresh("0" * 32))
+            engine.assert_awaited_once()
+        self.assertEqual((await restarted.execute(req, 3)).state, "FAILED")
+        self.assertFalse(any(self.work.iterdir()))

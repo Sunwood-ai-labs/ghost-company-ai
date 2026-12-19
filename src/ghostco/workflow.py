@@ -11,7 +11,7 @@ from typing import Protocol
 
 from .host import Result
 from .model import Proposal, exact_source
-from .team import TeamCase, _read, _unique
+from .team import RosterError, TeamCase, _read, _unique
 
 
 class TeamRun(Protocol):
@@ -153,6 +153,8 @@ async def run_team(
     source = exact_source(text)
     if source is not None:
         text = text.partition("\n```python exact\n")[0]
+    if roster_path.resolve().is_relative_to(run.workspace.resolve()):
+        raise RosterError("社員名簿は作業先の外に置いてください。")
     raw, checks = _load_checks(checks_path, run.workspace)
     digest = hashlib.sha256(raw).hexdigest()
     case = TeamCase(

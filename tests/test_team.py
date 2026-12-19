@@ -102,6 +102,16 @@ class TeamTests(unittest.TestCase):
         self.path.write_text(json.dumps(self.config))
         self.assertRaises(ValueError, roster.employee, "Dev")
 
+    def test_ambiguous_or_unknown_role_never_echoes_input(self):
+        for value in ("Dev", "private-environment"):
+            config = json.loads(json.dumps(self.config))
+            config["employees"][2]["id"] = value
+            self.path.write_text(json.dumps(config))
+            with self.assertRaises(ValueError) as error:
+                Roster.load(self.path)
+            self.assertIn("社員名簿", str(error.exception))
+            self.assertNotIn("private-environment", str(error.exception))
+
     def test_version(self):
         case = self.case()
         case.research("再現", ["EMAIL"])

@@ -21,12 +21,16 @@ from .router import Router
 async def serve(settings: Settings, team: tuple[Path, Path] | None, image: str = IMAGE):
     with instance_lock(settings.home, settings.workspace):
         if team:
-            from .team import Roster
+            from .team import Roster, RosterError
             from .workflow import _load_checks
 
             if team[0].resolve().is_relative_to(settings.workspace):
                 raise ValueError("名簿は作業先の外に置いてください。")
-            Roster.load(team[0])
+            try:
+                Roster.load(team[0])
+            except RosterError as error:
+                # Keep recovery/status available. TeamCase rechecks before any assignment.
+                print(f"担当の割り当てを保留します。{error}", file=sys.stderr)
             _load_checks(team[1], settings.workspace)
         model = Model(ModelConfig.load(settings.home))
         received = legacy_ids(settings.home, settings.site, settings.owner)
