@@ -57,6 +57,8 @@ class ConversationCheck:
                 raise TypeError
             if "decision" in body:
                 self.response = "review" if body["decision"] == "review" else "decline or invalid"
+            elif "selection" in body:
+                self.response = "receipt selection"
             elif body.get("answer_from") == "changes":
                 self.response = "changes"
             else:

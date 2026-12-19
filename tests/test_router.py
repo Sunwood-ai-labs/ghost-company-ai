@@ -219,3 +219,11 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(observed, ["CANCELLED"])
         self.assertIn("受け付け", self.dm.sent[-2][1])
         self.assertIn("CANCELLED", self.dm.sent[-1][1])
+
+    async def test_filenames_only_are_scoped_to_a_completed_host_observation(self):
+        await self.start()
+        await self.send("vote", "!approve " + self.ticket)
+        await self.task
+        await self.send("follow", "作成したファイル名だけ教えてください")
+        await self.router.active.task
+        self.assertEqual(self.model.propose.call_args.kwargs["paths"], ("example",))

@@ -24,6 +24,10 @@ HELP = """新規 DM に依頼を書き、返信で追記できます。
 !status　直近の状態を確認　!stop　作業を停止
 !profile work|personal|public　新規DMで閲覧専用に設定
 !check　登録先を照合　!ask 質問　許可済みの本文を要約"""
+_NAMES_ONLY = re.compile(
+    r"(?:ファイル(?:の)?(?:名(?:前)?|パス)|相対パス)\s*(?:だけ|のみ)|\b(?:only|just) (?:the )?(?:file ?names?|paths?)\b",
+    re.IGNORECASE,
+)
 _VOTE = re.compile(r"!(approve|reject) ([0-9a-fA-F]{8})")
 
 
@@ -36,6 +40,7 @@ class Halt(Exception):
 class Conversation:
     selection: Selection | None = None
     changes: str = ""
+    paths: tuple[str, ...] = ()
     messages: list[dict[str, str]] = field(default_factory=list)
 
 
@@ -194,6 +199,10 @@ class Run:
                 proposal = await self.propose(instructions, messages, source=verbatim)
             elif verbatim:
                 proposal = await self.propose(instructions, messages, report=True)
+            elif not turn and conversation.paths and _NAMES_ONLY.search(text):
+                proposal = await self.propose(instructions, messages, paths=conversation.paths)
+                if proposal.code is not None:
+                    raise Halt("FAILED", "ファイル名の回答にプログラムを含めることはできません。")
             elif not turn and conversation.changes:
                 proposal = await self.propose(instructions, messages, changes=conversation.changes)
             else:
@@ -209,6 +218,7 @@ class Run:
                 del messages[:-32]
                 return ("FAILED" if failed else "DONE"), "Dev　" + proposal.summary
             conversation.changes = ""
+            conversation.paths = ()
             result = await self.execute(proposal, self.workspace, "Dev / 固定作業先")
             if result is None:
                 response = "本人が拒否しました。同じ処理は再提案せず、代案または未実施の報告を返してください。"
@@ -216,6 +226,7 @@ class Run:
             else:
                 failed = result.state != "DONE"
                 conversation.changes = result.changes
+                conversation.paths = result.paths
                 response = json.dumps(asdict(result), ensure_ascii=False)
                 await self.say(f"Dev　プログラムの結果 {result.state}\n{result.changes}")
             messages.append(

@@ -40,6 +40,7 @@ class Result:
     state: State
     output: str = ""
     changes: str = UNCONFIRMED
+    paths: tuple[str, ...] = ()
 
 
 @dataclass
@@ -93,10 +94,23 @@ def _snapshot(root: Path) -> dict[str, bytes] | None:
     return None
 
 
+def _changed_names(before: dict, after: dict) -> list[str]:
+    return sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+
+
+def _observed_paths(before: dict | None, after: dict | None) -> tuple[str, ...]:
+    if before is None or after is None:
+        return ()
+    names = _changed_names(before, after)
+    if len(names) > 20 or any(not path.isprintable() or len(path) > 256 for path in names):
+        return ()
+    return tuple(names)
+
+
 def _changes(before: dict | None, after: dict | None) -> str:
     if before is None or after is None:
         return UNCONFIRMED
-    names = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+    names = _changed_names(before, after)
     if not names:
         return "変更0件"
     lines = [f"変更{len(names)}件（実行前からの差分、帰属不明）"]
@@ -351,7 +365,12 @@ class Host:
             )
             result = Result(result.state, reason)
         after = await asyncio.to_thread(_snapshot, req.workspace)
-        return self._save(req.run_id, Result(result.state, result.output, _changes(before, after)))
+        return self._save(
+            req.run_id,
+            Result(
+                result.state, result.output, _changes(before, after), _observed_paths(before, after)
+            ),
+        )
 
     async def _launch(
         self,

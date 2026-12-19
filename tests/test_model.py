@@ -117,3 +117,30 @@ class ModelTests(unittest.IsolatedAsyncioTestCase):
             await model.propose("", question, changes=changes)
         reply["answer_from"] = "model"
         self.assertEqual((await model.propose("", question, changes=changes)).code, "print(1)")
+
+    async def test_filename_selection_returns_only_known_paths(self):
+        paths = ("folder/u-123456789.txt", "another.txt")
+        cfg = ModelConfig("http://127.0.0.1:8080/v1", "local")
+
+        def respond(request):
+            body = json.loads(request.content)
+            props = body["response_format"]["json_schema"]["schema"]["properties"]
+            self.assertEqual(set(props), {"selection"})
+            self.assertEqual(props["selection"]["enum"], ["all", "1", "2"])
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": json.dumps(response)}}]}
+            )
+
+        model = Model(cfg, transport=httpx.MockTransport(respond))
+        question = [{"role": "user", "content": "追加したファイルの名前だけ教えて"}]
+        response = {"selection": "1"}
+        self.assertEqual(await model.propose("", question, paths=paths), Proposal(paths[0]))
+        response = {"selection": "all"}
+        self.assertEqual((await model.propose("", question, paths=paths)).summary, "\n".join(paths))
+        for response in (
+            {"selection": "3"},
+            {"selection": "0"},
+            {"selection": "1", "code": "pass"},
+        ):
+            with self.assertRaises(ModelError):
+                await model.propose("", question, paths=paths)
