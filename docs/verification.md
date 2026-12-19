@@ -2,6 +2,18 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.1.1 のグループ依頼
+
+[グループ結合試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50555951422/job/155995284890) は使い捨ての Mattermost Team Edition 10.11、Ollama、Qwen2.5 3B、Docker、Chrome を使用しました。CEO 役が `@all` とテスト用の Python 原文を送り、ゲストの呼びかけ、グループ内の無効な投票、別の DM 投稿への返信、古い番号を拒否することを確認しました。正しい2回の承認だけでホストが2件を完了しました。HTTPS 資料の閲覧1回、推論成功3回、提出記録3件、元の作業ツリーに変更なし。自動承認は検査用のコード全文が一致した場合だけに限定しています。
+
+初回はクライアントの選択画面、次は初回利用の吹き出しが会話を覆いました。実際の UI で案内を閉じた後、PC幅1440pxとスマホ幅390pxで親投稿・Research・Dev・QA・完了の各文字を測定しました。10か所すべてが14pxで、他要素による遮蔽、対象文字とページの横はみ出しはありません。依頼者が添えた長い Python の行は、Mattermost 標準のコード枠内で横スクロールが必要です。2回の「承認待ち」の区別も改善対象です。Web 版の狭い表示であり、スマートフォンの実機試行は含みません。
+
+[試験処理](../tools/lab_office.py) · [撮影と文字の判定](../tools/lab_office_screen.py) · [部屋の設定](office.md)
+
+## v0.1.0 の配布前検査
+
+[Ubuntu の5系統](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50554721313) が成功。実行環境では198件成功、テスト用の別ユーザー間通信、Chrome で再起動と共有拒否も確認しました。Windows では配布用 wheel を新しい環境に導入し、両 CLI の版、デモの結果、専用の The Harness 環境で人格ごとの記憶件数を照合しました。
+
 ## 開発時の実環境試験
 
 2026年12月19日、[22ce690](https://github.com/Sunwood-ai-labs/ghost-company-ai/commit/22ce69059415fe95bdbdb6f0b9e919ddebb9d859) を使い捨ての Ubuntu 24.04、Python 3.12 で検査しました。[4つのジョブ](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50487798728) がすべて成功しています。
