@@ -28,3 +28,6 @@ target-version = "py311"
 [project.scripts]
 ghostco = "ghostco.cli:main"
 nekoshift = "ghostco.cli:main"
+
+[tool.setuptools.package-data]
+"ghostco.browser" = ["panel.css", "ghost-company.svg"]

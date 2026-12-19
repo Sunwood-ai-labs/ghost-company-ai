@@ -10,39 +10,70 @@ from urllib.parse import parse_qs
 from . import broker
 from .engine import URLS, Engine, require
 
+STYLE = Path(__file__).with_name("panel.css").read_text(encoding="utf-8")
+LOGO = Path(__file__).with_name("ghost-company.svg").read_text(encoding="utf-8")
+
 
 class Panel:
     def __init__(self, engine: Engine, port: int):
         self.engine = engine
         self.host = f"127.0.0.1:{port}"
+        self.nonce = secrets.token_urlsafe(20)
         self.password = secrets.token_urlsafe(24)
 
     def form(self):
         parts = [
-            "<h1>登録ページの管理</h1>",
-            "<p>保存すると既存スレッドの選択は無効になります。ログイン後はタブを閉じてください。</p>",
+            (
+                '<!doctype html><html lang="ja"><meta charset="utf-8">'
+                '<meta name="viewport" content="width=device-width, initial-scale=1">'
+                "<title>登録ページの管理 | Ghost Company</title>"
+            ),
+            f'<style nonce="{self.nonce}">{STYLE}</style>',
+            f"<header><nav>{LOGO}<strong>Ghost Company</strong><span>ローカル管理</span></nav></header>",
+            "<main><h1>登録ページの管理</h1>",
+            "<p>ログインと本文の共有は別々に設定できます。共有を許可すると、質問のたびに表示中の本文を最大6,000文字までモデルに送ります。</p><section>",
         ]
+        descriptions = {
+            "work": "仕事用・保存あり",
+            "personal": "個人用・保存あり",
+            "public": "公開ページ・毎回リセット",
+        }
         for key, url in URLS.items():
             policy = self.engine.policy(key)
             disabled = key != "public" and not self.engine.isolated()
-            checked = "checked" if policy.share and not disabled else ""
+            enabled = policy.share and not disabled
+            checked = "checked" if enabled else ""
+            label, badge = (
+                ("共有不可", "blocked")
+                if disabled
+                else (("共有中", "active") if enabled else ("共有オフ", ""))
+            )
             parts.append(
-                f'<form method="post"><h2>{key}</h2><p>{url}</p>'
-                f'<input type="hidden" name="key" value="{key}">'
+                f'<form method="post"><div><h2>{key}<em class="{badge}">{label}</em></h2>'
+                f'<span class="url">{url}</span><small>{descriptions[key]}</small></div>'
+                f'<div><input type="hidden" name="key" value="{key}">'
             )
             if disabled:
-                parts.append("<p>権限分離を確認できないため共有できません。</p>")
+                parts.append(
+                    "<p>OSの権限分離を確認できないため、非公開ページは共有できません。</p>"
+                )
             elif key != "public":
                 parts.append(
-                    f'<label>GitHub ID <input name="account" value="{html.escape(policy.account)}"></label>'
+                    f'<label>GitHub ID <input type="text" name="account" autocomplete="off" maxlength="39" value="{html.escape(policy.account)}"></label> '
                     '<button name="op" value="login">手動ログイン</button>'
                 )
+            parts.append('<div class="actions">')
             if not disabled:
                 parts.append(
                     f'<label><input type="checkbox" name="share" {checked}>本文をモデルに共有</label>'
                     '<button name="op" value="save">保存</button>'
                 )
-            parts.append('<button name="op" value="revoke">共有を撤回</button></form>')
+            if policy.share:
+                parts.append('<button name="op" value="revoke">共有を撤回</button>')
+            parts.append("</div></div></form>")
+        parts.append(
+            "</section><footer>設定を保存・撤回すると、そのプロファイルを選んだ既存のスレッドは無効になります。新規DMで !profile と登録名を送ってください。手動ログイン後はタブを閉じてください。</footer></main></html>"
+        )
         return "".join(parts)
 
     async def apply(self, body: str):
@@ -104,7 +135,7 @@ class Panel:
                 (
                     f"HTTP/1.1 {status}\r\n{extra}Connection: close\r\n"
                     "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n"
-                    "Content-Security-Policy: default-src 'none'; form-action 'self'; frame-ancestors 'none'\r\n"
+                    f"Content-Security-Policy: default-src 'none'; style-src 'nonce-{self.nonce}'; form-action 'self'; frame-ancestors 'none'\r\n"
                     f"\r\n{content}"
                 ).encode()
             )

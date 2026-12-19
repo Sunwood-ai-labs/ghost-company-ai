@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 116" role="img" aria-labelledby="title">
+<title id="title">Ghost Company — Research, Dev, QA</title>
+<defs>
+  <g id="body">
+    <path fill="currentColor" d="M9 86V45C9 -9 91 -9 91 45V86C91 91 88 92 84 89L70 79 53 90C51 92 49 92 46 90L30 79 16 89C11 92 9 90 9 86Z"/>
+    <rect x="34" y="33" width="9" height="17" rx="4.5" fill="#161630"/>
+    <rect x="56" y="33" width="9" height="17" rx="4.5" fill="#161630"/>
+  </g>
+</defs>
+<rect width="148" height="116" rx="22" fill="#161630"/>
+<use href="#body" color="#CCCAFF" transform="translate(12.5 20.5) scale(.49)"/>
+<use href="#body" color="#FF8D56" transform="translate(86.5 20.5) scale(.49)"/>
+<use href="#body" color="#161630" transform="translate(39 30) scale(.70)"/>
+<use href="#body" color="#FFFFFF" transform="translate(43 34) scale(.62)"/>
+</svg>
