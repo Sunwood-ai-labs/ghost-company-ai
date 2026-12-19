@@ -8,10 +8,11 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from ghostco.config import Settings
 from ghostco.host import Host
-from ghostco.ledger import Ledger
+from ghostco.ledger import BudgetExceeded, Ledger
 from ghostco.mattermost import Post
 from ghostco.model import Proposal
 from ghostco.router import Router
@@ -19,6 +20,7 @@ from ghostco.router import Router
 ROSTER = Path(__file__).resolve().parents[1] / "examples/roster.example.json"
 DOCKER = unittest.skipUnless(os.getenv("GHOSTCO_TEST_DOCKER") == "1", "requires Docker")
 CHECK = """from pathlib import Path
+from unittest.mock import patch
 mounts = Path('/proc/self/mountinfo').read_text().splitlines()
 options = next(line.split()[5] for line in mounts if line.split()[4] == '/work')
 assert 'ro' in options.split(',')
@@ -158,6 +160,19 @@ class TeamRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.original.read_bytes(), b"uncommitted")
         self.assertEqual({p.name for p in self.settings.workspace.iterdir()}, {".git", "value.txt"})
         return report
+
+    async def test_budget_expiry_reports_confirmed_work_and_remaining_roles(self):
+        await self.start("fixed")
+        with patch.object(self.model, "propose", side_effect=BudgetExceeded("limit")):
+            report = await self.finish("EXPIRED", 2)
+        refs = self.ledger.artifacts(self.run.job_id)
+        self.assertEqual(len(refs), 1)
+        self.assertIn(refs[0], report)
+        self.assertIn("Research", report)
+        self.assertIn("Dev", report)
+        self.assertIn("QA", report)
+        self.assertIn("未完了", report)
+        self.assertNotIn("!approve", report)
 
     async def test_forged_vote_then_owner_rejection(self):
         await self.start("fixed")

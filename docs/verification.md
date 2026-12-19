@@ -19,7 +19,7 @@
 | --- | --- |
 | AT-01、02、11 | [通信試験](lab.md) と [実推論試験](inference-lab.md)。承認前に作業先直下の一時的な書き込みと削除も監視。追記時は元の依頼を保持しているかをローカル中継で確認 |
 | AT-03〜06 | [台帳](../tests/test_ledger.py) と [受信処理](../tests/test_router.py)。実 SQLite、同時判定、識別子の差し替え、境界時刻を検査。時刻の境界にはテスト時計を使用 |
-| AT-07〜10 | [停止とファイル変更](../tests/test_host.py)、[返信配送](../tests/test_router.py)、[強制終了](../tests/test_crash_recovery.py)。ローカル子プロセスを終了させて再配送。障害注入時のモデル、通信断、チャットは模擬 |
+| AT-07〜10 | [停止とファイル変更](../tests/test_host.py)、[返信配送](../tests/test_router.py)、[強制終了](../tests/test_crash_recovery.py)。ローカル子プロセスを終了させて再配送。[実コンテナの終了直後にホストを強制終了した試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50489072731/job/155787501168) では、同じ投稿の再配送と2回の状態照会を経ても追記は1回だけ。障害注入時のモデル、通信断、チャットは模擬 |
 | AT-12〜14 | [管理下の HTTPS ページ](browser-lab.md) と [Linux 権限試験](broker-lab.md)。別アカウント、認証失効、遷移、取得中の撤回、旧設定を検査。実 GitHub アカウントでの手動ログインは未実施 |
 | AT-15、16 | [移行と復元](../tests/test_config.py)、[受信履歴の抽出](../tests/test_receipts.py)。合成 SQLite と本配布版の両 CLI を使用。試作版 `4828d5b` のバイナリと実データの互換性は未確認 |
 | AT-17〜20 | [名簿と版](../tests/test_team.py)、[担当交代](../tests/test_team_runtime.py) と [3人構成の実接続](workflow.md#使い捨ての実接続試験)。設定の重複や不正な引き継ぎは合成データで再現 |

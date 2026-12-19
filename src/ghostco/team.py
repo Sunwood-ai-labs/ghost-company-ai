@@ -46,6 +46,17 @@ _UNSAFE = re.compile(
 _MAX = 32 * 1024 * 1024
 
 
+def progress(refs: tuple[str, ...], step: int) -> str:
+    """Describe submitted artifacts only, without treating a QA record as a pass."""
+    lines = [f"工程{i} {_ROUTE[i - 1]}　{ref}" for i, ref in enumerate(refs, 1)]
+    report = ["確定した成果物", *(lines or ["なし"])]
+    if len(refs) < step:
+        end = 5 if step >= 4 else 3
+        remaining = "、".join(f"工程{i} {_ROUTE[i - 1]}" for i in range(step, end + 1))
+        report.append("未完了　" + remaining)
+    return "\n".join(report)
+
+
 def _require(ok: object) -> None:
     if not ok:
         raise ValueError("名簿・案件の工程・版または引き継ぎ内容を確認してください。")

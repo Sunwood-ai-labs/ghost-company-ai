@@ -18,6 +18,7 @@ from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
 from .model import Model, ModelError, NextStep, Proposal, exact_source
+from .team import progress
 
 HELP = """新規 DM に依頼を書き、返信で追記できます。
 !approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
@@ -312,7 +313,9 @@ class Run:
                 self.changes = receipt.changes
         job = db.finish(self.job_id, state)
         if job.state == "EXPIRED":
-            report = "期限に達しました。残りの処理は未実施です。"
+            report = "期限または処理上限に達しました。残りの処理は続行しません。"
+            if self.router.team and conversation.selection is None:
+                report += "\n" + progress(db.artifacts(self.job_id), job.step)
         if self.changes and self.changes not in report:
             report += "\n" + self.changes
         await self.say(f"{job.state}　J-{self.job_id}\n{report}", "result")
@@ -372,7 +375,7 @@ class Router:
         details = f"J-{job.job_id} {job.state}　工程{job.step}　モデル{job.calls}/24回\n経過{elapsed}秒　承認期限 {ttl}\n配送 {job.delivery_kind or '-'} {delivery}　最終確認 {datetime.fromtimestamp(job.updated, UTC):%Y-%m-%d %H:%M:%S} UTC"
         refs = self.ledger.artifacts(job.job_id)
         if refs:
-            details += "\n確定した成果物\n" + "\n".join(refs)
+            details += "\n" + progress(refs, job.step)
         if receipt:
             details += f"\n直近のプログラム {receipt.state}\n{receipt.changes}"
         if job.state == "UNKNOWN":
