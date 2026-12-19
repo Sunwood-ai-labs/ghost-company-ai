@@ -8,6 +8,7 @@ from contextlib import suppress
 from pathlib import Path
 
 from playwright.async_api import Error as BrowserError
+from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
 
@@ -180,6 +181,20 @@ async def _view(page, mm, targets, path, metrics):
             if await reply.first.is_visible():
                 await reply.first.click()
         await page.evaluate("document.fonts.ready.then(() => true)")
+        # The thread walkthrough is a floating coachmark, separate from a modal.
+        # Use the client's own controls. Do not change the page or hide overlays with CSS.
+        for label in ("了解", "いいえ、自分で調べます"):
+            button = page.get_by_text(label, exact=True).first
+            try:
+                await button.wait_for(state="visible", timeout=2800)
+            except PlaywrightTimeout:
+                continue
+            await button.click(timeout=3000)
+            await button.wait_for(state="hidden", timeout=3000)
+        await page.mouse.move(1, 1)
+        await page.evaluate(
+            "Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations < Infinity).map(a => a.finished.catch(() => {})))"
+        )
         failed = False
         for index, (post_id, word) in enumerate(targets):
             # Mattermost uses different ID prefixes in the channel and thread.
