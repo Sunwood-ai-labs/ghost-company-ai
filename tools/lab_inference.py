@@ -203,7 +203,12 @@ async def main() -> None:
         phase("disposable Mattermost and PostgreSQL")
         async with lab() as mm:
             async with observe_conversation(base) as (observed, check):
-                await run_cli(mm, Path(folder).resolve(), cli, observed)
+                try:
+                    await run_cli(mm, Path(folder).resolve(), cli, observed)
+                finally:
+                    phase(
+                        f"model requests={check.calls} last={check.response} original_in_followup={check.included}"
+                    )
             if not check.included:
                 raise Failure("missing original request in follow-up history")
             phase("host receipt")

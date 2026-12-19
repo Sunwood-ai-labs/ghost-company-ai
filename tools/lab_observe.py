@@ -2,6 +2,7 @@
 
 import ctypes
 import hashlib
+import json
 import os
 import re
 import sys
@@ -43,6 +44,23 @@ class ConversationCheck:
     first: bytes = b""
     included: bool = False
     calls: int = 0
+    response: str = "not seen"
+
+    def observe_response(self, response):
+        self.response = "HTTP " + str(response.status_code)
+        if not response.is_success:
+            return
+        try:
+            message = response.json()["choices"][0]["message"]
+            body = json.loads(message["content"])
+            if not isinstance(body, dict):
+                raise TypeError
+            if "decision" in body:
+                self.response = "review" if body["decision"] == "review" else "decline or invalid"
+            else:
+                self.response = "code" if body.get("code") is not None else "summary"
+        except (TypeError, KeyError, ValueError, IndexError, RecursionError):
+            self.response = "unrecognized response"
 
     def inspect(self, messages):
         if not messages or messages[-1]["role"] != "user":
@@ -75,6 +93,7 @@ async def observe_conversation(base):
                 payload = await request.json()
                 check.inspect(payload["messages"])
                 response = await client.post(base + "/chat/completions", json=payload)
+                check.observe_response(response)
                 return web.Response(
                     body=response.content,
                     status=response.status_code,

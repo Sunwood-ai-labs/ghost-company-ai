@@ -87,10 +87,10 @@ class Run:
             final=final,
         )
 
-    async def propose(self, instructions, messages):
+    async def propose(self, instructions, messages, **options):
         self.time_left()
         self.router.ledger.reserve_call(self.job_id)
-        return await self.router.model.propose(instructions, messages)
+        return await self.router.model.propose(instructions, messages, **options)
 
     async def _answer(self, question, body):
         self.time_left()
@@ -189,7 +189,12 @@ class Run:
             instructions = "開発担当。具体的な操作には必ず code を提案する。"
             if verbatim and turn:
                 instructions = "原文指定の処理は終了した。実行記録から本人の求めた報告だけを返す。code は null。"
-            proposal = await self.propose(instructions, messages)
+            if verbatim and not turn:
+                proposal = await self.propose(instructions, messages, source=verbatim)
+            elif verbatim:
+                proposal = await self.propose(instructions, messages, report=True)
+            else:
+                proposal = await self.propose(instructions, messages)
             if verbatim and not turn and proposal.code != verbatim:
                 raise Halt("FAILED", "指定した原文の提案がないため、実行しませんでした。")
             if verbatim and turn and proposal.code is not None:

@@ -61,20 +61,37 @@ class ModelTests(unittest.IsolatedAsyncioTestCase):
 
         def run(request):
             schema = json.loads(request.content)["response_format"]["json_schema"]["schema"]
-            self.assertEqual(schema["properties"]["code"]["enum"], [code, None])
+            self.assertEqual(set(schema["properties"]), {"summary", "decision"})
+            self.assertNotIn(code, json.dumps(schema))
             return httpx.Response(
-                200,
-                json={
-                    "choices": [
-                        {"message": {"content": json.dumps({"summary": "ok", "code": proposed})}}
-                    ]
-                },
+                200, json={"choices": [{"message": {"content": json.dumps(response)}}]}
             )
 
         model = Model(cfg, transport=httpx.MockTransport(run))
         messages = [{"role": "user", "content": question}]
-        for proposed in (None, code):
-            self.assertEqual((await model.propose("", messages)).code, proposed)
-        proposed = code + " "
+        response = {"summary": "標準出力に2行表示", "decision": "review"}
+        item = await model.propose("", messages, source=code)
+        self.assertEqual(item.code, code)
+        for response in (
+            {"summary": "停止", "decision": "decline"},
+            {"summary": "差し替え", "decision": "review", "code": "print(3)"},
+            {"summary": "欠落"},
+        ):
+            with self.assertRaises(ModelError):
+                await model.propose("", messages, source=code)
+
+    async def test_report_mode_cannot_propose_more_programs(self):
+        def run(request):
+            schema = json.loads(request.content)["response_format"]["json_schema"]["schema"]
+            self.assertEqual(set(schema["properties"]), {"summary"})
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": json.dumps(response)}}]}
+            )
+
+        cfg = ModelConfig("http://127.0.0.1:8080/v1", "local")
+        model = Model(cfg, transport=httpx.MockTransport(run))
+        response = {"summary": "完了", "code": "print(3)"}
         with self.assertRaises(ModelError):
-            await model.propose("", messages)
+            await model.propose("report", [], report=True)
+        response = {"summary": "確認済み"}
+        self.assertEqual(await model.read("質問", "ページ"), "確認済み")

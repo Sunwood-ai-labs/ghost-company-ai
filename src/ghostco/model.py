@@ -111,20 +111,45 @@ class Model:
         if config.key_env and not os.environ.get(config.key_env):
             raise ModelError("モデルの API キーが未設定です。")
 
-    async def propose(self, instructions: str, messages: list[dict[str, str]]) -> Proposal:
+    async def propose(
+        self,
+        instructions: str,
+        messages: list[dict[str, str]],
+        *,
+        source: str | None = None,
+        report: bool = False,
+    ) -> Proposal:
         config = self.config
-        exact = None
-        if messages and messages[-1]["role"] == "user":
-            exact = exact_source(messages[-1]["content"])
-            if exact is not None:
-                instructions += "\n本人がコード原文を指定。提案時の code はブロック内の原文に完全一致させ、提案しない場合は null にする。"
+        properties = {"summary": {"type": "string"}}
+        if source is not None:
+            if (
+                report
+                or not messages
+                or messages[-1]["role"] != "user"
+                or source != exact_source(messages[-1]["content"])
+            ):
+                raise ModelError("指定したプログラムの原文を確認できません。")
+            # The owner supplies the bytes. Ask the model for its assessment only.
+            instructions = """本人が指定した Python の影響範囲と注意点を簡潔な日本語で説明する。実行、変更、再掲はしない。
+本人の確認へ進めてよい場合は {"summary":"操作とリスク","decision":"review"}、
+外部通信、秘密情報の取得、対象外の操作など問題がある場合は {"summary":"理由","decision":"decline"}。
+JSON 以外は出力しない。"""
+            properties["decision"] = {"type": "string", "enum": ["review", "decline"]}
+        elif report:
+            instructions = (
+                '日本語で {"summary":"回答"} の JSON だけを返す。プログラムや承認番号を出力しない。\n'
+                + instructions
+            )
+        else:
+            instructions = INSTRUCTIONS + "\n" + instructions
+            properties["code"] = {"type": ["string", "null"]}
         headers = {}
         if config.key_env:
             headers["Authorization"] = "Bearer " + os.environ[config.key_env]
         data = {
             "model": config.model,
             "messages": [
-                {"role": "system", "content": INSTRUCTIONS + "\n" + instructions},
+                {"role": "system", "content": instructions},
                 *messages,
             ],
             "response_format": {"type": "json_object"},
@@ -139,13 +164,8 @@ class Model:
                     "schema": {
                         "type": "object",
                         "additionalProperties": False,
-                        "properties": {
-                            "summary": {"type": "string"},
-                            "code": {"enum": [exact, None]}
-                            if exact is not None
-                            else {"type": ["string", "null"]},
-                        },
-                        "required": ["summary", "code"],
+                        "properties": properties,
+                        "required": list(properties),
                     },
                 },
             }
@@ -162,15 +182,34 @@ class Model:
                 if (
                     choice.get("finish_reason") not in (None, "stop")
                     or msg.get("tool_calls")
+                    or msg.get("refusal")
                     or msg.get("function_call")
                     or not isinstance(msg.get("content"), str)
                 ):
                     raise ValueError
+                if source is not None:
+                    assessment = json.loads(msg["content"])
+                    if (
+                        not isinstance(assessment, dict)
+                        or set(assessment) != set(properties)
+                        or assessment.get("decision") != "review"
+                    ):
+                        raise ModelError("指定プログラムの事前確認が通らず、実行しませんでした。")
+                    proposal = Proposal.parse(json.dumps({"summary": assessment["summary"]}))
+                    return Proposal(proposal.summary, source)
                 proposal = Proposal.parse(msg["content"])
-                if exact is not None and proposal.code not in (None, exact):
-                    raise ModelError("提案が指定コードと一致しないため、実行を中止しました。")
+                if report and proposal.code is not None:
+                    raise ModelError("報告や閲覧のための応答にプログラムを含めることはできません。")
                 return proposal
-        except (httpx.HTTPError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        except (
+            httpx.HTTPError,
+            ValueError,
+            TypeError,
+            KeyError,
+            IndexError,
+            AttributeError,
+            RecursionError,
+        ):
             raise ModelError("モデルの接続先と応答を確認してください。") from None
 
     async def read(self, question: str, body: str) -> str:
@@ -184,7 +223,6 @@ class Model:
                     ),
                 }
             ],
+            report=True,
         )
-        if reply.code is not None:
-            raise ModelError("閲覧セッションでコードを実行できません。")
         return reply.summary
