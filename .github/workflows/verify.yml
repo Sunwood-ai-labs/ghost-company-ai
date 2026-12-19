@@ -5,8 +5,12 @@ on:
       suite:
         description: "Select isolated checks"
         type: choice
-        options: [all, runtime, transport, inference, team, natural]
+        options: [all, runtime, transport, inference, team, natural, office]
         default: all
+      capture_cert:
+        description: "Optional base64 DER X.509 public certificate for encrypted synthetic office screenshots"
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -17,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suite == 'all' && '["runtime","transport","inference","team","natural"]' || format('["{0}"]', inputs.suite)) }}
+        suite: ${{ fromJSON(inputs.suite == 'all' && '["runtime","transport","inference","team","natural","office"]' || format('["{0}"]', inputs.suite)) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,3 +51,34 @@ jobs:
         run: GHOSTCO_BROWSER_CHANNEL=chrome python -B -m tools.lab_team
       - if: matrix.suite == 'natural'
         run: python -B -m tools.lab_natural
+      - if: matrix.suite == 'office'
+        name: Run real CEO assignment with private approvals
+        env:
+          GHOSTCO_BROWSER_CHANNEL: chrome
+          GHOSTCO_SCREEN_DIR: ${{ runner.temp }}/office
+        run: |
+          if ! fc-list :lang=ja | grep -q .; then
+            sudo -n apt-get -qq update
+            sudo -n apt-get -q install -y fonts-noto-cjk
+          fi
+          fc-match :lang=ja
+          python -B -m tools.lab_office
+      - if: always() && matrix.suite == 'office' && inputs.capture_cert != ''
+        name: Seal only synthetic screenshots for the requesting operator
+        env:
+          PUBLIC_CERT: ${{ inputs.capture_cert }}
+        run: |
+          set -euo pipefail
+          test -d "$RUNNER_TEMP/office" || exit 0
+          cd "$RUNNER_TEMP/office"
+          printf '%s' "$PUBLIC_CERT" | base64 -d | openssl x509 -inform DER -out ../recipient.pem
+          find . -maxdepth 1 -type f \( -name 'office-*.png' -o -name 'office-layout.json' \) -print0 \
+            | tar --null --files-from=- -czf - \
+            | openssl cms -encrypt -binary -aes-256-gcm -outform DER -out ../office.cms ../recipient.pem
+      - if: always() && matrix.suite == 'office' && inputs.capture_cert != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-encrypted
+          path: ${{ runner.temp }}/office.cms
+          if-no-files-found: ignore
+          retention-days: 1

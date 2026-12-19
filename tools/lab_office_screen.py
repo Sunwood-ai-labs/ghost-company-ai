@@ -1,0 +1,290 @@
+"""Capture existing office posts in the disposable Mattermost lab only."""
+
+import asyncio
+import json
+import os
+import re
+from contextlib import suppress
+from pathlib import Path
+
+from playwright.async_api import Error as BrowserError
+from playwright.async_api import async_playwright
+
+
+class _Failure(RuntimeError):
+    pass
+
+
+async def _posts(mm, channel, root):
+    if not (
+        re.fullmatch(r"http://127\.0\.0\.1:[1-9]\d{0,4}", mm.site)
+        and str(mm.client.base_url).rstrip("/") == mm.site
+        and channel == mm.group
+        and re.fullmatch("[a-z0-9]{26}", root)
+        and mm.admin
+    ):
+        raise _Failure("office_target")
+    owner = await mm.api("/users/me")
+    if owner["id"] != mm.owner or owner["username"] != "labowner":
+        raise _Failure("office_owner")
+    posts = (await mm.api(f"/posts/{root}/thread"))["posts"]
+    parent = posts[root]
+    if (
+        parent["channel_id"] != channel
+        or parent["user_id"] != mm.owner
+        or parent["root_id"]
+        or "待機時間" not in parent["message"]
+    ):
+        raise _Failure("office_parent")
+    replies = sorted(
+        (
+            p
+            for p in posts.values()
+            if p["channel_id"] == channel
+            and p["root_id"] == root
+            and p["user_id"] == mm.bot
+            and not p["delete_at"]
+        ),
+        key=lambda p: p["create_at"],
+    )
+    targets = [(root, "待機時間")]
+    for word in ("Research", "Dev", "QA", "完了"):
+        match = next(
+            (
+                p
+                for p in (replies[-1:] if word == "完了" else replies)
+                if word in p["message"] and not (word == "完了" and "未完了" in p["message"])
+            ),
+            None,
+        )
+        if not match or not re.fullmatch("[a-z0-9]{26}", match["id"]):
+            raise _Failure("office_reply")
+        targets.append((match["id"], word))
+    await mm.api(f"/users/{mm.owner}/patch", {"locale": "ja"}, method="PUT")
+    await mm.api(
+        f"/users/{mm.owner}/preferences",
+        [
+            {"user_id": mm.owner, "category": category, "name": name, "value": value}
+            for category, name, value in (
+                ("tutorial_step", mm.owner, "999"),
+                ("onboarding_task_list", "show", "false"),
+                ("display_settings", "collapsed_reply_threads", "on"),
+            )
+        ],
+        method="PUT",
+    )
+    return targets
+
+
+# Measure the actual glyphs against the viewport and nested scroll/clip boundaries.
+_MEASURE = """
+(el, word) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let range;
+    for (let i=0; i<1500; ++i) {
+        const n = walker.nextNode();
+        if (!n) break;
+        const start = n.data.indexOf(word);
+        if (start < 0) continue;
+        range = new Range();
+        range.setStart(n, start);
+        range.setEnd(n, start + word.length);
+        if (range.getBoundingClientRect().width) break;
+        range = null;
+    }
+    if (!range) return [0,0,0,0];
+    const node = range.startContainer.parentElement;
+    // A long report may be taller than the thread viewport.
+    for (let a=node, i=0; a && i<60; a=a.parentElement, ++i) {
+        if (!/^(auto|scroll)$/.test(getComputedStyle(a).overflowY)) continue;
+        const box=a.getBoundingClientRect(), glyph=range.getBoundingClientRect();
+        if (glyph.top < box.top || glyph.bottom > box.bottom)
+            a.scrollBy({top:glyph.y+glyph.height/2-box.y-box.height/2,behavior:"instant"});
+    }
+    let left=0, top=0, right=innerWidth, bottom=innerHeight, overflow=0;
+    for (let a=node, i=0; a && i<60; a=a.parentElement, ++i) {
+        const b=a.getBoundingClientRect(), style=getComputedStyle(a);
+        if (style.overflowX !== 'visible') {
+            left=Math.max(left,b.left);
+            right=Math.min(right,b.right);
+        }
+        if (style.overflowY !== 'visible') {
+            top=Math.max(top,b.top);
+            bottom=Math.min(bottom,b.bottom);
+        }
+        if (a===el || el.contains(a))
+            overflow=Math.max(overflow,a.scrollWidth-a.clientWidth);
+    }
+    const visible = [...range.getClientRects()].every(b => {
+        const hit=document.elementFromPoint(b.x+b.width/2,b.y+b.height/2);
+        return b.left>=left-1 && b.right<=right+1 && b.top>=top-1 &&
+            b.bottom<=bottom+1 && node.contains(hit);
+    });
+    return [+visible,parseFloat(getComputedStyle(node).fontSize),overflow,
+            Math.max(0,document.documentElement.scrollWidth-innerWidth)];
+}
+"""
+
+
+async def _shot(page, mm, path):
+    if not page.url.startswith(mm.site + "/"):
+        raise _Failure("office_origin")
+    body = await page.locator("body").inner_text(timeout=2000)
+    if any(s and s in body for s in (mm.admin, mm.token, mm.other)) or re.search(
+        r"\S+@\S+\.\w+|Bearer\s+\S+", body, re.IGNORECASE
+    ):
+        raise _Failure("office_sensitive")
+    await page.screenshot(path=path, timeout=4000)
+
+
+async def _view(page, mm, targets, path, metrics):
+    page.set_default_timeout(5000)
+    try:
+        await page.goto(
+            f"{mm.site}/labteam/pl/{targets[-1][0]}",
+            wait_until="domcontentloaded",
+            timeout=15000,
+        )
+        await (
+            page.get_by_text("待機時間", exact=False)
+            .first.or_(page.locator('[role="dialog"]:visible, .modal:visible').first)
+            .first.wait_for(state="attached", timeout=12500)
+        )
+        dismiss = page.locator('[role="dialog"]:visible, .modal:visible').get_by_role(
+            "button",
+            name=re.compile(
+                r"^(skip( tour)?|got it|close|maybe later|スキップ|閉じる)$", re.IGNORECASE
+            ),
+        )
+        for _ in range(3):
+            if not await dismiss.first.is_visible():
+                break
+            await dismiss.first.click()
+        await page.get_by_text("待機時間", exact=False).first.wait_for(state="attached")
+        rhs = page.locator("#rhsContainer:visible, .sidebar--right:visible").first
+        if not await rhs.is_visible():
+            root = targets[0][0]
+            reply = page.locator(
+                f'[id$="{root}"] [class*="reply-count"]:visible, '
+                f'[id$="{root}"] [id*="replyCount"]:visible, '
+                f'[id$="{root}"] button:visible'
+            ).filter(has_text=re.compile(r"repl(?:y|ies)|返信", re.IGNORECASE))
+            if await reply.first.is_visible():
+                await reply.first.click()
+        await page.evaluate("document.fonts.ready.then(() => true)")
+        failed = False
+        for index, (post_id, word) in enumerate(targets):
+            # Mattermost uses different ID prefixes in the channel and thread.
+            selector = f'[id$="{post_id}"]:visible'
+            post = page.locator(selector).filter(has_text=word).last
+            thread_post = rhs.locator(selector).filter(has_text=word).last
+            if await thread_post.is_visible():
+                post = thread_post
+            await post.wait_for()
+            await post.evaluate("""el => el.scrollIntoView({block:'center',behavior:'instant'})""")
+            await page.mouse.move(1, 1)
+            await page.evaluate(
+                "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))"
+            )
+            row = await post.evaluate(_MEASURE, word)
+            metrics.append(row)
+            dest = path if index == 0 else path.with_stem(f"{path.stem}-{index}")
+            await _shot(page, mm, dest)
+            if not row[0] or row[1] < 12 or max(row[2:]) > 2:
+                failed = True
+        if failed:
+            raise _Failure("office_layout")
+    except (Exception, asyncio.CancelledError):
+        with suppress(Exception):
+            await _shot(page, mm, path.with_stem(path.stem + "-failure") if path.exists() else path)
+        raise
+
+
+async def _run(mm, channel, root, output, metrics):
+    if os.getenv("GHOSTCO_BROWSER_CHANNEL") != "chrome":
+        raise _Failure("office_chrome")
+    targets = await _posts(mm, channel, root)
+
+    async def local(route):
+        if route.request.url.startswith(mm.site + "/"):
+            await route.continue_()
+        else:
+            await route.abort()
+
+    async def socket(ws):
+        if ws.url.startswith("ws" + mm.site[4:] + "/api/v4/websocket"):
+            ws.connect_to_server()
+        else:
+            await ws.close()
+
+    errors = []
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch(
+            channel="chrome",
+            chromium_sandbox=True,
+            timeout=15000,
+            args=[
+                "--disable-background-networking",
+                "--disable-quic",
+                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+                "--proxy-server=http://127.0.0.1:1",
+                "--proxy-bypass-list=127.0.0.1",
+            ],
+        )
+        try:
+            for name, width, height in (("desktop", 1440, 1080), ("mobile", 390, 844)):
+                context = await browser.new_context(
+                    viewport={"width": width, "height": height},
+                    locale="ja-JP",
+                    service_workers="block",
+                )
+                try:
+                    await context.route("**/*", local)
+                    await context.route_web_socket("**/*", socket)
+                    await context.add_cookies(
+                        [
+                            {
+                                "url": mm.site,
+                                "name": "MMAUTHTOKEN",
+                                "value": mm.admin,
+                                "httpOnly": True,
+                            },
+                            {"url": mm.site, "name": "MMUSERID", "value": mm.owner},
+                        ]
+                    )
+                    page = await context.new_page()
+                    rows = metrics[name] = []
+                    async with asyncio.timeout(44):
+                        await _view(page, mm, targets, output / f"office-{name}.png", rows)
+                except _Failure as exc:
+                    print(f"Screen {name}: {exc} rows={rows}", flush=True)
+                    errors.append(str(exc))
+                except (BrowserError, TimeoutError) as exc:
+                    print(f"Screen {name}: {type(exc).__name__} rows={rows}", flush=True)
+                    errors.append("office_view")
+                finally:
+                    await context.close()
+        finally:
+            await browser.close()
+    if errors:
+        raise _Failure(errors[0])
+
+
+async def capture(mm, channel: str, root: str, output: Path) -> None:
+    """Rows per viewport: visible, font px, post overflow px, page overflow px."""
+    metrics = {}
+    try:
+        output.mkdir(parents=True, exist_ok=True)
+        async with asyncio.timeout(115):
+            await _run(mm, channel, root, output, metrics)
+    except _Failure as exc:
+        raise RuntimeError(str(exc)) from None
+    except TimeoutError:
+        raise RuntimeError("office_timeout") from None
+    except Exception:  # noqa: BLE001 - never expose driver or API details to CI
+        raise RuntimeError("office_capture") from None
+    finally:
+        try:
+            (output / "office-layout.json").write_text(json.dumps(metrics), encoding="utf-8")
+        except OSError:
+            raise RuntimeError("office_metrics") from None
