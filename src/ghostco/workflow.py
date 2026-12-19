@@ -21,7 +21,7 @@ class TeamRun(Protocol):
     workspace: Path
 
     async def say(self, text: str) -> None: ...
-    def advance(self) -> None: ...
+    def submit(self, case: TeamCase, *, final: bool = False) -> None: ...
     async def research(self, profile_id: str, question: str) -> str: ...
     async def propose(self, instructions: str, messages: list[dict]) -> Proposal: ...
     async def execute(
@@ -169,7 +169,7 @@ async def run_team(
     report = [f"案件 {case.case_id}　基準版 {case.base_ref}", f"調査 {research}　{summary}"]
 
     for attempt in (1, 2):
-        run.advance()
+        run.submit(case)
         await run.say(f"Dev が作業コピーで修正します（{attempt}回目）。")
         change = await _develop(run, case, text, _context(case, "Dev", digest), verify)
         if change is None:
@@ -178,7 +178,7 @@ async def run_team(
             )
         report.append(_patch_changes(case))
         report.append(f"変更点（Dev 報告）{change}　修正版 {case.artifact_ref}")
-        run.advance()
+        run.submit(case)
         await run.say(f"QA が修正版 {case.artifact_ref} を検証します。")
         work = case.qa_workspace()
         packet = case.handoff()
@@ -208,6 +208,8 @@ async def run_team(
             + "、".join(str(i) for i, name in enumerate(checks, 1) if name in failed)
         )
         ref = case.record_qa(not failed, outcome)
+        if not failed or attempt == 2:
+            run.submit(case, final=True)
         report.append(f"検証記録 {ref}　{outcome}")
         if not failed:
             return finish(True, "必須検査はすべて合格しました。")

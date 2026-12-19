@@ -156,3 +156,19 @@ os._exit(17)
         self.assertEqual(self.db.latest(self.scope).state, "UNKNOWN")
         self.assertEqual(subprocess.run(cmd, timeout=5, check=False).returncode, 0)
         self.assertEqual(self.path.with_suffix(".txt").read_text(), "once")
+
+    def test_binding_submissions_atomically(self):
+        job = self.start()
+        meta = ("C-" + "1" * 24, 3, "B" + "2" * 63)
+        first, patch, qa = [kind + "a" * 63 for kind in "RPT"]
+        self.assertEqual(self.db.submit(job, 1, *meta, first).step, 2)
+        for args in ((1, *meta, first), (2, meta[0], 4, meta[2], patch), (2, *meta, qa)):
+            with self.assertRaises(ValueError):
+                self.db.submit(job, *args)
+        self.assertEqual(self.db.artifacts(job), (first,))
+        self.assertEqual(self.db.get(job).step, 2)
+        self.db.submit(job, 2, *meta, patch)
+        self.db.submit(job, 3, *meta, qa, final=True)
+        self.assertEqual(self.db.finish(job, "DONE").step, 3)
+        restarted = Ledger(self.path, lambda: self.now)
+        self.assertEqual(restarted.artifacts(job), (first, patch, qa))

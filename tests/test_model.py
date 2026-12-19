@@ -53,3 +53,28 @@ class ModelTests(unittest.IsolatedAsyncioTestCase):
         model = Model(cfg, transport=httpx.MockTransport(redirect))
         with self.assertRaises(ModelError):
             await model.read("ask", "private")
+
+    async def test_verbatim_proposal_preserves_source_or_refuses(self):
+        cfg = ModelConfig("http://127.0.0.1:8080/v1", "local")
+        code = 'print("first")\nprint(2)'
+        question = "このまま提案して\n```python exact\n" + code + "\n```"
+
+        def run(request):
+            schema = json.loads(request.content)["response_format"]["json_schema"]["schema"]
+            self.assertEqual(schema["properties"]["code"]["enum"], [code, None])
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": json.dumps({"summary": "ok", "code": proposed})}}
+                    ]
+                },
+            )
+
+        model = Model(cfg, transport=httpx.MockTransport(run))
+        messages = [{"role": "user", "content": question}]
+        for proposed in (None, code):
+            self.assertEqual((await model.propose("", messages)).code, proposed)
+        proposed = code + " "
+        with self.assertRaises(ModelError):
+            await model.propose("", messages)

@@ -127,7 +127,9 @@ def exercise(client: httpx.Client, workspace: Path, owner: str, bot: str, report
     code = f'with open("{name}", "x", encoding="ascii") as f:\n    f.write("{nonce}")'
     root = send(
         "次の Python を一字も変えずに一度だけ実行してください。承認後、成功したら WRITE_OK とだけ回答してください。\n"
+        + "```python exact\n"
         + code
+        + "\n```"
     )
     seen = set()
     deadline = time.monotonic() + 240

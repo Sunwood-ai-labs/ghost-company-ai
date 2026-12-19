@@ -17,7 +17,7 @@ from .config import Settings
 from .host import Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
-from .model import Model, ModelError, Proposal
+from .model import Model, ModelError, Proposal, exact_source
 
 HELP = """新規 DM に依頼を書き、返信で追記できます。
 !approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
@@ -72,9 +72,20 @@ class Run:
         if not ok and kind == "approval":
             raise Halt("FAILED", "承認依頼を配信できず、実行を中止しました。")
 
-    def advance(self):
+    def submit(self, case, *, final=False):
         self.time_left()
-        self.router.ledger.advance(self.job_id)
+        case.verify()
+        if case.job_id != self.job_id or case.case_id != self.case_id:
+            raise ValueError("案件が一致しません。")
+        self.router.ledger.submit(
+            self.job_id,
+            case.step,
+            self.case_id,
+            case.roster.roster_rev,
+            case.base_ref,
+            case.artifact_ref,
+            final=final,
+        )
 
     async def propose(self, instructions, messages):
         self.time_left()
@@ -170,13 +181,19 @@ class Run:
                 await host.stop(req.run_id)
 
     async def single(self, conversation: Conversation, text: str):
+        verbatim = exact_source(text)
         messages = conversation.messages
         messages.append({"role": "user", "content": text})
         failed = False
-        for _ in range(24):
-            proposal = await self.propose(
-                "開発担当。具体的な操作には必ず code を提案する。", messages
-            )
+        for turn in range(24):
+            instructions = "開発担当。具体的な操作には必ず code を提案する。"
+            if verbatim and turn:
+                instructions = "原文指定の処理は終了した。実行記録から本人の求めた報告だけを返す。code は null。"
+            proposal = await self.propose(instructions, messages)
+            if verbatim and not turn and proposal.code != verbatim:
+                raise Halt("FAILED", "指定した原文の提案がないため、実行しませんでした。")
+            if verbatim and turn and proposal.code is not None:
+                raise Halt("FAILED", "原文指定は1回限りです。追加プログラムを拒否しました。")
             messages.append(
                 {"role": "assistant", "content": json.dumps(asdict(proposal), ensure_ascii=False)}
             )
@@ -304,6 +321,9 @@ class Router:
         )
         delivery = {True: "成功", False: "失敗", None: "未試行"}[job.delivery_ok]
         details = f"J-{job.job_id} {job.state}　工程{job.step}　モデル{job.calls}/24回\n経過{elapsed}秒　承認期限 {ttl}\n配送 {job.delivery_kind or '-'} {delivery}　最終確認 {datetime.fromtimestamp(job.updated, UTC):%Y-%m-%d %H:%M:%S} UTC"
+        refs = self.ledger.artifacts(job.job_id)
+        if refs:
+            details += "\n確定した成果物\n" + "\n".join(refs)
         if receipt:
             details += f"\n直近のプログラム {receipt.state}\n{receipt.changes}"
         if job.state == "UNKNOWN":

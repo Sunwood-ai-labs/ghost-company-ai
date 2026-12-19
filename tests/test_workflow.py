@@ -41,8 +41,9 @@ class Run:
         self.reject_at = None
         self.before = lambda work, readonly: None
 
-    def advance(self):
-        self.step += 1
+    def submit(self, case, *, final=False):
+        assert self.step == case.step
+        self.step += int(not final)
         assert self.step <= 5
 
     async def say(self, text):

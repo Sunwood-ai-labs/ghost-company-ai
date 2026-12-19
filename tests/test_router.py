@@ -148,3 +148,17 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         await self.router.active.task
         self.model.read.assert_not_called()
         self.assertEqual(self.ledger.latest(self.scope).state, "FAILED")
+
+    async def test_exact_source_requires_an_identical_first_proposal(self):
+        for post, proposal in (("missing", Proposal("終了")), ("other", self.proposal)):
+            self.model.propose.side_effect = [proposal]
+            await self.send(post, "変更せずに実行\n```python exact\nprint(42)\n```", post)
+            await self.router.active.task
+            self.assertIn("FAILED", self.dm.sent[-1][1])
+            self.assertTrue(self.dm.tickets.empty())
+
+    async def test_malformed_exact_request_stops_before_inference(self):
+        await self.send("root", "そのまま実行\n```python exact\nprint(1)")
+        await self.router.active.task
+        self.model.propose.assert_not_called()
+        self.assertIn("FAILED", self.dm.sent[-1][1])

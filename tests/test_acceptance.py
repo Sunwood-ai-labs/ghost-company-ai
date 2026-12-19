@@ -94,7 +94,7 @@ class Acceptance(unittest.TestCase):
             self.sent.append(body["message"])
             i = len(self.sent)
             if i == 1:
-                code = body["message"].split("\n", 1)[1]
+                code = body["message"].split("\n", 2)[2].rsplit("\n", 1)[0]
                 if fault == "alter":
                     code += "\nprint(1)"
                 if fault == "early":
