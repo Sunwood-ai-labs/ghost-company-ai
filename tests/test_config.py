@@ -1,10 +1,13 @@
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -205,3 +208,77 @@ except RuntimeError:
         with self.assertRaises(ValueError):
             migrate(self.old, self.new)
         self.assertFalse(self.new.exists())
+
+    def command(self, name, *args):
+        executable = shutil.which(name, path=sysconfig.get_path("scripts"))
+        self.assertIsNotNone(executable, "install the package before testing CLI entry points")
+        return subprocess.run(
+            [executable, *args],
+            cwd=self.root,
+            capture_output=True,
+            check=False,
+            timeout=7,
+            encoding="utf8",
+            env=dict(os.environ, PYTHONUTF8="1"),
+        )
+
+    def test_both_entry_points_and_export(self):
+        old_db = self.root / "snapshot.db"
+        with closing(sqlite3.connect(old_db)) as db, db:
+            db.execute("CREATE TABLE inbox(url TEXT, member TEXT, item TEXT, body TEXT)")
+            db.execute(
+                "INSERT INTO inbox VALUES(?,?,?,?)",
+                (self.site, self.owner, self.post, "not exported"),
+            )
+        setup = self.command(
+            "nekoshift", "setup", "--base-url", "http://localhost:11434/v1", "--model", "local"
+        )
+        self.assertEqual(setup.returncode, 0, setup.stderr)
+        export = self.command(
+            "ghostco",
+            "export-receipts",
+            old_db,
+            self.old / "data/received.json",
+            "--table",
+            "inbox",
+            "--site-column",
+            "url",
+            "--owner-column",
+            "member",
+            "--post-column",
+            "item",
+        )
+        self.assertEqual(export.returncode, 0, export.stderr)
+        move = self.command("ghostco", "migrate", self.old, self.new)
+        self.assertEqual(move.returncode, 0, move.stderr)
+        (archive,) = self.root.glob(".ghostco-backup-*")
+        destination = self.root / "restored"
+        restore = self.command("nekoshift", "restore", archive, destination)
+        self.assertEqual(restore.returncode, 0, restore.stderr)
+        for folder in (self.old, self.new, destination):
+            self.assertEqual(legacy_ids(folder, self.site, self.owner), {self.post})
+            self.assertNotIn("not exported", (folder / "data/received.json").read_text())
+            self.assertEqual(
+                json.loads((folder / "data/model.json").read_bytes())["model"], "local"
+            )
+        with (
+            patch.dict(os.environ, NEKOSHIFT_HOME=str(self.new)),
+            instance_lock(self.new, self.work),
+        ):
+            for name in ("ghostco", "nekoshift"):
+                blocked = self.command(name, "serve")
+                self.assertEqual(blocked.returncode, 2)
+                self.assertIn("使用中", blocked.stderr)
+
+    def test_no_silent_use_of_foreign_receipt_database(self):
+        path = self.old / "data/old.db"
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("CREATE TABLE legacy(receipt TEXT)")
+        with self.assertRaises(ValueError):
+            legacy_ids(self.old, self.site, self.owner)
+        current = self.old / "data/ledger.sqlite3"
+        path.rename(current)
+        before = current.read_bytes()
+        with self.assertRaises(ValueError):
+            Ledger(current)
+        self.assertEqual(current.read_bytes(), before)

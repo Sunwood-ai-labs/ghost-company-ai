@@ -170,6 +170,16 @@ def instance_lock(home: Path, workspace: Path) -> Iterator[None]:
 
 def legacy_ids(home: Path, site: str, owner: str) -> set[str]:
     site = _site(site)
+    data = home / "data"
+    if (
+        data.is_dir()
+        and not (data / "received.json").exists()
+        and any(
+            db.suffix.lower() in {".db", ".sqlite", ".sqlite3"} and db.name != "ledger.sqlite3"
+            for db in data.iterdir()
+        )
+    ):
+        raise ValueError("旧台帳の可能性があります。受信記録を移行してから起動してください。")
     return {post for origin, user, post in _records(home) if origin == site and user == owner}
 
 

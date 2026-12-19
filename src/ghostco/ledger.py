@@ -86,8 +86,32 @@ class Ledger:
         self.path = Path(path)
         self.clock = clock
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with closing(sqlite3.connect(self.path)) as db:
-            db.executescript(_SCHEMA)
+        try:
+            with closing(sqlite3.connect(self.path)) as db:
+                db.execute("PRAGMA trusted_schema=OFF")
+                # A prototype database may share the file name but not the schema.
+                # Never add new tables to an unrecognized ledger.
+                if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
+                    for table, columns in {
+                        "posts": {"key", "job_id"},
+                        "jobs": {
+                            "job_id",
+                            "workspace",
+                            "thread",
+                            "step",
+                            "calls",
+                            "event",
+                            "state",
+                        },
+                        "approvals": {"request_id", "digest", "consumed"},
+                        "deliveries": {"job_id", "ok", "attempted"},
+                    }.items():
+                        existing = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+                        if not columns <= existing:
+                            raise ValueError("未対応の台帳です。旧受信記録を移行してください。")
+                db.executescript(_SCHEMA)
+        except sqlite3.Error:
+            raise ValueError("台帳を開けません。保存先と形式を確認してください。") from None
 
     @contextmanager
     def _tx(self) -> Iterator[tuple[sqlite3.Connection, float]]:
