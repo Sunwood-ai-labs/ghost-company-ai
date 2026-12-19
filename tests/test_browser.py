@@ -172,7 +172,15 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
                         marker = await page.evaluate("localStorage.getItem('marker')")
                         expected = key if phase == "restart" and key != "public" else None
                         self.assertEqual(marker, expected)
-                        await page.evaluate("key => localStorage.setItem('marker',key)", key)
+                        if phase == "seed":
+                            await page.evaluate("key => localStorage.setItem('marker',key)", key)
+                            witness = await ctx.new_page()
+                            await witness.goto("https://fixture.invalid/")
+                            self.assertEqual(
+                                await witness.evaluate("localStorage.getItem('marker')"), key
+                            )
+                            await page.close()
+                            await witness.close()
 
     @unittest.skipUnless(os.getenv("GHOSTCO_TEST_CHROMIUM") == "1", "opt-in Chromium")
     async def test_real_chromium_registered_read(self):
