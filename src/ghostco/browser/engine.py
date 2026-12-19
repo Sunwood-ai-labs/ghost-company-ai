@@ -126,9 +126,12 @@ class Engine:
                         info = profile.lstat()
                         require(info.st_uid == os.geteuid() and stat.S_IMODE(info.st_mode) == 0o700)
                     folder = str(profile.absolute())
+                channel = os.getenv("GHOSTCO_BROWSER_CHANNEL") or None
+                require(channel in (None, "chrome", "chromium"))
                 ctx = await pw.chromium.launch_persistent_context(
                     folder,
                     headless=not login,
+                    channel=channel,
                     accept_downloads=False,
                     service_workers="block",
                     chromium_sandbox=sys.platform == "linux",
