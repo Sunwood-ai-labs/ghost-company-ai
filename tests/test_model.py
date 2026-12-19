@@ -168,3 +168,24 @@ class ModelTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaises(ModelError):
                 await model.propose("", messages, after_success=True)
+
+    async def test_today_is_grounded_in_japan_time_separately_from_page(self):
+        from datetime import datetime, timedelta, timezone
+
+        jst = timezone(timedelta(hours=9))
+        cfg = ModelConfig("http://127.0.0.1:8080/v1", "local")
+        earlier = datetime.now(jst).date().isoformat()
+
+        def respond(request):
+            messages = json.loads(request.content)["messages"]
+            dates = (earlier, datetime.now(jst).date().isoformat())
+            self.assertTrue(any(f"日本時間の本日 {day}" in messages[0]["content"] for day in dates))
+            payload = json.loads(messages[1]["content"])
+            self.assertEqual(payload["document"], "x" * 6000)
+            self.assertEqual(payload["question"], "今日が期限の通知は？")
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": '{"summary":"確認"}'}}]}
+            )
+
+        model = Model(cfg, transport=httpx.MockTransport(respond))
+        self.assertEqual(await model.read("今日が期限の通知は？", "x" * 6500), "確認")
