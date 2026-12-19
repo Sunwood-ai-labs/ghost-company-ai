@@ -1,4 +1,8 @@
-# 開発版の検証記録
+# 検証記録
+
+[版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
+
+## 開発時の実環境試験
 
 2026年12月19日、[22ce690](https://github.com/Sunwood-ai-labs/ghost-company-ai/commit/22ce69059415fe95bdbdb6f0b9e919ddebb9d859) を使い捨ての Ubuntu 24.04、Python 3.12 で検査しました。[4つのジョブ](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50487798728) がすべて成功しています。
 

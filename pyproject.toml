@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ghost-company-ai"
-version = "0.3.0.dev0"
+version = "0.1.0"
 description = "Owner-approved, self-hosted AI jobs in Mattermost direct messages"
 requires-python = ">=3.11"
 readme = "README.md"
