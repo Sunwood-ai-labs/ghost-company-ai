@@ -18,7 +18,7 @@ from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
 from .model import Model, ModelError, NextStep, Proposal, exact_source
-from .team import progress
+from .team import RosterError, progress
 
 HELP = """新規 DM に依頼を書き、返信で追記できます。
 !approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
@@ -293,7 +293,7 @@ class Run:
             state, report = error.state, error.message
         except (TimeoutError, BudgetExceeded):
             state, report = "EXPIRED", "時間または回数の上限に達しました。以降の処理は未実施です。"
-        except (ModelError, BrowserError) as error:
+        except (ModelError, BrowserError, RosterError) as error:
             state, report = "FAILED", str(error)
         except (ValueError, OSError):
             state, report = "FAILED", "入力・設定・担当の権限・対象版のいずれかを確認できません。"

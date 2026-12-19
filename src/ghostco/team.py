@@ -57,6 +57,10 @@ def progress(refs: tuple[str, ...], step: int) -> str:
     return "\n".join(report)
 
 
+class RosterError(ValueError):
+    """Only fixed field names and known roles may be shown in a DM."""
+
+
 def _require(ok: object) -> None:
     if not ok:
         raise ValueError("名簿・案件の工程・版または引き継ぎ内容を確認してください。")
@@ -93,8 +97,17 @@ class Roster:
     @classmethod
     def load(cls, path: Path) -> Roster:
         path = Path(path).absolute()
-        raw = path.read_bytes()
-        data = json.loads(raw, object_pairs_hook=_unique)
+        try:
+            raw = path.read_bytes()
+            data = json.loads(raw, object_pairs_hook=_unique)
+            return cls._parse(path, raw, data)
+        except RosterError:
+            raise
+        except (OSError, ValueError, RecursionError, TypeError):
+            raise RosterError("社員名簿のファイル、JSON 形式と各項目を確認してください。") from None
+
+    @classmethod
+    def _parse(cls, path: Path, raw: bytes, data: dict) -> Roster:
         _require(
             isinstance(data, dict)
             and set(data)
@@ -106,19 +119,37 @@ class Roster:
         limits = data["job_limits"]
         _require(limits == _LIMITS and all(type(v) is int for v in limits.values()))
         rows = data["employees"]
-        _require(isinstance(rows, list) and len(rows) == 3)
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+            raise RosterError("社員名簿の employees に各担当を1人ずつ登録してください。")
+        assigned = [row.get("id") for row in rows]
+        for role_id in _ROLES:
+            if assigned.count(role_id) != 1:
+                raise RosterError(
+                    f"社員名簿の {role_id} は1人だけ登録してください。担当の不足または重複があります。"
+                )
+        if len(rows) != len(_ROLES):
+            raise RosterError(
+                "社員名簿に未定義の担当がいます。employees の id を確認してください。"
+            )
         employees = []
         for row in rows:
-            _require(isinstance(row, dict))
-            name = _identifier(row.get("id"))
-            _require(name in _ROLES)
+            name = row["id"]
             role, actions = _ROLES[name]
             keys = {"id", "role", "enabled", "environment_id", "allowed_actions"}
             if name == "Research":
                 keys.add("profile_id")
-                _identifier(row.get("profile_id"))
-            _require(set(row) == keys and row["enabled"] is True and row["role"] == role)
-            _require(row["allowed_actions"] == actions)
+                if not isinstance(row.get("profile_id"), str) or not _ID.fullmatch(
+                    row["profile_id"]
+                ):
+                    raise RosterError("社員名簿の Research の profile_id を確認してください。")
+            if row.get("enabled") is not True:
+                raise RosterError(f"社員名簿の {name} が無効です。enabled を確認してください。")
+            if row.get("role") != role or row.get("allowed_actions") != actions:
+                raise RosterError(
+                    f"社員名簿の {name} の role と allowed_actions を確認してください。"
+                )
+            if set(row) != keys:
+                raise RosterError(f"社員名簿の {name} に不足または余分な項目があります。")
             employees.append(
                 Employee(
                     name,
@@ -128,8 +159,8 @@ class Roster:
                     tuple(actions),
                 )
             )
-        _require(len({e.environment_id.casefold() for e in employees}) == 3)
-        _require({e.id for e in employees} == set(_ROLES))
+        if len({e.environment_id.casefold() for e in employees}) != 3:
+            raise RosterError("社員名簿の environment_id は担当ごとに分けてください。")
         return cls(
             path,
             rev,
@@ -139,7 +170,13 @@ class Roster:
         )
 
     def employee(self, role: str) -> Employee:
-        _require(hashlib.sha256(self.path.read_bytes()).digest() == self._digest)
+        try:
+            if hashlib.sha256(self.path.read_bytes()).digest() != self._digest:
+                raise RosterError(
+                    "社員名簿が変更されました。登録内容を確認して新しく依頼してください。"
+                )
+        except OSError:
+            raise RosterError("社員名簿を読み取れません。登録先を確認してください。") from None
         for employee in self.employees:
             if role in (employee.id, employee.role):
                 return employee

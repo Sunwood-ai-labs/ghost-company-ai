@@ -1,20 +1,23 @@
 """Exercise owner DM approvals through the real router, ledger, Git and host."""
 
 import asyncio
+import io
 import json
 import os
 import re
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from ghostco.cli import serve
 from ghostco.config import Settings
 from ghostco.host import Host
-from ghostco.ledger import BudgetExceeded, Ledger
+from ghostco.ledger import BudgetExceeded, Ledger, Scope
 from ghostco.mattermost import Post
-from ghostco.model import Proposal
+from ghostco.model import ModelConfig, Proposal
 from ghostco.router import Router
 
 ROSTER = Path(__file__).resolve().parents[1] / "examples/roster.example.json"
@@ -173,6 +176,59 @@ class TeamRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("QA", report)
         self.assertIn("未完了", report)
         self.assertNotIn("!approve", report)
+
+    async def test_roster_error_identifies_the_field_without_private_values(self):
+        roster = self.checks.with_name("roster.json")
+        data = json.loads(ROSTER.read_text(encoding="utf8"))
+        data["employees"][1]["enabled"] = False
+        data["employees"][1]["environment_id"] = "do-not-disclose"
+        roster.write_text(json.dumps(data), encoding="utf8")
+        with patch(__name__ + ".ROSTER", roster):
+            await self.start("fixed")
+            report = await self.finish("FAILED", 1)
+        self.assertIn("Dev", report)
+        self.assertIn("enabled", report)
+        self.assertNotIn("do-not-disclose", report)
+        self.assertFalse(self.model.handoffs)
+        self.assertEqual(self.ledger.get(self.run.job_id).calls, 0)
+
+    async def test_startup_keeps_status_available_with_a_missing_role(self):
+        cfg = Settings(
+            self.settings.home, self.settings.workspace, "https://fixture.invalid", "o" * 26, ""
+        )
+        scope = Scope(cfg.site, cfg.owner, "dm", "root")
+        job = self.ledger.receive(scope, "root", str(cfg.workspace))
+        self.ledger.begin(job.job_id)
+        self.ledger.finish(job.job_id, "DONE")
+        self.ledger.delivery(job.job_id, "result", False)
+        ModelConfig("http://127.0.0.1:8080/v1", "fixture").save(cfg.home)
+        roster = self.checks.with_name("missing.json")
+        data = json.loads(ROSTER.read_text(encoding="utf8"))
+        data["employees"].pop()
+        roster.write_text(json.dumps(data), encoding="utf8")
+
+        class Offline(Chat):
+            async def serve(self, handle):
+                await handle(Post("status", "dm", "root", "!status"))
+
+            async def close(self):
+                pass
+
+        chat = Offline()
+        warning = io.StringIO()
+        with (
+            patch("ghostco.cli.Mattermost", return_value=chat),
+            patch.object(Path, "home", return_value=cfg.home.parent),
+            redirect_stderr(warning),
+            redirect_stdout(io.StringIO()),
+        ):
+            await serve(cfg, (roster, self.checks))
+        self.assertIn("QA", warning.getvalue())
+        self.assertEqual(len(chat.messages), 1)
+        self.assertIn(job.job_id, chat.messages[0])
+        self.assertIn("DONE", chat.messages[0])
+        self.assertIn("失敗", chat.messages[0])
+        self.assertEqual(self.ledger.latest(scope).calls, 0)
 
     async def test_forged_vote_then_owner_rejection(self):
         await self.start("fixed")
