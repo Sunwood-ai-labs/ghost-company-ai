@@ -66,6 +66,7 @@ class Post:
     channel: str
     root: str
     text: str
+    office: bool = False
 
     @property
     def is_root(self) -> bool:
@@ -92,7 +93,14 @@ def _object(raw: object) -> dict:
 
 
 class Mattermost:
-    def __init__(self, site: str, owner: str, token: str):
+    def __init__(
+        self,
+        site: str,
+        owner: str,
+        token: str,
+        *,
+        rooms: dict[str, tuple[str, frozenset[str]]] | None = None,
+    ):
         url = urlsplit(site)
         local = url.hostname in ("localhost", "127.0.0.1", "::1")
         if (
@@ -115,11 +123,28 @@ class Mattermost:
         self._owner = owner
         self._token = token
         self._bot: str | None = None
+        self._rooms = dict(rooms or {})
+        for channel, (kind, users) in self._rooms.items():
+            if (
+                not _id(channel)
+                or kind not in ("G", "P")
+                or not isinstance(users, frozenset)
+                or owner not in users
+                or not 2 <= len(users) <= 64
+                or not all(map(_id, users))
+            ):
+                raise ValueError("部屋の設定が不正です")
+        self._topics: set[tuple[str, str]] = set()
+        self._bot_name = ""
         self._client = httpx.AsyncClient(timeout=15, trust_env=False, follow_redirects=False)
         self._closed = asyncio.Event()
         self._socket = None
 
-    async def _request(self, path: str, body: dict | None = None):
+    @property
+    def bot_name(self) -> str:
+        return self._bot_name
+
+    async def _request(self, path: str, body: dict | list[str] | None = None):
         try:
             response = await self._client.request(
                 "GET" if body is None else "POST",
@@ -147,31 +172,45 @@ class Mattermost:
         ):
             raise RuntimeError("専用 Bot の本人確認に失敗しました")
         self._bot = me["id"]
+        name = me.get("username")
+        self._bot_name = name if isinstance(name, str) else ""
 
     async def _dm(self, channel: str) -> bool:
-        if not self._bot or not _id(channel):
+        if not self._bot or not _id(channel) or channel in self._rooms:
             return False
+        return await self._channel(channel, "D", frozenset((self._owner, self._bot)))
+
+    async def _room(self, channel: str) -> bool:
+        if not _id(channel) or channel not in self._rooms:
+            return False
+        kind, users = self._rooms[channel]
+        if self._bot not in users:
+            return False
+        return await self._channel(channel, kind, users)
+
+    async def _channel(self, channel: str, kind: str, users: frozenset[str]) -> bool:
         path = "/channels/" + channel
         data = await self._request(path)
         if (
             not isinstance(data, dict)
             or data.get("id") != channel
-            or data.get("type") != "D"
-            or data.get("delete_at", 0) != 0
+            or data.get("type") != kind
+            or data.get("delete_at", 0 if kind == "D" else None) != 0
         ):
             return False
-        members = await self._request(path + "/members?per_page=3")
+        limit = 3 if kind == "D" else 200
+        members = await self._request(path + f"/members?per_page={limit}")
         return (
             isinstance(members, list)
-            and len(members) == 2
+            and len(members) == len(users)
             and all(
                 isinstance(m, dict) and m.get("channel_id") == channel and _id(m.get("user_id"))
                 for m in members
             )
-            and {m["user_id"] for m in members} == {self._owner, self._bot}
+            and {m["user_id"] for m in members} == users
         )
 
-    def _parse(self, data: object) -> Post | None:
+    def _parse(self, data: object, *, bot: bool = False) -> Post | None:
         if not isinstance(data, dict):
             return None
         props = data.get("props")
@@ -182,48 +221,98 @@ class Mattermost:
             or not _id(data.get("channel_id"))
             or root != ""
             and (not _id(root) or root == data["id"])
-            or data.get("user_id") != self._owner
+            or data.get("user_id") != (self._bot if bot else self._owner)
             or data.get("type") != ""
             or data.get("edit_at") != 0
             or data.get("delete_at") != 0
             or not isinstance(props, dict)
-            or _INTEGRATIONS.intersection(props)
+            or _INTEGRATIONS.intersection(props) - ({"from_bot"} if bot else set())
             or not isinstance(text, str)
             or not text.strip()
         ):
             return None
         return Post(data["id"], data["channel_id"], root or data["id"], text)
 
-    async def _root(self, channel: str, root: str) -> bool:
+    async def _root(self, channel: str, root: str, *, bot: bool = False) -> bool:
         if not _id(root):
             return False
-        parent = self._parse(await self._request("/posts/" + root))
+        parent = self._parse(await self._request("/posts/" + root), bot=bot)
         return bool(
             parent and parent.channel == channel and parent.post_id == root and parent.is_root
         )
 
+    async def validate_room(self, channel: str, root: str) -> bool:
+        try:
+            await self._login()
+            return await self._room(channel) and await self._root(channel, root)
+        except RuntimeError:
+            return False
+
     async def _posted(self, event: dict) -> Post | None:
         data = event.get("data")
-        if (
-            event.get("event") != "posted"
-            or not isinstance(data, dict)
-            or data.get("channel_type") != "D"
-        ):
+        if event.get("event") != "posted" or not isinstance(data, dict):
             return None
+        kind = data.get("channel_type")
         post = self._parse(_object(data.get("post")))
-        if not post or not await self._dm(post.channel):
+        if not post:
+            return None
+        office = kind != "D"
+        if office and (post.channel not in self._rooms or self._rooms[post.channel][0] != kind):
+            return None
+        await self._login()
+        if not await (self._room if office else self._dm)(post.channel):
             return None
         if post != self._parse(await self._request("/posts/" + post.post_id)):
             return None
-        if not post.is_root and not await self._root(post.channel, post.root):
+        trusted = not office and (post.channel, post.root) in self._topics
+        if not post.is_root and not await self._root(post.channel, post.root, bot=trusted):
             return None
-        return post
+        return Post(post.post_id, post.channel, post.root, post.text, office)
+
+    def trust_topic(self, channel: str, root: str) -> None:
+        if not _id(channel) or not _id(root) or channel in self._rooms:
+            raise ValueError("DM の登録情報が不正です")
+        self._topics.add((channel, root))
+
+    async def open_topic(self, text: str) -> tuple[str, str]:
+        await self._login()
+        assert self._bot is not None
+        direct = await self._request("/channels/direct", [self._owner, self._bot])
+        if (
+            not isinstance(direct, dict)
+            or direct.get("type") != "D"
+            or direct.get("delete_at", 0) != 0
+            or not await self._dm(direct.get("id"))
+        ):
+            raise RuntimeError("送信先の DM を確認できません")
+        channel = direct["id"]
+        message = format_message(text)
+        root = await self._deliver(channel, "", message)
+        parent = self._parse(await self._request("/posts/" + root), bot=True)
+        if parent != Post(root, channel, root, message):
+            raise RuntimeError("DM の親投稿を確認できません")
+        self.trust_topic(channel, root)
+        return channel, root
+
+    async def announce(self, channel: str, root: str, text: str) -> None:
+        """Callers supply fixed notices only. Approval prompts belong in send()."""
+        if not text.strip() or len(text) > _LIMIT:
+            raise ValueError("通知文が不正です")
+        if not await self.validate_room(channel, root):
+            raise RuntimeError("通知先を確認できません")
+        message = text.translate(str.maketrans(_UNSAFE, "｀＠：／．"))
+        await self._deliver(channel, root, message)
 
     async def send(self, channel: str, root: str, text: str, *, approval: bool = False) -> None:
         message = format_message(text, approval=approval)
         await self._login()
-        if not await self._dm(channel) or not await self._root(channel, root):
+        if not await self._dm(channel) or not await self._root(
+            channel, root, bot=(channel, root) in self._topics
+        ):
             raise RuntimeError("返信先の DM または親投稿を確認できません")
+        await self._deliver(channel, root, message)
+
+    async def _deliver(self, channel: str, root: str, message: str) -> str:
         payload = {"channel_id": channel, "root_id": root, "message": message}
         result = await self._request("/posts", payload)
         if (
@@ -233,6 +322,8 @@ class Mattermost:
             or any(result.get(k) != v for k, v in payload.items())
         ):
             raise RuntimeError("返信の配送を確認できません")
+
+        return result["id"]
 
     async def _authenticate(self, socket) -> None:
         await socket.send(
