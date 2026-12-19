@@ -20,7 +20,7 @@ class TeamRun(Protocol):
     home: Path
     workspace: Path
 
-    async def say(self, text: str) -> None: ...
+    async def stage(self, role: str, detail: str) -> None: ...
     def submit(self, case: TeamCase, *, final: bool = False) -> None: ...
     async def research(self, profile_id: str, question: str) -> str: ...
     async def propose(
@@ -160,7 +160,7 @@ async def run_special(
         profile = roster.employee("Research").profile_id
         if not profile:
             raise RosterError("Research のプロファイルを確認してください。")
-        await run.say("Research が登録済み資料を調べます。")
+        await run.stage("Research", "Research が登録済み資料を調べます。")
         result = await run.research(profile, text)
         roster.employee("Research")
         if not result.strip() or "INSUFFICIENT_EVIDENCE" in result:
@@ -181,7 +181,7 @@ async def run_special(
             raise ValueError("必須検査の設定が変わりました。")
         case.verify()
 
-    await run.say("QA が Git 基準版の読み取り専用コピーを検証します。")
+    await run.stage("QA", "QA が Git 基準版の読み取り専用コピーを検証します。")
     messages = [f"QA　基準版 {case.base_ref}（未コミットの変更を除く）"]
     passed = True
     for name, code in checks.items():
@@ -242,7 +242,7 @@ async def run_team(
     profile = case.roster.employee("Research").profile_id
     if not profile:
         raise ValueError("Research のプロファイルを確認してください。")
-    await run.say("Research が登録済み資料で再現条件を調べます。")
+    await run.stage("Research", "Research が登録済み資料で再現条件を調べます。")
     verify()
     summary = await run.research(
         profile,
@@ -259,7 +259,7 @@ async def run_team(
 
     for attempt in (1, 2):
         run.submit(case)
-        await run.say(f"Dev が作業コピーで修正します（{attempt}回目）。")
+        await run.stage("Dev", f"Dev が作業コピーで修正します（{attempt}回目）。")
         change = await _develop(run, case, text, _context(case, "Dev", digest), verify, source)
         if change is None:
             return finish(
@@ -268,7 +268,7 @@ async def run_team(
         report.append(_patch_changes(case))
         report.append(f"変更点（Dev 報告）{change}　修正版 {case.artifact_ref}")
         run.submit(case)
-        await run.say(f"QA が修正版 {case.artifact_ref} を検証します。")
+        await run.stage("QA", f"QA が修正版 {case.artifact_ref} を検証します。")
         work = case.qa_workspace()
         packet = case.handoff()
         context = _context(case, "QA", digest)

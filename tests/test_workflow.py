@@ -48,8 +48,9 @@ class Run:
         self.step += int(not final)
         assert self.step <= 5
 
-    async def say(self, text):
-        self.roles.append(text.split()[0])
+    async def stage(self, role, detail):
+        assert detail.startswith(role + " が")
+        self.roles.append(role)
 
     async def research(self, profile_id, question):
         assert profile_id == "work" and self.step == 1

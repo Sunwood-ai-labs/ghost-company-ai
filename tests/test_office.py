@@ -59,6 +59,11 @@ class OfficeTests(unittest.TestCase):
         self.assertEqual(command("@all", "labrobot"), ("help", ""))
         self.assertEqual(command("!members", "labrobot"), ("members", ""))
 
+    def test_example_can_be_loaded_outside_the_project(self):
+        path = Path(__file__).resolve().parents[1] / "examples" / "office.example.json"
+        office = Office.load(path, self.ledger, "lab", O)
+        self.assertEqual(office.rooms, {C: ("G", frozenset((O, B, M)))})
+
     def test_configuration_is_pinned(self):
         self.assertEqual(self.load().rooms, {C: ("G", frozenset((O, B, M)))})
         for changes in [

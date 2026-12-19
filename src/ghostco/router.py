@@ -87,18 +87,19 @@ class Run:
                 "FAILED", "依頼元の部屋・メンバー・親投稿を再確認できません。作業を中止しました。"
             )
 
+    async def stage(self, role: str, detail: str):
+        await self.say(detail)
+        if self.assignment:
+            await self.guard_room()
+            # The room transport receives exclusively fixed text indexed by role.
+            await self.router.notice(self.scope, _STAGES[role])
+
     async def say(self, text: str, kind="progress"):
         ok = await self.router.reply(self.scope, text, approval=kind == "approval")
         self.router.ledger.delivery(self.job_id, kind, ok)
         if self.assignment:
             if kind == "received" and not ok:
                 raise Halt("FAILED", "専用DMに配信できませんでした。")
-            if kind == "progress":
-                # Never pass model output, approval material or literal workspace data to a room.
-                role = text.partition(" が")[0]
-                if role in _STAGES:
-                    await self.guard_room()
-                    await self.router.notice(self.scope, _STAGES[role])
             if kind in ("stop", "result"):
                 state = self.router.ledger.get(self.job_id).state
                 suffix = (
