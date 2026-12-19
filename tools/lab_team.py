@@ -1,0 +1,247 @@
+"""An owner DM, a managed HTTPS report, real inference, and separate Dev / QA votes."""
+
+import asyncio
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from contextlib import asynccontextmanager, closing
+from pathlib import Path
+from unittest.mock import patch
+
+from aiohttp import web
+from playwright.async_api import BrowserType
+
+from ghostco.browser.engine import URLS, Engine
+from ghostco.config import Settings, instance_lock
+from ghostco.host import IMAGE, Host
+from ghostco.ledger import Ledger, Scope
+from ghostco.model import Model, ModelConfig
+from ghostco.review import review
+from ghostco.router import Router
+from tools.acceptance import approval, require
+from tools.lab_browser import certificate
+from tools.lab_inference import MODEL, completions, ollama, phase
+from tools.lab_mattermost import ObservedTransport, docker, lab
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+DEV = """from pathlib import Path
+Path("settings.json").write_text('{"login_timeout_seconds":30}', encoding="utf-8")"""
+INITIAL = b'{"login_timeout_seconds":1}'
+QUESTION = "登録資料の待機時間の問題を確認し、次の修正と必須検査をお願いします。"
+
+
+@asynccontextmanager
+async def document(folder):
+    tls, pin = certificate(folder)
+    visits = []
+    app = web.Application()
+
+    async def report(request):
+        visits.append(request.path)
+        return web.Response(
+            content_type="text/html",
+            text="<body>ログイン再現試験。待機1秒では失敗。待機30秒では成功した。</body>",
+        )
+
+    app.router.add_get("/observations", report)
+    runner = web.AppRunner(app, access_log=None, shutdown_timeout=3)
+    await runner.setup()
+    launch = BrowserType.launch_persistent_context
+
+    async def restricted(self, folder, **kwargs):
+        require(not folder and kwargs.get("chromium_sandbox"))
+        return await launch(
+            self,
+            folder,
+            **kwargs,
+            args=[
+                f"--ignore-certificate-errors-spki-list={pin}",
+                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+                "--proxy-server=http://127.0.0.1:1",
+                "--proxy-bypass-list=127.0.0.1",
+                "--disable-background-networking",
+                "--disable-quic",
+            ],
+        )
+
+    try:
+        await web.TCPSite(runner, "127.0.0.1", 0, ssl_context=tls).start()
+        origin = f"https://127.0.0.1:{runner.addresses[0][1]}/observations"
+        with (
+            patch.dict(URLS, public=origin),
+            patch.object(BrowserType, "launch_persistent_context", restricted),
+        ):
+            yield visits
+    finally:
+        await runner.cleanup()
+
+
+def fixture(folder):
+    repo = folder / "repo"
+    repo.mkdir()
+    (repo / "settings.json").write_bytes(INITIAL)
+    for args in (["init", "-q"], ["add", "settings.json"], ["commit", "-qm", "Initial test value"]):
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Lab",
+                "-c",
+                "user.email=lab@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                *args,
+            ],
+            cwd=repo,
+            capture_output=True,
+            timeout=7,
+            check=True,
+        )
+    roster = json.loads((EXAMPLES / "roster.example.json").read_bytes())
+    roster["employees"][0]["profile_id"] = "public"
+    path = folder / "roster.json"
+    path.write_text(json.dumps(roster), encoding="utf-8")
+    return repo, path, EXAMPLES / "checks.example.json"
+
+
+async def exercise(mm, router, qa, repo):
+    root = (await mm.post(QUESTION + "\n```python exact\n" + DEV + "\n```"))["id"]
+    scope = Scope(mm.site, mm.owner, mm.dm, root)
+    observed = set()
+    phases = []
+    ledger = router.ledger
+
+    async def receive(prefix):
+        async with asyncio.timeout(125):
+            for _ in range(240):
+                for post in reversed(await mm.posts()):
+                    if post["user_id"] != mm.bot or post["id"] in observed:
+                        continue
+                    require(
+                        post["root_id"] == root
+                        and post["channel_id"] == mm.dm
+                        and not post["edit_at"]
+                        and not post["delete_at"]
+                    )
+                    observed.add(post["id"])
+                    msg = post["message"]
+                    require(msg.startswith("```\n") and msg.endswith("\n```"))
+                    body = msg[4:-4]
+                    if body.startswith(("Research が", "Dev が", "QA が")):
+                        phases.append(body.split()[0])
+                    if body.startswith(prefix):
+                        return msg
+                    if "!approve " in body or re.match(
+                        r"^(?:FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-", body
+                    ):
+                        raise RuntimeError("unexpected state")
+                await asyncio.sleep(0.5)
+        raise TimeoutError
+
+    phase("Research via Chromium and first owner vote")
+    dev_request = await receive("承認待ち　Dev ")
+    dev = approval(dev_request, DEV)
+    require(ledger.latest(scope).state == "WAITING" and phases == ["Research", "Dev"])
+    (working,) = (router.settings.home / "cases").glob("case-*/Dev-*/settings.json")
+    require(working.read_bytes() == INITIAL)
+    await mm.post("!approve " + dev, root)
+    phase("QA approval must be separate and read-only")
+    qa_request = await receive("承認待ち　QA ")
+    qa_token = approval(qa_request, qa)
+    job = ledger.latest(scope)
+    refs = ledger.artifacts(job.job_id)
+    require(
+        len(refs) == 2
+        and refs[1] in qa_request
+        and qa_token != dev
+        and "読み取り専用" in qa_request
+    )
+    require(job.state == "WAITING" and phases == ["Research", "Dev", "QA"])
+    await mm.post("!approve " + dev, root)
+    await receive("このスレッドに有効な確認番号がありません")
+    require(ledger.latest(scope).state == "WAITING")
+    await mm.post("!approve " + qa_token, root)
+    phase("same thread result and sealed review")
+    message = await receive("DONE　J-" + job.job_id)
+    refs = ledger.artifacts(job.job_id)
+    require(len(refs) == 3 and all(ref in message for ref in refs))
+    require(
+        all(label in message for label in ["未確認事項", "本人の判断", "LOGIN_TIMEOUT　DONE", "30"])
+    )
+    text = review(router.settings.home, job.job_id, refs[1], require_submitted=True)
+    require("合格 " + refs[2] in text and '+{"login_timeout_seconds":30}' in text)
+    require((repo / "settings.json").read_bytes() == INITIAL)
+    require({p.name for p in repo.iterdir()} == {".git", "settings.json"})
+    with closing(sqlite3.connect(router.settings.ledger.as_uri() + "?mode=ro", uri=True)) as db:
+        rows = db.execute(
+            "SELECT run_id,step FROM approvals WHERE job_id=? ORDER BY step", (job.job_id,)
+        ).fetchall()
+    require(
+        [x[1] for x in rows] == [2, 3]
+        and all(router.host.lookup(x[0]).state == "DONE" for x in rows)
+    )
+    require(ledger.latest(scope).state == "DONE" and ledger.latest(scope).calls == 3)
+
+
+async def run(mm, folder, endpoint):
+    repo, roster, checks = fixture(folder)
+    home = folder / "state"
+    Engine(home).save("public", "", True)
+    settings = Settings(home, repo, mm.site, mm.owner, mm.token)
+    transport = ObservedTransport(mm)
+    model = Model(ModelConfig(endpoint, MODEL))
+    host = Host(home / "host")
+    ledger = Ledger(settings.ledger)
+    with instance_lock(home, repo):
+        router = Router(settings, ledger, host, model, transport, team=(roster, checks))
+        task = asyncio.create_task(transport.serve(router.handle))
+        try:
+            await asyncio.wait_for(transport.ready.wait(), 15)
+            async with document(folder) as visits:
+                await exercise(mm, router, json.loads(checks.read_bytes())["LOGIN_TIMEOUT"], repo)
+                require(visits == ["/observations"])
+        except Exception:
+            if router.active:
+                job = ledger.get(router.active.job_id)
+                phase(f"active step={job.step} calls={job.calls} state={job.state}")
+            with closing(sqlite3.connect(settings.ledger.as_uri() + "?mode=ro", uri=True)) as db:
+                print("job states", db.execute("SELECT state,step,calls FROM jobs").fetchall())
+            raise
+        finally:
+            await router.close()
+            await transport.close()
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            host.close()
+
+
+async def main():
+    require(sys.platform == "linux" and os.geteuid() != 0)
+    docker("pull", IMAGE, timeout=180)
+    with tempfile.TemporaryDirectory(prefix="team-lab-") as d, ollama() as (cid, endpoint):
+        async with lab() as mm, asyncio.timeout(410):
+            await run(mm, Path(d).resolve(), endpoint)
+            require(completions(cid) == 3)
+    print(
+        "PASS team https_reads=1 model_calls=3 independent_votes=2 replay_refused=true "
+        "host_done=2 sealed_refs=3 read_only_qa=true original_unchanged=true"
+    )
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except Exception as exc:  # noqa: BLE001 - no bodies or credentials in diagnostics
+        trace = exc.__traceback__
+        lines = []
+        for _ in range(24):
+            if not trace:
+                break
+            if trace.tb_frame.f_code.co_filename == __file__:
+                lines.append(trace.tb_lineno)
+            trace = trace.tb_next
+        raise SystemExit(f"FAIL team {type(exc).__name__} at {lines}") from None
