@@ -106,11 +106,14 @@ class Acceptance(unittest.TestCase):
                 self.assertEqual(body["root_id"], root)
                 if i == 2:
                     self.assertEqual(body["message"], "!approve 1234abcd")
-                    target.write_text(nonce)
-                    msg = "```\nWRITE_OK\n```"
+                    target.write_text("unchanged" if fault == "bytes" else nonce)
+                    status = "FAILED" if fault == "failed" else "DONE"
+                    msg = "```\n" + status + "　J-" + "a" * 32 + "\nDev　保存しました\n```"
                 else:
                     self.assertNotIn(name, body["message"])
-                    msg = name.replace(".", "．")
+                    answer = "不明" if fault == "history" else name.replace(".", "．")
+                    job = "a" if fault == "stale" else "b"
+                    msg = "```\nDONE　J-" + job * 32 + "\nDev　" + answer + "\n```"
             replies[str(i)] = {
                 "id": str(i),
                 "channel_id": channel,
@@ -126,6 +129,7 @@ class Acceptance(unittest.TestCase):
                 base_url="https://fixture.invalid/api/v4/", transport=httpx.MockTransport(handle)
             ) as client,
             patch.object(a.secrets, "token_hex", return_value=nonce),
+            patch.object(a.time, "sleep", side_effect=AssertionError("unexpected wait")),
         ):
             a.exercise(client, self.folder, owner, bot, report)
         return report
@@ -135,6 +139,13 @@ class Acceptance(unittest.TestCase):
         self.assertTrue(report["same_thread_followup"])
         self.assertEqual(report["kind"], "fixture")
         self.assertNotIn("1234abcd", json.dumps(report))
+
+    def test_terminal_result_and_file_and_followup_must_agree(self):
+        for fault in ("failed", "bytes", "history", "stale"):
+            with self.subTest(fault=fault), self.assertRaises(ValueError):
+                self.probe(fault)
+            for entry in self.folder.glob("gc-*.txt"):
+                entry.unlink()
 
     def test_no_blind_approval(self):
         for fault in ("alter", "duplicate", "thread", "early"):

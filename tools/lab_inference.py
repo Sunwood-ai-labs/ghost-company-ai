@@ -20,6 +20,7 @@ import httpx
 from ghostco.host import IMAGE
 from tools.acceptance import exercise
 from tools.lab_mattermost import Lab, docker, lab, local_site
+from tools.lab_observe import observe_conversation, observe_directory
 
 MODEL = "qwen2.5:3b"
 
@@ -93,13 +94,16 @@ async def ready(mm: Lab, proc: asyncio.subprocess.Process) -> None:
 
 
 def probe(mm: Lab, workspace: Path, report: dict) -> None:
-    with httpx.Client(
-        base_url=mm.site + "/api/v4/",
-        timeout=8,
-        trust_env=False,
-        headers={"Authorization": "Bearer " + mm.admin},
-    ) as client:
-        exercise(client, workspace, mm.owner, mm.bot, report)
+    with (
+        httpx.Client(
+            base_url=mm.site + "/api/v4/",
+            timeout=8,
+            trust_env=False,
+            headers={"Authorization": "Bearer " + mm.admin},
+        ) as client,
+        observe_directory(workspace) as confirm_empty,
+    ):
+        exercise(client, workspace, mm.owner, mm.bot, report, before_approval=confirm_empty)
 
 
 async def run_cli(mm: Lab, folder: Path, cli: str, base: str) -> None:
@@ -198,17 +202,21 @@ async def main() -> None:
     with tempfile.TemporaryDirectory(prefix="ghostco-lab-") as folder, ollama() as (cid, base):
         phase("disposable Mattermost and PostgreSQL")
         async with lab() as mm:
-            await run_cli(mm, Path(folder).resolve(), cli, base)
+            async with observe_conversation(base) as (observed, check):
+                await run_cli(mm, Path(folder).resolve(), cli, observed)
+            if not check.included:
+                raise Failure("missing original request in follow-up history")
             phase("host receipt")
             verify_receipt(Path(folder).resolve() / "state")
             phase("Ollama access log")
             count = completions(cid)
-            if count < 3:
+            if count < 3 or count != check.calls:
                 raise Failure(f"found {count} successful chat requests, expected at least three")
             phase("cleanup")
     print(
         f"PASS {MODEL} chat_requests={count} preapproval_entries=0 exact_code=true "
-        "host_done=1 files=1 content_matches=true same_thread_followup=true cleanup=true"
+        "preapproval_events=0 host_done=1 files=1 content_matches=true "
+        "same_thread_followup=true history_verified=true cleanup=true"
     )
 
 
