@@ -5,7 +5,7 @@ on:
       suite:
         description: "Select isolated checks"
         type: choice
-        options: [all, runtime, transport, inference, team]
+        options: [all, runtime, transport, inference, team, natural]
         default: all
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suite == 'all' && '["runtime","transport","inference","team"]' || format('["{0}"]', inputs.suite)) }}
+        suite: ${{ fromJSON(inputs.suite == 'all' && '["runtime","transport","inference","team","natural"]' || format('["{0}"]', inputs.suite)) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,3 +42,5 @@ jobs:
         run: python -m tools.lab_inference
       - if: matrix.suite == 'team'
         run: GHOSTCO_BROWSER_CHANNEL=chrome python -B -m tools.lab_team
+      - if: matrix.suite == 'natural'
+        run: python -B -m tools.lab_natural

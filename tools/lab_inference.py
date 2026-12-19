@@ -106,7 +106,7 @@ def probe(mm: Lab, workspace: Path, report: dict) -> None:
         exercise(client, workspace, mm.owner, mm.bot, report, before_approval=confirm_empty)
 
 
-async def run_cli(mm: Lab, folder: Path, cli: str, base: str) -> None:
+async def run_cli(mm: Lab, folder: Path, cli: str, base: str, *, exercise_dm=None) -> None:
     workspace = folder / "work"
     workspace.mkdir()
     # The Docker host runs Python as uid 65534. The parent remains mode 0700.
@@ -145,9 +145,12 @@ async def run_cli(mm: Lab, folder: Path, cli: str, base: str) -> None:
     report = {}
     try:
         await ready(mm, proc)
-        phase("owner DM and exact proposal")
+        phase("owner DM and exact proposal" if exercise_dm is None else "natural language owner DM")
         try:
-            await asyncio.to_thread(probe, mm, workspace, report)
+            if exercise_dm is None:
+                await asyncio.to_thread(probe, mm, workspace, report)
+            else:
+                await exercise_dm(mm, workspace, report)
         except Exception:
             if proc.returncode is not None:
                 print("serve exit", proc.returncode, file=sys.stderr)
