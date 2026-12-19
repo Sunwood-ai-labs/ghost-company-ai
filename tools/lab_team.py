@@ -109,9 +109,12 @@ def fixture(folder):
 
 
 async def exercise(mm, router, qa, repo):
+    # Direct-channel setup may create a system post attributed to the new bot.
+    initial = await mm.posts()
+    observed = {post["id"] for post in initial}
+    phase(f"posts before the first request={len(observed)}")
     root = (await mm.post(QUESTION + "\n```python exact\n" + DEV + "\n```"))["id"]
     scope = Scope(mm.site, mm.owner, mm.dm, root)
-    observed = set()
     phases = []
     ledger = router.ledger
 
@@ -121,12 +124,10 @@ async def exercise(mm, router, qa, repo):
                 for post in reversed(await mm.posts()):
                     if post["user_id"] != mm.bot or post["id"] in observed:
                         continue
-                    require(
-                        post["root_id"] == root
-                        and post["channel_id"] == mm.dm
-                        and not post["edit_at"]
-                        and not post["delete_at"]
-                    )
+                    if post["root_id"] != root or post["channel_id"] != mm.dm:
+                        phase("unexpected reply destination")
+                        raise ValueError
+                    require(not post["edit_at"] and not post["delete_at"] and not post.get("type"))
                     observed.add(post["id"])
                     msg = post["message"]
                     require(msg.startswith("```\n") and msg.endswith("\n```"))
@@ -138,6 +139,9 @@ async def exercise(mm, router, qa, repo):
                     if "!approve " in body or re.match(
                         r"^(?:FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-", body
                     ):
+                        phase(
+                            f"unexpected terminal={body.split('　')[0] in {'FAILED', 'CANCELLED', 'UNKNOWN', 'EXPIRED'}}"
+                        )
                         raise RuntimeError("unexpected state")
                 await asyncio.sleep(0.5)
         raise TimeoutError
