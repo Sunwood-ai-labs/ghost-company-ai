@@ -6,7 +6,7 @@
 
 Mattermost の本人 DM から、自分のマシンに調査や開発を頼めます。Bot が実行予定の Python を全文で返すので、対象ファイルと処理を読んでから、その場で承認・拒否できます。進捗と結果も元のスレッドに届きます。
 
-**開発版 0.3.0.dev0**　[導入前の確認](docs/isolation.md) · [検証の記録方法](docs/acceptance.md) · [公開中の開発履歴](https://github.com/Sunwood-ai-labs/ghost-company-ai/commits/develop/) · [Git Flow](CONTRIBUTING.md)
+**開発版 0.3.0.dev0**　[導入前の確認](docs/isolation.md) · [検証結果と未確認項目](docs/verification.md) · [検証の記録方法](docs/acceptance.md) · [公開中の開発履歴](https://github.com/Sunwood-ai-labs/ghost-company-ai/commits/develop/) · [Git Flow](CONTRIBUTING.md)
 
 ## まずは手元で試す
 
