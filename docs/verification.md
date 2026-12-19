@@ -1,0 +1,36 @@
+# 検証記録
+
+[版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
+
+## 開発時の実環境試験
+
+2026年12月19日、[22ce690](https://github.com/Sunwood-ai-labs/ghost-company-ai/commit/22ce69059415fe95bdbdb6f0b9e919ddebb9d859) を使い捨ての Ubuntu 24.04、Python 3.12 で検査しました。[4つのジョブ](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50487798728) がすべて成功しています。
+
+| 通した経路 | 観測した結果 |
+| --- | --- |
+| [本人 DM の通信](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50487798728/job/155783590614) | 実 Mattermost の専用 Bot と本人役で新規依頼と追記を受信。第三者、グループ、公開投稿、Webhook、編集の5条件を除外。誤った返信先6件を拒否し、各チャンネルに届いた投稿を API で再照合 |
+| [本人指定のプログラム](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50487798728/job/155783590859) | インストールした CLI、Mattermost、Ollama の Qwen2.5 3B、Docker を使用。モデル3回、承認前の書き込みイベント0件、ホスト完了1件、作成1件で内容一致。追記時に元の依頼を照合し、正しいファイル名を確認 |
+| [3人構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50487798728/job/155783590891) | 管理下の HTTPS ページを実 Chrome で1回閲覧。モデル3回、Dev と QA の承認2件、古い番号の再利用拒否、ホスト完了2件、調査・修正・検証の提出3件。QA は読み取り専用で、元の Git 作業ツリーは不変 |
+| [実行環境と復旧](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50487798728/job/155783590848) | テスト132件。別途 Chrome のプロファイル再起動と共有拒否、Linux の異なる UID と実ソケットの照合。pytest 用イメージのビルドと実コンテナでの検査も実施 |
+
+さらに [779ae03](https://github.com/Sunwood-ai-labs/ghost-company-ai/commit/779ae03bdba3c410a6262b4b05cce387144ffefa) で、本人役がコードを書かずに [日本語だけで頼む試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50488566502/job/155785964907) が成功しました。Qwen2.5 3B がプログラムを生成し、承認前の書き込み0件、ホスト完了1件、ファイル1件と内容一致、モデル応答2件を確認しました。[初回の失敗と修正内容](inference-lab.md#コードを指定しない依頼) も記録しています。
+
+本人役と第三者役には試験専用アカウントを使いました。自動承認は使い捨ての試験で、対象とするプログラムだけを照合して行います。通常の `ghostco serve` で実行を決めるのは本人です。
+
+## 受入項目ごとの検証範囲
+
+| 試験 ID | 確認方法と制約 |
+| --- | --- |
+| AT-01、02、11 | [通信試験](lab.md) と [実推論試験](inference-lab.md)。承認前に作業先直下の一時的な書き込みと削除も監視。追記時は元の依頼を保持しているかをローカル中継で確認 |
+| AT-03〜06 | [台帳](../tests/test_ledger.py) と [受信処理](../tests/test_router.py)。実 SQLite、同時判定、識別子の差し替え、境界時刻を検査。時刻の境界にはテスト時計を使用 |
+| AT-07〜10 | [停止とファイル変更](../tests/test_host.py)、[返信配送](../tests/test_router.py)、[強制終了](../tests/test_crash_recovery.py)。ローカル子プロセスを終了させて再配送。[実コンテナの終了直後にホストを強制終了した試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50489072731/job/155787501168) では、同じ投稿の再配送と2回の状態照会を経ても追記は1回だけ。障害注入時のモデル、通信断、チャットは模擬 |
+| AT-12〜14 | [管理下の HTTPS ページ](browser-lab.md) と [Linux 権限試験](broker-lab.md)。別アカウント、認証失効、遷移、取得中の撤回、旧設定を検査。実 GitHub アカウントでの手動ログインは未実施 |
+| AT-15、16 | [移行と復元](../tests/test_config.py)、[受信履歴の抽出](../tests/test_receipts.py)。合成 SQLite と本配布版の両 CLI を使用。試作版 `4828d5b` のバイナリと実データの互換性は未確認 |
+| AT-17〜20 | [名簿と版](../tests/test_team.py)、[担当交代](../tests/test_team_runtime.py) と [3人構成の実接続](workflow.md#使い捨ての実接続試験)。設定の重複や不正な引き継ぎは合成データで再現 |
+| AT-21〜24 | [承認と再検査](../tests/test_workflow.py)、[実コンテナ](../tests/test_team_runtime.py)、[累積予算](../tests/test_ledger.py)、[工程途中の強制終了](../tests/test_crash_recovery.py)。再検査での二度目の不合格と強制終了はテスト入力で再現 |
+
+## 残っている確認
+
+本表は開発時の検証結果です。正式な受入試験の記録とスマートフォンでの操作記録は別に残します。[試験原本](templates/acceptance.csv) と [スマートフォン試行原本](templates/pilot.csv) は未記入のままです。試行の前提条件20件は [準備用コマンド](acceptance.md#スマートフォン試行の準備) で再現できます。スマートフォンでの完了率・所要時間・費用は未測定です。
+
+`v0.3.0` は全24件の受入と、途中で PC を使わずに完了したスマートフォン試行17件以上が必要です。無断実行、重複実行、別アカウントへの開示、複数業務の同時実行、権限越境、別版の検証結果の流用、承認の使い回し、無断公開のいずれかがあればリリースを保留します。[記録の検査手順](acceptance.md#記録の検査) を参照してください。

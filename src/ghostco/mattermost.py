@@ -1,0 +1,377 @@
+"""Owner-only Mattermost API v4 transport. The handler owns durable deduplication."""
+
+import asyncio
+import json
+import logging
+import re
+import unicodedata
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+import httpx
+from websockets.asyncio.client import connect
+from websockets.exceptions import WebSocketException
+
+_LIMIT = 11_000
+_UNSAFE = "`@:/."
+_DISPLAY = str.maketrans(_UNSAFE[:3], "｀＠：")
+_ESCAPE = str.maketrans({c: f"\\u{ord(c):04x}" for c in _UNSAFE})
+_INTEGRATIONS = {
+    "from_webhook",
+    "webhook_id",
+    "override_username",
+    "override_icon_url",
+    "override_icon_emoji",
+    "from_bot",
+    "bot_id",
+    "from_oauth_app",
+    "integration_id",
+}
+
+
+def _id(value: object) -> bool:
+    return isinstance(value, str) and bool(re.fullmatch("[a-z0-9]{26}", value))
+
+
+def approval_code(code: str) -> str:
+    """Return a reversible JSON literal for inclusion in a confirmation prompt."""
+    if (
+        not code.strip()
+        or len(code) > 8000
+        or any(
+            unicodedata.category(c) in {"Cc", "Cf", "Cs", "Zl", "Zp"} and c not in "\n\t"
+            for c in code
+        )
+    ):
+        raise ValueError("承認コードの長さまたは文字が不正です")
+    literal = json.dumps(code, ensure_ascii=False).translate(_ESCAPE)
+    if len(literal) > _LIMIT:
+        raise ValueError("承認コードが表示上限を超えています")
+    return literal
+
+
+def format_message(text: str, *, approval: bool = False) -> str:
+    """Fence plain text. Check the entire assembled approval before queuing it."""
+    if len(text) > _LIMIT:
+        if approval:
+            raise ValueError("承認依頼が表示上限を超えています")
+        text = text[:_LIMIT] + "\n（以降省略）"
+    return "```\n" + re.sub(r"(?i)\bwww\.", "www．", text.translate(_DISPLAY)) + "\n```"
+
+
+@dataclass(frozen=True, slots=True)
+class Post:
+    post_id: str
+    channel: str
+    root: str
+    text: str
+    office: bool = False
+
+    @property
+    def is_root(self) -> bool:
+        return self.post_id == self.root
+
+
+class _Connect(connect):
+    def process_redirect(self, exc: Exception) -> Exception:
+        return exc
+
+
+class _Offline(RuntimeError):
+    pass
+
+
+def _object(raw: object) -> dict:
+    if isinstance(raw, (str, bytes)):
+        try:
+            result = json.loads(raw)
+            return result if isinstance(result, dict) else {}
+        except (ValueError, RecursionError):
+            pass
+    return {}
+
+
+class Mattermost:
+    def __init__(
+        self,
+        site: str,
+        owner: str,
+        token: str,
+        *,
+        rooms: dict[str, tuple[str, frozenset[str]]] | None = None,
+    ):
+        url = urlsplit(site)
+        local = url.hostname in ("localhost", "127.0.0.1", "::1")
+        if (
+            not url.hostname
+            or url.username is not None
+            or url.query
+            or url.fragment
+            or re.search(r"[\s\\%?#\x00-\x1f]", site)
+            or url.path.rstrip("/").lower().endswith("/api/v4")
+            or not (url.scheme == "https" or (url.scheme == "http" and local))
+            or not _id(owner)
+            or not re.fullmatch(r"[!-~]+", token)
+        ):
+            raise ValueError("Mattermost の接続設定が不正です")
+        self._api = site.rstrip("/") + "/api/v4"
+        self._ws = url._replace(
+            scheme="ws" if url.scheme == "http" else "wss",
+            path=url.path.rstrip("/") + "/api/v4/websocket",
+        ).geturl()
+        self._owner = owner
+        self._token = token
+        self._bot: str | None = None
+        self._rooms = dict(rooms or {})
+        for channel, (kind, users) in self._rooms.items():
+            if (
+                not _id(channel)
+                or kind not in ("G", "P")
+                or not isinstance(users, frozenset)
+                or owner not in users
+                or not 2 <= len(users) <= 64
+                or not all(map(_id, users))
+            ):
+                raise ValueError("部屋の設定が不正です")
+        self._topics: set[tuple[str, str]] = set()
+        self._bot_name = ""
+        self._client = httpx.AsyncClient(timeout=15, trust_env=False, follow_redirects=False)
+        self._closed = asyncio.Event()
+        self._socket = None
+
+    @property
+    def bot_name(self) -> str:
+        return self._bot_name
+
+    async def _request(self, path: str, body: dict | list[str] | None = None):
+        try:
+            response = await self._client.request(
+                "GET" if body is None else "POST",
+                self._api + path,
+                headers={"Authorization": "Bearer " + self._token},
+                json=body,
+                follow_redirects=False,
+            )
+            if response.is_success:
+                return response.json()
+            raise _Offline(f"Mattermost API エラー ({response.status_code})")
+        except (httpx.HTTPError, ValueError, RecursionError):
+            raise _Offline("Mattermost API の通信に失敗しました") from None
+
+    async def _login(self) -> None:
+        me = await self._request("/users/me")
+        if (
+            not isinstance(me, dict)
+            or me.get("is_bot") is not True
+            or not _id(me.get("id"))
+            or me["id"] == self._owner
+            or me.get("delete_at", 0) != 0
+            or self._bot is not None
+            and me["id"] != self._bot
+        ):
+            raise RuntimeError("専用 Bot の本人確認に失敗しました")
+        self._bot = me["id"]
+        name = me.get("username")
+        self._bot_name = name if isinstance(name, str) else ""
+
+    async def _dm(self, channel: str) -> bool:
+        if not self._bot or not _id(channel) or channel in self._rooms:
+            return False
+        return await self._channel(channel, "D", frozenset((self._owner, self._bot)))
+
+    async def _room(self, channel: str) -> bool:
+        if not _id(channel) or channel not in self._rooms:
+            return False
+        kind, users = self._rooms[channel]
+        if self._bot not in users:
+            return False
+        return await self._channel(channel, kind, users)
+
+    async def _channel(self, channel: str, kind: str, users: frozenset[str]) -> bool:
+        path = "/channels/" + channel
+        data = await self._request(path)
+        if (
+            not isinstance(data, dict)
+            or data.get("id") != channel
+            or data.get("type") != kind
+            or data.get("delete_at", 0 if kind == "D" else None) != 0
+        ):
+            return False
+        limit = 3 if kind == "D" else 200
+        members = await self._request(path + f"/members?per_page={limit}")
+        return (
+            isinstance(members, list)
+            and len(members) == len(users)
+            and all(
+                isinstance(m, dict) and m.get("channel_id") == channel and _id(m.get("user_id"))
+                for m in members
+            )
+            and {m["user_id"] for m in members} == users
+        )
+
+    def _parse(self, data: object, *, bot: bool = False) -> Post | None:
+        if not isinstance(data, dict):
+            return None
+        props = data.get("props")
+        text = data.get("message")
+        root = data.get("root_id")
+        if (
+            not _id(data.get("id"))
+            or not _id(data.get("channel_id"))
+            or root != ""
+            and (not _id(root) or root == data["id"])
+            or data.get("user_id") != (self._bot if bot else self._owner)
+            or data.get("type") != ""
+            or data.get("edit_at") != 0
+            or data.get("delete_at") != 0
+            or not isinstance(props, dict)
+            or _INTEGRATIONS.intersection(props) - ({"from_bot"} if bot else set())
+            or not isinstance(text, str)
+            or not text.strip()
+        ):
+            return None
+        return Post(data["id"], data["channel_id"], root or data["id"], text)
+
+    async def _root(self, channel: str, root: str, *, bot: bool = False) -> bool:
+        if not _id(root):
+            return False
+        parent = self._parse(await self._request("/posts/" + root), bot=bot)
+        return bool(
+            parent and parent.channel == channel and parent.post_id == root and parent.is_root
+        )
+
+    async def validate_room(self, channel: str, root: str) -> bool:
+        try:
+            await self._login()
+            return await self._room(channel) and await self._root(channel, root)
+        except RuntimeError:
+            return False
+
+    async def _posted(self, event: dict) -> Post | None:
+        data = event.get("data")
+        if event.get("event") != "posted" or not isinstance(data, dict):
+            return None
+        kind = data.get("channel_type")
+        post = self._parse(_object(data.get("post")))
+        if not post:
+            return None
+        office = kind != "D"
+        if office and (post.channel not in self._rooms or self._rooms[post.channel][0] != kind):
+            return None
+        await self._login()
+        if not await (self._room if office else self._dm)(post.channel):
+            return None
+        if post != self._parse(await self._request("/posts/" + post.post_id)):
+            return None
+        trusted = not office and (post.channel, post.root) in self._topics
+        if not post.is_root and not await self._root(post.channel, post.root, bot=trusted):
+            return None
+        return Post(post.post_id, post.channel, post.root, post.text, office)
+
+    def trust_topic(self, channel: str, root: str) -> None:
+        if not _id(channel) or not _id(root) or channel in self._rooms:
+            raise ValueError("DM の登録情報が不正です")
+        self._topics.add((channel, root))
+
+    async def open_topic(self, text: str) -> tuple[str, str]:
+        await self._login()
+        assert self._bot is not None
+        direct = await self._request("/channels/direct", [self._owner, self._bot])
+        if (
+            not isinstance(direct, dict)
+            or direct.get("type") != "D"
+            or direct.get("delete_at", 0) != 0
+            or not await self._dm(direct.get("id"))
+        ):
+            raise RuntimeError("送信先の DM を確認できません")
+        channel = direct["id"]
+        message = format_message(text)
+        root = await self._deliver(channel, "", message)
+        parent = self._parse(await self._request("/posts/" + root), bot=True)
+        if parent != Post(root, channel, root, message):
+            raise RuntimeError("DM の親投稿を確認できません")
+        self.trust_topic(channel, root)
+        return channel, root
+
+    async def announce(self, channel: str, root: str, text: str) -> None:
+        """Callers supply fixed notices only. Approval prompts belong in send()."""
+        if not text.strip() or len(text) > _LIMIT:
+            raise ValueError("通知文が不正です")
+        if not await self.validate_room(channel, root):
+            raise RuntimeError("通知先を確認できません")
+        message = text.translate(str.maketrans(_UNSAFE, "｀＠：／．"))
+        await self._deliver(channel, root, message)
+
+    async def send(self, channel: str, root: str, text: str, *, approval: bool = False) -> None:
+        message = format_message(text, approval=approval)
+        await self._login()
+        if not await self._dm(channel) or not await self._root(
+            channel, root, bot=(channel, root) in self._topics
+        ):
+            raise RuntimeError("返信先の DM または親投稿を確認できません")
+        await self._deliver(channel, root, message)
+
+    async def _deliver(self, channel: str, root: str, message: str) -> str:
+        payload = {"channel_id": channel, "root_id": root, "message": message}
+        result = await self._request("/posts", payload)
+        if (
+            not isinstance(result, dict)
+            or not _id(result.get("id"))
+            or result.get("user_id") != self._bot
+            or any(result.get(k) != v for k, v in payload.items())
+        ):
+            raise RuntimeError("返信の配送を確認できません")
+
+        return result["id"]
+
+    async def _authenticate(self, socket) -> None:
+        await socket.send(
+            json.dumps(
+                {"seq": 1, "action": "authentication_challenge", "data": {"token": self._token}}
+            )
+        )
+        async with asyncio.timeout(15):
+            for _ in range(16):
+                reply = _object(await socket.recv())
+                if reply.get("seq_reply") == 1:
+                    if reply.get("status") == "OK":
+                        return
+                    break
+        raise _Offline("WebSocket 認証に失敗しました")
+
+    async def serve(self, handler: Callable[[Post], Awaitable[None]]) -> None:
+        delay = 1
+        # WebSocket frame debug logging would expose the authentication challenge.
+        logger = logging.getLogger("ghostco.mattermost.socket")
+        logger.disabled = True
+        while not self._closed.is_set():
+            try:
+                await self._login()
+                async with _Connect(self._ws, logger=logger, open_timeout=15) as socket:
+                    self._socket = socket
+                    if self._closed.is_set():
+                        return
+                    await self._authenticate(socket)
+                    while not self._closed.is_set():
+                        post = await self._posted(_object(await socket.recv()))
+                        if post and not self._closed.is_set():
+                            delay = 1
+                            try:
+                                await handler(post)
+                            except (OSError, WebSocketException, _Offline) as exc:
+                                raise RuntimeError("受信処理に失敗しました") from exc
+            except (OSError, WebSocketException, _Offline):
+                pass
+            finally:
+                self._socket = None
+            try:
+                await asyncio.wait_for(self._closed.wait(), timeout=delay)
+            except TimeoutError:
+                delay = min(delay * 2, 60)
+
+    async def close(self) -> None:
+        self._closed.set()
+        if self._socket is not None:
+            await self._socket.close()
+        await self._client.aclose()

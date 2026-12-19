@@ -1,0 +1,15 @@
+{
+  "case_id": "C-104",
+  "job_id": "J-104-01",
+  "step": 2,
+  "from": "Dev",
+  "to": "QA",
+  "roster_rev": 3,
+  "base_ref": "B17",
+  "artifact_ref": "P04",
+  "summary": "メール欄の末尾空白を除去。パスワードは保持。",
+  "checks": [
+    "EMAIL_TRAILING",
+    "PASSWORD_UNCHANGED"
+  ]
+}

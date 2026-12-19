@@ -1,0 +1,49 @@
+name: Disposable integration lab
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "Select isolated checks"
+        type: choice
+        options: [all, runtime, transport, inference, team, natural]
+        default: all
+permissions:
+  contents: read
+jobs:
+  lab:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(inputs.suite == 'all' && '["runtime","transport","inference","team","natural"]' || format('["{0}"]', inputs.suite)) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install '.[test,browser]'
+      - if: matrix.suite == 'runtime'
+        run: |
+          docker pull python:3.12-slim
+          docker build -t ghostco-pytest:3.12 - < Dockerfile.pytest
+          google-chrome --version
+          GHOSTCO_BROWSER_CHANNEL=chrome timeout -k 10s 180s python -B -m tools.lab_browser
+          sudo -n env -i PATH=/usr/bin:/bin timeout -k 3s 35s "$(command -v python)" -B -m tools.lab_broker --disposable-ubuntu
+          python -m tools.check_docs
+          ruff check src tests tools
+          ruff format --check src tests tools
+          ghostco demo
+          nekoshift --version
+          GHOSTCO_BROWSER_CHANNEL=chrome GHOSTCO_TEST_DOCKER=1 GHOSTCO_TEST_PYTEST=1 GHOSTCO_TEST_CHROMIUM=1 python -m pytest -q tests
+      - if: matrix.suite == 'transport'
+        run: python -m tools.lab_mattermost
+      - if: matrix.suite == 'inference'
+        run: python -m tools.lab_inference
+      - if: matrix.suite == 'team'
+        run: GHOSTCO_BROWSER_CHANNEL=chrome python -B -m tools.lab_team
+      - if: matrix.suite == 'natural'
+        run: python -B -m tools.lab_natural

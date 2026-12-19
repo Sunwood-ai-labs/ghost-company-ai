@@ -1,0 +1,157 @@
+"""Ghost Company console entry point. Network services are always opt-in."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import os
+import sys
+from importlib.metadata import version
+from pathlib import Path
+
+from .browser import panel
+from .config import Settings, home_dir, instance_lock, legacy_ids, migrate, restore
+from .host import IMAGE, PYTEST_IMAGE, Host
+from .ledger import Ledger
+from .mattermost import Mattermost
+from .model import Model, ModelConfig
+from .router import Router
+
+
+async def serve(settings: Settings, team: tuple[Path, Path] | None, image: str = IMAGE):
+    with instance_lock(settings.home, settings.workspace):
+        if team:
+            from .team import Roster, RosterError
+            from .workflow import _load_checks
+
+            if team[0].resolve().is_relative_to(settings.workspace):
+                raise ValueError("名簿は作業先の外に置いてください。")
+            try:
+                Roster.load(team[0])
+            except RosterError as error:
+                # Keep recovery/status available. TeamCase rechecks before any assignment.
+                print(f"担当の割り当てを保留します。{error}", file=sys.stderr)
+            _load_checks(team[1], settings.workspace)
+        model = Model(ModelConfig.load(settings.home))
+        received = legacy_ids(settings.home, settings.site, settings.owner)
+        ledger = Ledger(settings.ledger)
+        ledger.import_posts(settings.site, settings.owner, received)
+        ledger.recover()
+        transport = Mattermost(settings.site, settings.owner, settings.token)
+        host = Host(settings.home / "host", image=image)
+        router = Router(settings, ledger, host, model, transport, team=team)
+        try:
+            print("Ghost Company　専用Botで接続を開始します。", flush=True)
+            await transport.serve(router.handle)
+        finally:
+            await router.close()
+            await transport.close()
+            host.close()
+
+
+def parser():
+    cli = argparse.ArgumentParser(description="Ghost Company | Mattermost 本人DMからの承認付き作業")
+    cli.add_argument(
+        "--version", action="version", version="Ghost Company " + version("ghost-company-ai")
+    )
+    cmd = cli.add_subparsers(dest="command", required=True)
+    cmd.add_parser("ghost", aliases=["agent"], help="専用環境で Ghost Bot を管理")
+    demo = cmd.add_parser("demo", help="外部接続なしで承認とファイル作成を試す")
+    demo.add_argument("--output", type=Path, help="新規作業フォルダ。省略時は終了後に削除")
+    setup = cmd.add_parser("setup", help="モデル接続先を保存")
+    setup.add_argument("--base-url", help="Chat Completions のベースURL（/v1 まで）")
+    setup.add_argument("--model")
+    setup.add_argument("--key-env", default="", help="APIキーを格納する環境変数の名前")
+    service = cmd.add_parser("serve", help="本人DMで依頼を受け付ける")
+    service.add_argument(
+        "--runtime",
+        choices=("python", "pytest"),
+        default="python",
+        help="起動前に用意したDocker実行環境",
+    )
+    service.add_argument("--roster", type=Path)
+    service.add_argument("--checks", type=Path)
+    review_cmd = cmd.add_parser("review", help="提出された修正案とQA結果をローカルで確認")
+    review_cmd.add_argument("job")
+    review_cmd.add_argument("patch")
+    control = cmd.add_parser("panel", help="この端末でブラウザ共有設定を開く")
+    control.add_argument("--port", type=int, default=8765)
+    control.add_argument("--research-uid", type=int)
+    receipt = cmd.add_parser("export-receipts", help="停止済みのSQLiteコピーから受信IDだけを抽出")
+    receipt.add_argument("source", type=Path)
+    receipt.add_argument("target", type=Path)
+    receipt.add_argument("--table", required=True)
+    receipt.add_argument("--site-column", default="site")
+    receipt.add_argument("--owner-column", default="owner")
+    receipt.add_argument("--post-column", default="post_id")
+    for name in ("migrate", "restore"):
+        sub = cmd.add_parser(name, help="停止中の旧設定を移行・復元")
+        sub.add_argument("source", type=Path)
+        sub.add_argument("target", type=Path)
+    return cli
+
+
+def main():
+    if os.name == "posix":
+        os.umask(0o077)
+    if sys.argv[1:2] in (["ghost"], ["agent"]):
+        from .upstream import main as manage
+
+        return manage(sys.argv[2:])
+    args = parser().parse_args()
+    try:
+        if args.command == "demo":
+            from .demo import demo
+
+            asyncio.run(demo(args.output))
+        elif args.command == "setup":
+            endpoint = (
+                args.base_url
+                or input("API ベース URL [http://127.0.0.1:11434/v1] ").strip()
+                or "http://127.0.0.1:11434/v1"
+            )
+            model = args.model or input("モデル名 ").strip()
+            config = ModelConfig(endpoint, model, args.key_env)
+            config.save(home_dir())
+            print(
+                "接続設定を保存しました。依頼、実行結果、共有を許可した資料が選択したモデルに送信されます。接続は未確認です。"
+            )
+        elif args.command == "serve":
+            if bool(args.roster) != bool(args.checks):
+                raise ValueError("3人構成では --roster と --checks の両方を指定してください。")
+            team = (args.roster, args.checks) if args.roster else None
+            image = PYTEST_IMAGE if args.runtime == "pytest" else IMAGE
+            asyncio.run(serve(Settings.environment(), team, image))
+        elif args.command == "review":
+            from .review import review
+
+            home = home_dir()
+            job = args.job.removeprefix("J-")
+            print(review(home, job, args.patch, require_submitted=True))
+        elif args.command == "panel":
+            panel(home_dir(), args.port, args.research_uid)
+        elif args.command == "export-receipts":
+            from .receipts import export_receipts
+
+            count = export_receipts(
+                args.source,
+                args.target,
+                table=args.table,
+                site=args.site_column,
+                owner=args.owner_column,
+                post=args.post_column,
+            )
+            print(f"受信済み投稿 {count} 件を書き出しました。旧台帳と照合してください。")
+        elif args.command == "migrate":
+            print("退避先", migrate(args.source, args.target))
+        elif args.command == "restore":
+            print("復元先", restore(args.source, args.target))
+    except KeyboardInterrupt:
+        return 130
+    except (ValueError, RuntimeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    except (EOFError, OSError):
+        print("接続先、入力またはファイルの権限を確認してください。", file=sys.stderr)
+        return 2
+    return 0
