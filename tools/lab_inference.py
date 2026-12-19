@@ -147,6 +147,19 @@ async def run_cli(mm: Lab, folder: Path, cli: str, base: str) -> None:
         except Exception:
             if proc.returncode is not None:
                 print("serve exit", proc.returncode, file=sys.stderr)
+            phase("synthetic probe terminal=" + report.get("terminal", "unobserved"))
+            verify = folder / "state" / "data" / "ledger.sqlite3"
+            if verify.is_file():
+                with closing(
+                    sqlite3.connect(verify.as_uri() + "?mode=ro", uri=True, timeout=2)
+                ) as db:
+                    print(
+                        "job states and call counts",
+                        db.execute("SELECT state,calls FROM jobs").fetchall(),
+                    )
+                    print(
+                        "delivery stages", db.execute("SELECT kind,ok FROM deliveries").fetchall()
+                    )
             if report.get("content_matches"):
                 phase("failed during same-thread follow-up")
             elif report.get("exact_code"):

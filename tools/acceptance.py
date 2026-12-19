@@ -153,6 +153,10 @@ def exercise(client: httpx.Client, workspace: Path, owner: str, bot: str, report
                     continue
                 seen.add(post["id"])
                 msg = post["message"]
+                state = re.match(r"^(?:`{3}\n)?(FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-", msg)
+                if state:
+                    report["terminal"] = state[1]
+                    require(state[1] == "DONE" and stage != "approval")
                 if "!approve" in msg:
                     require(stage == "approval")
                     found.append(approval(msg, code))
