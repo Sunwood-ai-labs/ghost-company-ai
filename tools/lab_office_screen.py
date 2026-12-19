@@ -145,22 +145,30 @@ async def _view(page, mm, targets, path, metrics):
             wait_until="domcontentloaded",
             timeout=15000,
         )
-        await (
-            page.get_by_text("待機時間", exact=False)
-            .first.or_(page.locator('[role="dialog"]:visible, .modal:visible').first)
-            .first.wait_for(state="attached", timeout=12500)
-        )
-        dismiss = page.locator('[role="dialog"]:visible, .modal:visible').get_by_role(
+        assignment = page.get_by_text("待機時間", exact=False).first
+        chooser = page.get_by_text(
+            re.compile(
+                r"^(ブラウザで閲覧する|view in browser|use browser|open in browser)$", re.IGNORECASE
+            )
+        ).first
+        modal = page.locator('[role="dialog"]:visible, .modal:visible').first
+        await assignment.or_(chooser).or_(modal).first.wait_for(state="attached", timeout=15000)
+        if await chooser.is_visible():
+            await chooser.click()
+            await chooser.wait_for(state="hidden", timeout=10000)
+        await assignment.or_(modal).first.wait_for(state="attached", timeout=15000)
+        dismiss = modal.get_by_role(
             "button",
             name=re.compile(
-                r"^(skip( tour)?|got it|close|maybe later|スキップ|閉じる)$", re.IGNORECASE
+                r"^(skip( tour)?|got it|close|maybe later|スキップ|閉じる|後で|了解しました|わかりました|あとで)$",
+                re.IGNORECASE,
             ),
         )
         for _ in range(3):
             if not await dismiss.first.is_visible():
                 break
             await dismiss.first.click()
-        await page.get_by_text("待機時間", exact=False).first.wait_for(state="attached")
+        await assignment.wait_for(state="attached", timeout=10000)
         rhs = page.locator("#rhsContainer:visible, .sidebar--right:visible").first
         if not await rhs.is_visible():
             root = targets[0][0]
@@ -175,7 +183,7 @@ async def _view(page, mm, targets, path, metrics):
         failed = False
         for index, (post_id, word) in enumerate(targets):
             # Mattermost uses different ID prefixes in the channel and thread.
-            selector = f'[id$="{post_id}"]:visible'
+            selector = f'[id$="{post_id}"]:visible, [data-testid$="{post_id}"]:visible'
             post = page.locator(selector).filter(has_text=word).last
             thread_post = rhs.locator(selector).filter(has_text=word).last
             if await thread_post.is_visible():
@@ -195,6 +203,15 @@ async def _view(page, mm, targets, path, metrics):
         if failed:
             raise _Failure("office_layout")
     except (Exception, asyncio.CancelledError):
+        with suppress(Exception):
+            counts = [
+                [
+                    await page.locator(f'[id*="{pid}"]').count(),
+                    await page.get_by_text(word, exact=False).count(),
+                ]
+                for pid, word in targets
+            ]
+            print(f"Thread elements (ID/text): {counts}", flush=True)
         with suppress(Exception):
             await _shot(page, mm, path.with_stem(path.stem + "-failure") if path.exists() else path)
         raise

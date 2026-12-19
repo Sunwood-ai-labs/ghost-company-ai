@@ -295,6 +295,7 @@ async def run(mm, folder, endpoint):
                     mm, transport, repo, json.loads(checks.read_bytes())["LOGIN_TIMEOUT"]
                 )
                 require(visits == ["/observations"])
+            phase("office assignment, private votes and sealed review passed")
             if destination := os.environ.get("GHOSTCO_SCREEN_DIR"):
                 from tools.lab_office_screen import capture
 
