@@ -118,6 +118,7 @@ class Model:
         *,
         source: str | None = None,
         report: bool = False,
+        changes: str = "",
     ) -> Proposal:
         config = self.config
         properties = {"summary": {"type": "string"}}
@@ -143,6 +144,17 @@ JSON 以外は出力しない。"""
         else:
             instructions = INSTRUCTIONS + "\n" + instructions
             properties["code"] = {"type": ["string", "null"]}
+        if changes:
+            if source is not None or report:
+                raise ModelError("異なる応答形式を同時に使うことはできません。")
+            properties = {
+                "answer_from": {"type": "string", "enum": ["changes", "model"]},
+                **properties,
+            }
+            instructions += """
+直近のプログラムの変更記録があります。今回の質問が作成・変更・削除したファイル名や一覧を尋ねる場合は、
+{"answer_from":"changes","summary":"変更記録を参照","code":null} を返す。
+ファイル名は実行記録から正確に表示するため、転記しない。他の依頼には answer_from を "model" として回答する。"""
         headers = {}
         if config.key_env:
             headers["Authorization"] = "Bearer " + os.environ[config.key_env]
@@ -197,6 +209,16 @@ JSON 以外は出力しない。"""
                         raise ModelError("指定プログラムの事前確認が通らず、実行しませんでした。")
                     proposal = Proposal.parse(json.dumps({"summary": assessment["summary"]}))
                     return Proposal(proposal.summary, source)
+                if changes:
+                    response = json.loads(msg["content"])
+                    if not isinstance(response, dict) or set(response) != set(properties):
+                        raise ModelError("変更記録の参照方法を確認できません。")
+                    answer_from = response.pop("answer_from")
+                    if answer_from == "changes" and response["code"] is None:
+                        return Proposal(changes)
+                    if answer_from != "model":
+                        raise ModelError("変更記録の表示では追加のプログラムを実行できません。")
+                    return Proposal.parse(json.dumps(response))
                 proposal = Proposal.parse(msg["content"])
                 if report and proposal.code is not None:
                     raise ModelError("報告や閲覧のための応答にプログラムを含めることはできません。")

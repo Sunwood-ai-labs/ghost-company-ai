@@ -57,6 +57,8 @@ class ConversationCheck:
                 raise TypeError
             if "decision" in body:
                 self.response = "review" if body["decision"] == "review" else "decline or invalid"
+            elif body.get("answer_from") == "changes":
+                self.response = "changes"
             else:
                 self.response = "code" if body.get("code") is not None else "summary"
         except (TypeError, KeyError, ValueError, IndexError, RecursionError):

@@ -35,6 +35,7 @@ class Halt(Exception):
 @dataclass
 class Conversation:
     selection: Selection | None = None
+    changes: str = ""
     messages: list[dict[str, str]] = field(default_factory=list)
 
 
@@ -193,6 +194,8 @@ class Run:
                 proposal = await self.propose(instructions, messages, source=verbatim)
             elif verbatim:
                 proposal = await self.propose(instructions, messages, report=True)
+            elif not turn and conversation.changes:
+                proposal = await self.propose(instructions, messages, changes=conversation.changes)
             else:
                 proposal = await self.propose(instructions, messages)
             if verbatim and not turn and proposal.code != verbatim:
@@ -205,12 +208,14 @@ class Run:
             if proposal.code is None:
                 del messages[:-32]
                 return ("FAILED" if failed else "DONE"), "Dev　" + proposal.summary
+            conversation.changes = ""
             result = await self.execute(proposal, self.workspace, "Dev / 固定作業先")
             if result is None:
                 response = "本人が拒否しました。同じ処理は再提案せず、代案または未実施の報告を返してください。"
                 failed = True
             else:
                 failed = result.state != "DONE"
+                conversation.changes = result.changes
                 response = json.dumps(asdict(result), ensure_ascii=False)
                 await self.say(f"Dev　プログラムの結果 {result.state}\n{result.changes}")
             messages.append(

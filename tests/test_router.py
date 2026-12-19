@@ -77,6 +77,7 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         history = self.model.propose.call_args.args[1]
         self.assertEqual(history[0]["content"], "依頼")
         self.assertIn("followup", self.dm.sent[-1][1])
+        self.assertIn("example", self.model.propose.call_args.kwargs["changes"])
         await self.send("private", "!status", "wrong")
         self.assertNotIn("example", self.dm.sent[-1][1])
 
