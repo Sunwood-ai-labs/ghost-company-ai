@@ -77,6 +77,7 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         history = self.model.propose.call_args.args[1]
         self.assertEqual(history[0]["content"], "依頼")
         self.assertIn("followup", self.dm.sent[-1][1])
+        self.assertIn("example", self.model.propose.call_args.kwargs["changes"])
         await self.send("private", "!status", "wrong")
         self.assertNotIn("example", self.dm.sent[-1][1])
 
@@ -148,3 +149,81 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         await self.router.active.task
         self.model.read.assert_not_called()
         self.assertEqual(self.ledger.latest(self.scope).state, "FAILED")
+
+    async def test_exact_source_requires_an_identical_first_proposal(self):
+        for post, proposal in (("missing", Proposal("終了")), ("other", self.proposal)):
+            self.model.propose.side_effect = [proposal]
+            await self.send(post, "変更せずに実行\n```python exact\nprint(42)\n```", post)
+            await self.router.active.task
+            self.assertIn("FAILED", self.dm.sent[-1][1])
+            self.assertTrue(self.dm.tickets.empty())
+
+    async def test_malformed_exact_request_stops_before_inference(self):
+        await self.send("root", "そのまま実行\n```python exact\nprint(1)")
+        await self.router.active.task
+        self.model.propose.assert_not_called()
+        self.assertIn("FAILED", self.dm.sent[-1][1])
+
+    async def test_stop_during_result_delivery_preserves_success(self):
+        entered = asyncio.Event()
+        release = asyncio.Event()
+        send = self.dm.send
+
+        async def delayed(channel, root, text, **options):
+            if text.startswith("DONE　J-"):
+                entered.set()
+                await asyncio.wait_for(release.wait(), 4)
+            await send(channel, root, text, **options)
+
+        self.dm.send = delayed
+        await self.start()
+        await self.send("vote", "!approve " + self.ticket)
+        await asyncio.wait_for(entered.wait(), 3)
+        try:
+            await self.send("stop", "!stop")
+            self.assertIn("DONE", self.dm.sent[-1][1])
+            self.assertFalse(self.task.cancelled())
+        finally:
+            release.set()
+        await asyncio.wait_for(self.task, 3)
+        self.assertEqual(self.ledger.latest(self.scope).delivery_kind, "result")
+        self.assertIn("report", self.dm.sent[-1][1])
+
+    async def test_slow_stop_receipt_does_not_delay_host_interrupt(self):
+        # The active process stays inside our own disposable test workspace.
+        self.model.propose.side_effect = [
+            Proposal("待機", self.proposal.code + "\nimport time\ntime.sleep(8)")
+        ]
+        await self.start()
+        await self.send("vote", "!approve " + self.ticket)
+        for _ in range(100):
+            if self.path.exists():
+                break
+            await asyncio.sleep(0.02)
+        self.assertTrue(self.path.exists())
+        run_id = self.ledger.latest(self.scope).run_id
+        send = self.dm.send
+        observed = []
+
+        async def delayed(channel, root, text, **options):
+            if "受け付けました" in text:
+                for _ in range(45):
+                    if self.host.lookup(run_id).state != "UNKNOWN":
+                        break
+                    await asyncio.sleep(0.025)
+                observed.append(self.host.lookup(run_id).state)
+            await send(channel, root, text, **options)
+
+        self.dm.send = delayed
+        await self.send("stop", "!stop")
+        self.assertEqual(observed, ["CANCELLED"])
+        self.assertIn("受け付け", self.dm.sent[-2][1])
+        self.assertIn("CANCELLED", self.dm.sent[-1][1])
+
+    async def test_filenames_only_are_scoped_to_a_completed_host_observation(self):
+        await self.start()
+        await self.send("vote", "!approve " + self.ticket)
+        await self.task
+        await self.send("follow", "作成したファイル名だけ教えてください")
+        await self.router.active.task
+        self.assertEqual(self.model.propose.call_args.kwargs["paths"], ("example",))

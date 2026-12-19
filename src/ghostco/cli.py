@@ -29,10 +29,9 @@ async def serve(settings: Settings, team: tuple[Path, Path] | None):
             Roster.load(team[0])
             _load_checks(team[1], settings.workspace)
         model = Model(ModelConfig.load(settings.home))
+        received = legacy_ids(settings.home, settings.site, settings.owner)
         ledger = Ledger(settings.ledger)
-        ledger.import_posts(
-            settings.site, settings.owner, legacy_ids(settings.home, settings.site, settings.owner)
-        )
+        ledger.import_posts(settings.site, settings.owner, received)
         ledger.recover()
         transport = Mattermost(settings.site, settings.owner, settings.token)
         host = Host(settings.home / "host")
@@ -61,9 +60,19 @@ def parser():
     service = cmd.add_parser("serve", help="本人DMで依頼を受け付ける")
     service.add_argument("--roster", type=Path)
     service.add_argument("--checks", type=Path)
+    review_cmd = cmd.add_parser("review", help="提出された修正案とQA結果をローカルで確認")
+    review_cmd.add_argument("job")
+    review_cmd.add_argument("patch")
     control = cmd.add_parser("panel", help="この端末でブラウザ共有設定を開く")
     control.add_argument("--port", type=int, default=8765)
     control.add_argument("--research-uid", type=int)
+    receipt = cmd.add_parser("export-receipts", help="停止済みのSQLiteコピーから受信IDだけを抽出")
+    receipt.add_argument("source", type=Path)
+    receipt.add_argument("target", type=Path)
+    receipt.add_argument("--table", required=True)
+    receipt.add_argument("--site-column", default="site")
+    receipt.add_argument("--owner-column", default="owner")
+    receipt.add_argument("--post-column", default="post_id")
     for name in ("migrate", "restore"):
         sub = cmd.add_parser(name, help="停止中の旧設定を移行・復元")
         sub.add_argument("source", type=Path)
@@ -97,8 +106,26 @@ def main():
                 raise ValueError("3人構成では --roster と --checks の両方を指定してください。")
             team = (args.roster, args.checks) if args.roster else None
             asyncio.run(serve(Settings.environment(), team))
+        elif args.command == "review":
+            from .review import review
+
+            home = home_dir()
+            job = args.job.removeprefix("J-")
+            print(review(home, job, args.patch, require_submitted=True))
         elif args.command == "panel":
             panel(home_dir(), args.port, args.research_uid)
+        elif args.command == "export-receipts":
+            from .receipts import export_receipts
+
+            count = export_receipts(
+                args.source,
+                args.target,
+                table=args.table,
+                site=args.site_column,
+                owner=args.owner_column,
+                post=args.post_column,
+            )
+            print(f"受信済み投稿 {count} 件を書き出しました。旧台帳と照合してください。")
         elif args.command == "migrate":
             print("退避先", migrate(args.source, args.target))
         elif args.command == "restore":

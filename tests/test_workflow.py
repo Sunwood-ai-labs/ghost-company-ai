@@ -38,11 +38,14 @@ class Run:
         self.approvals = []
         self.proposals = iter([])
         self.summary = "待機時間が短い"
+        self.research_text = ""
+        self.options = []
         self.reject_at = None
         self.before = lambda work, readonly: None
 
-    def advance(self):
-        self.step += 1
+    def submit(self, case, *, final=False):
+        assert self.step == case.step
+        self.step += int(not final)
         assert self.step <= 5
 
     async def say(self, text):
@@ -50,9 +53,11 @@ class Run:
 
     async def research(self, profile_id, question):
         assert profile_id == "work" and self.step == 1
+        self.research_text = question
         return self.summary
 
-    async def propose(self, instructions, messages):
+    async def propose(self, instructions, messages, **options):
+        self.options.append(options)
         assert self.step in (2, 4)
         self.histories.append(list(messages))
         return next(self.proposals)
@@ -201,3 +206,31 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await self.workflow()
         self.assertFalse(self.actor.histories)
+
+    async def test_explicit_source_is_dev_only_and_never_reworked(self):
+        source = edit(10)
+        request = "待機を修正\n```python exact\n" + source.code + "\n```"
+        self.actor.proposals = iter([source, Proposal("待機を修正")])
+        state, message = await run_team(self.actor, request, self.roster, self.checks)
+        self.assertEqual(state, "FAILED")
+        self.assertIn("原文", message)
+        self.assertNotIn("settings.json", self.actor.research_text)
+        self.assertEqual(self.actor.options, [{"source": source.code}, {"report": True}])
+        self.assertEqual(self.actor.executions, [2, 3])
+        self.assertTrue(self.actor.approvals[1][-1])
+
+    async def test_team_refuses_modified_explicit_source(self):
+        self.actor.proposals = iter([edit(30), Proposal("修正")])
+        state, _ = await run_team(
+            self.actor, "修正\n```python exact\nprint(1)\n```", self.roster, self.checks
+        )
+        self.assertEqual(state, "FAILED")
+        self.assertFalse(self.actor.approvals)
+
+    async def test_missing_research_evidence_stops_before_dev(self):
+        self.actor.summary = "INSUFFICIENT_EVIDENCE"
+        state, message = await self.workflow()
+        self.assertEqual(state, "FAILED")
+        self.assertIn("根拠", message)
+        self.assertFalse(self.actor.histories)
+        self.assertEqual(self.actor.roles, ["Research"])

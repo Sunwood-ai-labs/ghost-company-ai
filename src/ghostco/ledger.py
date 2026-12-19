@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -66,6 +67,11 @@ CREATE TABLE IF NOT EXISTS approvals (
     issued REAL, expires REAL, consumed REAL, decision TEXT,
     PRIMARY KEY(job_id, run_id, request_id)
 );
+CREATE TABLE IF NOT EXISTS submissions (
+    job_id TEXT NOT NULL, step INTEGER NOT NULL, case_id TEXT NOT NULL, roster_rev INTEGER NOT NULL,
+    base_ref TEXT NOT NULL, artifact_ref TEXT NOT NULL UNIQUE, submitted REAL NOT NULL,
+    PRIMARY KEY(job_id, step)
+);
 CREATE TABLE IF NOT EXISTS deliveries (
     job_id TEXT, kind TEXT, ok INTEGER, attempted REAL
 );
@@ -80,8 +86,32 @@ class Ledger:
         self.path = Path(path)
         self.clock = clock
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with closing(sqlite3.connect(self.path)) as db:
-            db.executescript(_SCHEMA)
+        try:
+            with closing(sqlite3.connect(self.path)) as db:
+                db.execute("PRAGMA trusted_schema=OFF")
+                # A prototype database may share the file name but not the schema.
+                # Never add new tables to an unrecognized ledger.
+                if db.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone():
+                    for table, columns in {
+                        "posts": {"key", "job_id"},
+                        "jobs": {
+                            "job_id",
+                            "workspace",
+                            "thread",
+                            "step",
+                            "calls",
+                            "event",
+                            "state",
+                        },
+                        "approvals": {"request_id", "digest", "consumed"},
+                        "deliveries": {"job_id", "ok", "attempted"},
+                    }.items():
+                        existing = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+                        if not columns <= existing:
+                            raise ValueError("未対応の台帳です。旧受信記録を移行してください。")
+                db.executescript(_SCHEMA)
+        except sqlite3.Error:
+            raise ValueError("台帳を開けません。保存先と形式を確認してください。") from None
 
     @contextmanager
     def _tx(self) -> Iterator[tuple[sqlite3.Connection, float]]:
@@ -217,6 +247,60 @@ class Ledger:
 
     def advance(self, job_id: str) -> Job:
         return self._advance(job_id, "step")
+
+    def submit(
+        self,
+        job_id: str,
+        step: int,
+        case_id: str,
+        roster_rev: int,
+        base_ref: str,
+        artifact_ref: str,
+        *,
+        final: bool = False,
+    ) -> Job:
+        if not (
+            1 <= step <= 5
+            and re.fullmatch(r"C-[a-f0-9]{24}", case_id)
+            and roster_rev > 0
+            and re.fullmatch(r"B[a-f0-9]{63}", base_ref)
+            and re.fullmatch("RPTPT"[step - 1] + r"[a-f0-9]{63}", artifact_ref)
+            and (step in (3, 5) if final else step < 5)
+        ):
+            raise ValueError("工程または成果物の参照が不正です。")
+        with self._tx() as (db, now):
+            job = self._job(db, job_id)
+            if job.state == "EXPIRED":
+                raise BudgetExceeded("工程の期限に達しました。")
+            previous = db.execute(
+                "SELECT case_id, roster_rev, base_ref FROM submissions WHERE job_id=? ORDER BY step",
+                (job_id,),
+            ).fetchall()
+            if (
+                job.state != "PLANNING"
+                or job.step != step
+                or len(previous) != step - 1
+                or any(tuple(row) != (case_id, roster_rev, base_ref) for row in previous)
+            ):
+                raise ValueError("工程、名簿または基準版が一致しません。")
+            db.execute(
+                "INSERT INTO submissions VALUES (?,?,?,?,?,?,?)",
+                (job_id, step, case_id, roster_rev, base_ref, artifact_ref, now),
+            )
+            db.execute(
+                "UPDATE jobs SET step=?,updated=?,event=event+1 WHERE job_id=?",
+                (step if final else step + 1, now, job_id),
+            )
+            return self._job(db, job_id)
+
+    def artifacts(self, job_id: str) -> tuple[str, ...]:
+        with self._tx() as (db, _):
+            return tuple(
+                row[0]
+                for row in db.execute(
+                    "SELECT artifact_ref FROM submissions WHERE job_id=? ORDER BY step", (job_id,)
+                )
+            )
 
     def executed(self, job_id: str) -> Job:
         return self._advance(job_id, "executed")

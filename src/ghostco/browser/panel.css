@@ -1,0 +1,43 @@
+* { box-sizing: border-box }
+:root { color: #191934; background: #f7f7fc; font: 15px/1.65 system-ui, "Yu Gothic UI", sans-serif; accent-color: #5741bd }
+body { margin: 0 }
+header { background: #161630; color: white }
+nav, main { width: min(92%, 968px); margin: 0 auto }
+nav { display: flex; align-items: center; gap: 12px; padding: 14px 0; font-size: 20px; letter-spacing: -.02em }
+nav svg { width: 52px; height: 40px }
+nav span { margin-left: auto; color: #cccaff; font-size: 13px; letter-spacing: .04em }
+main { padding: 38px 0 }
+h1 { margin: 0 0 6px; font-size: clamp(24px, 5vw, 32px); letter-spacing: -.03em }
+p { margin: 0; color: #54546f }
+section { background: white; border: 1px solid #dedfeb; border-radius: 16px; margin: 24px 0 18px; overflow: hidden }
+form { padding: 26px 28px; display: grid; align-items: start; grid-template-columns: minmax(210px, .9fr) 1.45fr; gap: 12px 32px }
+form + form { border-top: 1px solid #dedfeb }
+h2 { font-size: 19px; margin: 0 0 4px; display: flex; align-items: center; gap: 14px }
+small, .url, footer { font-size: 13px; color: #60617a }
+.url { display: block; word-break: break-all; font-family: ui-monospace, Consolas, monospace }
+small { display: inline-block; margin-top: 4px }
+em { font: 600 12px/1.5 system-ui, sans-serif; padding: 3px 10px; border-radius: 30px; color: #4a4a68; background: #efeff6 }
+em.active { color: #24563e; background: #ddf6e6 }
+em.blocked { color: #903900; background: #fff0e6 }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px }
+button, input { font: inherit; color: inherit }
+button { border: 1px solid #cecfdf; border-radius: 8px; background: #fff; padding: 7px 15px; cursor: pointer; min-height: 40px; font-weight: 600; font-size: 14px }
+button:hover { background: #efedfc }
+button[value=save] { background: #5540b9; border-color: #5540b9; color: white }
+button[value=save]:hover { background: #392982 }
+button[value=revoke] { color: #8d331e }
+input[type=text] { width: min(180px, 100%); border: 1px solid #b9bbd0; border-radius: 7px; padding: 6px 10px }
+input[type=checkbox] { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px }
+:focus-visible { outline: 3px solid #ff8d56; outline-offset: 3px }
+label { font-weight: 500 }
+footer { padding-left: 12px; border-left: 3px solid #a9a0ec }
+@media(max-width:720px) {
+  main { padding: 22px 0 }
+  nav { font-size: 17px; gap: 6px }
+  nav span { font-size: 12px }
+  nav svg { width: 44px }
+  form { padding: 20px; grid-template-columns: 1fr }
+  .actions { gap: 12px }
+  .actions label { width: 100% }
+  section { margin-top: 18px }
+}

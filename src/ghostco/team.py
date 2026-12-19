@@ -40,7 +40,7 @@ _SECRET = re.compile(
 _UNSAFE = re.compile(
     r"(?i)[<>\r\n\x00-\x1f]|://|cookie|session|bearer|token|authorization|password\s*[:=]|"
     r"secret|api[_ -]?key|approval|approve\b|認証|承認|確認番号|実行権限|原文|"
-    r"raw[_ -]?page|page[_ -]?raw|login[_ -]?state|認可|ログイン状態|page[_ -]?(?:source|text|html)|storage[_ -]?state|\d{6,}|"
+    r"\b[a-f0-9]{8}\b|raw[_ -]?page|page[_ -]?raw|login[_ -]?state|認可|ログイン状態|page[_ -]?(?:source|text|html)|storage[_ -]?state|\d{6,}|"
     r"\b(?:run|exec|execute|sudo|powershell|bash|curl|python)\b|実行して|命令|パスワード\s*[:=：]"
 )
 _MAX = 32 * 1024 * 1024

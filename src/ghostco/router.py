@@ -17,13 +17,17 @@ from .config import Settings
 from .host import Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
-from .model import Model, ModelError, Proposal
+from .model import Model, ModelError, Proposal, exact_source
 
 HELP = """新規 DM に依頼を書き、返信で追記できます。
 !approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
 !status　直近の状態を確認　!stop　作業を停止
 !profile work|personal|public　新規DMで閲覧専用に設定
 !check　登録先を照合　!ask 質問　許可済みの本文を要約"""
+_NAMES_ONLY = re.compile(
+    r"(?:ファイル(?:の)?(?:名(?:前)?|パス)|相対パス)\s*(?:だけ|のみ)|\b(?:only|just) (?:the )?(?:file ?names?|paths?)\b",
+    re.IGNORECASE,
+)
 _VOTE = re.compile(r"!(approve|reject) ([0-9a-fA-F]{8})")
 
 
@@ -35,6 +39,8 @@ class Halt(Exception):
 @dataclass
 class Conversation:
     selection: Selection | None = None
+    changes: str = ""
+    paths: tuple[str, ...] = ()
     messages: list[dict[str, str]] = field(default_factory=list)
 
 
@@ -72,14 +78,25 @@ class Run:
         if not ok and kind == "approval":
             raise Halt("FAILED", "承認依頼を配信できず、実行を中止しました。")
 
-    def advance(self):
+    def submit(self, case, *, final=False):
         self.time_left()
-        self.router.ledger.advance(self.job_id)
+        case.verify()
+        if case.job_id != self.job_id or case.case_id != self.case_id:
+            raise ValueError("案件が一致しません。")
+        self.router.ledger.submit(
+            self.job_id,
+            case.step,
+            self.case_id,
+            case.roster.roster_rev,
+            case.base_ref,
+            case.artifact_ref,
+            final=final,
+        )
 
-    async def propose(self, instructions, messages):
+    async def propose(self, instructions, messages, **options):
         self.time_left()
         self.router.ledger.reserve_call(self.job_id)
-        return await self.router.model.propose(instructions, messages)
+        return await self.router.model.propose(instructions, messages, **options)
 
     async def _answer(self, question, body):
         self.time_left()
@@ -170,25 +187,46 @@ class Run:
                 await host.stop(req.run_id)
 
     async def single(self, conversation: Conversation, text: str):
+        verbatim = exact_source(text)
         messages = conversation.messages
         messages.append({"role": "user", "content": text})
         failed = False
-        for _ in range(24):
-            proposal = await self.propose(
-                "開発担当。具体的な操作には必ず code を提案する。", messages
-            )
+        for turn in range(24):
+            instructions = "開発担当。具体的な操作には必ず code を提案する。"
+            if verbatim and turn:
+                instructions = "原文指定の処理は終了した。実行記録から本人の求めた報告だけを返す。code は null。"
+            if verbatim and not turn:
+                proposal = await self.propose(instructions, messages, source=verbatim)
+            elif verbatim:
+                proposal = await self.propose(instructions, messages, report=True)
+            elif not turn and conversation.paths and _NAMES_ONLY.search(text):
+                proposal = await self.propose(instructions, messages, paths=conversation.paths)
+                if proposal.code is not None:
+                    raise Halt("FAILED", "ファイル名の回答にプログラムを含めることはできません。")
+            elif not turn and conversation.changes:
+                proposal = await self.propose(instructions, messages, changes=conversation.changes)
+            else:
+                proposal = await self.propose(instructions, messages)
+            if verbatim and not turn and proposal.code != verbatim:
+                raise Halt("FAILED", "指定した原文の提案がないため、実行しませんでした。")
+            if verbatim and turn and proposal.code is not None:
+                raise Halt("FAILED", "原文指定は1回限りです。追加プログラムを拒否しました。")
             messages.append(
                 {"role": "assistant", "content": json.dumps(asdict(proposal), ensure_ascii=False)}
             )
             if proposal.code is None:
                 del messages[:-32]
                 return ("FAILED" if failed else "DONE"), "Dev　" + proposal.summary
+            conversation.changes = ""
+            conversation.paths = ()
             result = await self.execute(proposal, self.workspace, "Dev / 固定作業先")
             if result is None:
                 response = "本人が拒否しました。同じ処理は再提案せず、代案または未実施の報告を返してください。"
                 failed = True
             else:
                 failed = result.state != "DONE"
+                conversation.changes = result.changes
+                conversation.paths = result.paths
                 response = json.dumps(asdict(result), ensure_ascii=False)
                 await self.say(f"Dev　プログラムの結果 {result.state}\n{result.changes}")
             messages.append(
@@ -304,6 +342,9 @@ class Router:
         )
         delivery = {True: "成功", False: "失敗", None: "未試行"}[job.delivery_ok]
         details = f"J-{job.job_id} {job.state}　工程{job.step}　モデル{job.calls}/24回\n経過{elapsed}秒　承認期限 {ttl}\n配送 {job.delivery_kind or '-'} {delivery}　最終確認 {datetime.fromtimestamp(job.updated, UTC):%Y-%m-%d %H:%M:%S} UTC"
+        refs = self.ledger.artifacts(job.job_id)
+        if refs:
+            details += "\n確定した成果物\n" + "\n".join(refs)
         if receipt:
             details += f"\n直近のプログラム {receipt.state}\n{receipt.changes}"
         if job.state == "UNKNOWN":
@@ -311,8 +352,19 @@ class Router:
         return details
 
     async def _stop(self, run: Run, *, notify=True):
+        if notify and self.ledger.get(run.job_id).state in {
+            "DONE",
+            "FAILED",
+            "CANCELLED",
+            "EXPIRED",
+        }:
+            # A completed job can still be sending its final report.
+            return await self.reply(run.scope, self.status(run.scope))
         run.stopping = True
         job = self.ledger.stop(run.job_id)
+        if run.task and not run.task.done():
+            # Cancel now so a slow receipt cannot prolong execution or inference.
+            run.task.cancel()
         if notify:
             await self.reply(run.scope, "停止の依頼を受け付けました。終了を確認しています。")
         if job.run_id and job.state == "UNKNOWN":
@@ -321,8 +373,7 @@ class Router:
                 self.ledger.reconcile(
                     run.job_id, job.run_id, "CANCELLED" if result.state == "DONE" else result.state
                 )
-        if run.task and not run.task.done():
-            run.task.cancel()
+        if run.task:
             await asyncio.gather(run.task, return_exceptions=True)
         self.active = None
         if notify:

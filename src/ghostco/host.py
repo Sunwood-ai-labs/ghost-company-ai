@@ -40,6 +40,7 @@ class Result:
     state: State
     output: str = ""
     changes: str = UNCONFIRMED
+    paths: tuple[str, ...] = ()
 
 
 @dataclass
@@ -93,10 +94,23 @@ def _snapshot(root: Path) -> dict[str, bytes] | None:
     return None
 
 
+def _changed_names(before: dict, after: dict) -> list[str]:
+    return sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+
+
+def _observed_paths(before: dict | None, after: dict | None) -> tuple[str, ...]:
+    if before is None or after is None:
+        return ()
+    names = _changed_names(before, after)
+    if len(names) > 20 or any(not path.isprintable() or len(path) > 256 for path in names):
+        return ()
+    return tuple(names)
+
+
 def _changes(before: dict | None, after: dict | None) -> str:
     if before is None or after is None:
         return UNCONFIRMED
-    names = sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))
+    names = _changed_names(before, after)
     if not names:
         return "変更0件"
     lines = [f"変更{len(names)}件（実行前からの差分、帰属不明）"]
@@ -174,7 +188,7 @@ async def _chunks(stream: asyncio.StreamReader):
         yield chunk
 
 
-async def _docker(cli: list[str], *args: str) -> str:
+async def _docker(cli: list[str], *args: str, timeout: float = 5) -> str:
     proc = await asyncio.create_subprocess_exec(
         *cli,
         *args,
@@ -184,7 +198,7 @@ async def _docker(cli: list[str], *args: str) -> str:
         stdin=asyncio.subprocess.DEVNULL,
     )
     try:
-        out, _ = await asyncio.wait_for(proc.communicate(), 5)
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout)
     except TimeoutError:
         if proc.returncode is None:
             proc.kill()
@@ -333,16 +347,30 @@ class Host:
                     raise FileNotFoundError
                 with tempfile.TemporaryDirectory(dir=self.home) as config:
                     cli = [docker, "--config", config]
-                    cid = await _docker(cli, *_container(req))
+                    # A cold engine may need to unpack its local image before it can create the container.
+                    remaining = deadline - asyncio.get_running_loop().time()
+                    if remaining <= 0:
+                        raise TimeoutError
+                    cid = await _docker(cli, *_container(req), timeout=min(remaining, 30))
                     try:
                         result = Result("UNKNOWN")
                         result = await self._launch(req, deadline, stop, cli, cid)
                     finally:
                         await _docker(cli, "rm", "-f", cid)
-        except (OSError, ValueError):
-            result = Result(result.state, "実行環境または終了記録を確認できません")
+        except (OSError, ValueError) as exc:
+            reason = (
+                "実行環境の応答期限を超えました"
+                if isinstance(exc, TimeoutError)
+                else "実行環境または終了記録を確認できません"
+            )
+            result = Result(result.state, reason)
         after = await asyncio.to_thread(_snapshot, req.workspace)
-        return self._save(req.run_id, Result(result.state, result.output, _changes(before, after)))
+        return self._save(
+            req.run_id,
+            Result(
+                result.state, result.output, _changes(before, after), _observed_paths(before, after)
+            ),
+        )
 
     async def _launch(
         self,

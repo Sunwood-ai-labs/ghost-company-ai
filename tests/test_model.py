@@ -53,3 +53,94 @@ class ModelTests(unittest.IsolatedAsyncioTestCase):
         model = Model(cfg, transport=httpx.MockTransport(redirect))
         with self.assertRaises(ModelError):
             await model.read("ask", "private")
+
+    async def test_verbatim_proposal_preserves_source_or_refuses(self):
+        cfg = ModelConfig("http://127.0.0.1:8080/v1", "local")
+        code = 'print("first")\nprint(2)'
+        question = "このまま提案して\n```python exact\n" + code + "\n```"
+
+        def run(request):
+            schema = json.loads(request.content)["response_format"]["json_schema"]["schema"]
+            self.assertEqual(set(schema["properties"]), {"summary", "decision"})
+            self.assertNotIn(code, json.dumps(schema))
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": json.dumps(response)}}]}
+            )
+
+        model = Model(cfg, transport=httpx.MockTransport(run))
+        messages = [{"role": "user", "content": question}]
+        response = {"summary": "標準出力に2行表示", "decision": "review"}
+        item = await model.propose("", messages, source=code)
+        self.assertEqual(item.code, code)
+        for response in (
+            {"summary": "停止", "decision": "decline"},
+            {"summary": "差し替え", "decision": "review", "code": "print(3)"},
+            {"summary": "欠落"},
+        ):
+            with self.assertRaises(ModelError):
+                await model.propose("", messages, source=code)
+
+    async def test_report_mode_cannot_propose_more_programs(self):
+        def run(request):
+            schema = json.loads(request.content)["response_format"]["json_schema"]["schema"]
+            self.assertEqual(set(schema["properties"]), {"summary"})
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": json.dumps(response)}}]}
+            )
+
+        cfg = ModelConfig("http://127.0.0.1:8080/v1", "local")
+        model = Model(cfg, transport=httpx.MockTransport(run))
+        response = {"summary": "完了", "code": "print(3)"}
+        with self.assertRaises(ModelError):
+            await model.propose("report", [], report=True)
+        response = {"summary": "確認済み"}
+        self.assertEqual(await model.read("質問", "ページ"), "確認済み")
+
+    async def test_receipt_answer_uses_observed_paths_and_cannot_execute(self):
+        cfg = ModelConfig("http://127.0.0.1:8080/v1", "local")
+        changes = "変更1件\n追加 資料-deadbeef0123456789.txt"
+
+        def run(request):
+            schema = json.loads(request.content)["response_format"]["json_schema"]["schema"]
+            self.assertIn("answer_from", schema["required"])
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": json.dumps(reply)}}]}
+            )
+
+        model = Model(cfg, transport=httpx.MockTransport(run))
+        question = [{"role": "user", "content": "直前に追加したファイルは？"}]
+        reply = {"answer_from": "changes", "code": None, "summary": "資料-incorrect.txt"}
+        response = await model.propose("", question, changes=changes)
+        self.assertEqual(response, Proposal(changes))
+        reply["code"] = "print(1)"
+        with self.assertRaises(ModelError):
+            await model.propose("", question, changes=changes)
+        reply["answer_from"] = "model"
+        self.assertEqual((await model.propose("", question, changes=changes)).code, "print(1)")
+
+    async def test_filename_selection_returns_only_known_paths(self):
+        paths = ("folder/u-123456789.txt", "another.txt")
+        cfg = ModelConfig("http://127.0.0.1:8080/v1", "local")
+
+        def respond(request):
+            body = json.loads(request.content)
+            props = body["response_format"]["json_schema"]["schema"]["properties"]
+            self.assertEqual(set(props), {"selection"})
+            self.assertEqual(props["selection"]["enum"], ["all", "1", "2"])
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": json.dumps(response)}}]}
+            )
+
+        model = Model(cfg, transport=httpx.MockTransport(respond))
+        question = [{"role": "user", "content": "追加したファイルの名前だけ教えて"}]
+        response = {"selection": "1"}
+        self.assertEqual(await model.propose("", question, paths=paths), Proposal(paths[0]))
+        response = {"selection": "all"}
+        self.assertEqual((await model.propose("", question, paths=paths)).summary, "\n".join(paths))
+        for response in (
+            {"selection": "3"},
+            {"selection": "0"},
+            {"selection": "1", "code": "pass"},
+        ):
+            with self.assertRaises(ModelError):
+                await model.propose("", question, paths=paths)

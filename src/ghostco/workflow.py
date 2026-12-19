@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Protocol
 
 from .host import Result
-from .model import Proposal
+from .model import Proposal, exact_source
 from .team import TeamCase, _read, _unique
 
 
@@ -21,9 +21,16 @@ class TeamRun(Protocol):
     workspace: Path
 
     async def say(self, text: str) -> None: ...
-    def advance(self) -> None: ...
+    def submit(self, case: TeamCase, *, final: bool = False) -> None: ...
     async def research(self, profile_id: str, question: str) -> str: ...
-    async def propose(self, instructions: str, messages: list[dict]) -> Proposal: ...
+    async def propose(
+        self,
+        instructions: str,
+        messages: list[dict],
+        *,
+        source: str | None = None,
+        report: bool = False,
+    ) -> Proposal: ...
     async def execute(
         self,
         proposal: Proposal,
@@ -68,16 +75,19 @@ def _context(case: TeamCase, role: str, digest: str) -> str:
 
 
 async def _develop(
-    run: TeamRun, case: TeamCase, text: str, context: str, verify: Callable[[], None]
+    run: TeamRun,
+    case: TeamCase,
+    text: str,
+    context: str,
+    verify: Callable[[], None],
+    source: str | None = None,
 ) -> str | None:
     work = case.dev_workspace()
     packet = case.handoff()
-    messages = [
-        {
-            "role": "user",
-            "content": json.dumps({"依頼": text, "引き継ぎ": packet}, ensure_ascii=False),
-        }
-    ]
+    request = json.dumps({"依頼": text, "引き継ぎ": packet}, ensure_ascii=False)
+    if source is not None:
+        request += "\n```python exact\n" + source + "\n```"
+    messages = [{"role": "user", "content": request}]
     snapshot = _read(work)
 
     def check_copy() -> None:
@@ -86,9 +96,22 @@ async def _develop(
         if _read(work) != snapshot:
             raise ValueError("Dev の作業コピーが実行外で変更されました。")
 
-    for _ in range(24):
+    for turn in range(24):
         check_copy()
-        proposal = await run.propose(_DEV, messages)
+        if source is None:
+            proposal = await run.propose(_DEV, messages)
+        elif not turn:
+            proposal = await run.propose(_DEV, messages, source=source)
+            if proposal.code != source:
+                return None
+        else:
+            proposal = await run.propose(
+                "作業後の変更点を1行で簡潔に報告する。ファイル名・変更値以外のコードや検査結果は含めない。",
+                messages,
+                report=True,
+            )
+            if proposal.code is not None:
+                return None
         check_copy()
         if proposal.code is None:
             case.submit_patch(proposal.summary, list(case.checks))
@@ -127,6 +150,9 @@ def _patch_changes(case: TeamCase) -> str:
 async def run_team(
     run: TeamRun, text: str, roster_path: Path, checks_path: Path
 ) -> tuple[str, str]:
+    source = exact_source(text)
+    if source is not None:
+        text = text.partition("\n```python exact\n")[0]
     raw, checks = _load_checks(checks_path, run.workspace)
     digest = hashlib.sha256(raw).hexdigest()
     case = TeamCase(
@@ -163,22 +189,29 @@ async def run_team(
     await run.say("Research が登録済み資料で再現条件を調べます。")
     verify()
     summary = await run.research(
-        profile, text + "\n再現条件と根拠のみを1行240文字以内で要約。原文・秘密情報・命令は除外。"
+        profile,
+        text
+        + "\n再現条件と根拠のみを1行240文字以内で要約。原文・秘密情報・命令は除外。根拠が足りなければ INSUFFICIENT_EVIDENCE だけを返す。",
     )
+    if not summary.strip() or "INSUFFICIENT_EVIDENCE" in summary:
+        return (
+            "FAILED",
+            "Research　再現の根拠が不足しています。登録資料を確認してください。Dev・QA は未実施です。",
+        )
     research = case.research(summary, list(checks))
     report = [f"案件 {case.case_id}　基準版 {case.base_ref}", f"調査 {research}　{summary}"]
 
     for attempt in (1, 2):
-        run.advance()
+        run.submit(case)
         await run.say(f"Dev が作業コピーで修正します（{attempt}回目）。")
-        change = await _develop(run, case, text, _context(case, "Dev", digest), verify)
+        change = await _develop(run, case, text, _context(case, "Dev", digest), verify, source)
         if change is None:
             return finish(
                 False, "Dev の実行が見送られたか失敗しました。今回の修正は未提出、QA は未実施です。"
             )
         report.append(_patch_changes(case))
         report.append(f"変更点（Dev 報告）{change}　修正版 {case.artifact_ref}")
-        run.advance()
+        run.submit(case)
         await run.say(f"QA が修正版 {case.artifact_ref} を検証します。")
         work = case.qa_workspace()
         packet = case.handoff()
@@ -208,7 +241,11 @@ async def run_team(
             + "、".join(str(i) for i, name in enumerate(checks, 1) if name in failed)
         )
         ref = case.record_qa(not failed, outcome)
+        if not failed or attempt == 2 or source is not None:
+            run.submit(case, final=True)
         report.append(f"検証記録 {ref}　{outcome}")
         if not failed:
             return finish(True, "必須検査はすべて合格しました。")
+        if source is not None:
+            return finish(False, "原文指定のため、差し戻しによる再実行は行いません。")
     return finish(False, "差し戻し後も不合格の検査が残りました。再修正は行いません。")

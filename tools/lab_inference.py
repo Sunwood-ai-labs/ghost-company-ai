@@ -20,6 +20,7 @@ import httpx
 from ghostco.host import IMAGE
 from tools.acceptance import exercise
 from tools.lab_mattermost import Lab, docker, lab, local_site
+from tools.lab_observe import observe_conversation, observe_directory
 
 MODEL = "qwen2.5:3b"
 
@@ -93,13 +94,16 @@ async def ready(mm: Lab, proc: asyncio.subprocess.Process) -> None:
 
 
 def probe(mm: Lab, workspace: Path, report: dict) -> None:
-    with httpx.Client(
-        base_url=mm.site + "/api/v4/",
-        timeout=8,
-        trust_env=False,
-        headers={"Authorization": "Bearer " + mm.admin},
-    ) as client:
-        exercise(client, workspace, mm.owner, mm.bot, report)
+    with (
+        httpx.Client(
+            base_url=mm.site + "/api/v4/",
+            timeout=8,
+            trust_env=False,
+            headers={"Authorization": "Bearer " + mm.admin},
+        ) as client,
+        observe_directory(workspace) as confirm_empty,
+    ):
+        exercise(client, workspace, mm.owner, mm.bot, report, before_approval=confirm_empty)
 
 
 async def run_cli(mm: Lab, folder: Path, cli: str, base: str) -> None:
@@ -147,6 +151,19 @@ async def run_cli(mm: Lab, folder: Path, cli: str, base: str) -> None:
         except Exception:
             if proc.returncode is not None:
                 print("serve exit", proc.returncode, file=sys.stderr)
+            phase("synthetic probe terminal=" + report.get("terminal", "unobserved"))
+            verify = folder / "state" / "data" / "ledger.sqlite3"
+            if verify.is_file():
+                with closing(
+                    sqlite3.connect(verify.as_uri() + "?mode=ro", uri=True, timeout=2)
+                ) as db:
+                    print(
+                        "job states and call counts",
+                        db.execute("SELECT state,calls FROM jobs").fetchall(),
+                    )
+                    print(
+                        "delivery stages", db.execute("SELECT kind,ok FROM deliveries").fetchall()
+                    )
             if report.get("content_matches"):
                 phase("failed during same-thread follow-up")
             elif report.get("exact_code"):
@@ -185,17 +202,26 @@ async def main() -> None:
     with tempfile.TemporaryDirectory(prefix="ghostco-lab-") as folder, ollama() as (cid, base):
         phase("disposable Mattermost and PostgreSQL")
         async with lab() as mm:
-            await run_cli(mm, Path(folder).resolve(), cli, base)
+            async with observe_conversation(base) as (observed, check):
+                try:
+                    await run_cli(mm, Path(folder).resolve(), cli, observed)
+                finally:
+                    phase(
+                        f"model requests={check.calls} last={check.response} original_in_followup={check.included}"
+                    )
+            if not check.included:
+                raise Failure("missing original request in follow-up history")
             phase("host receipt")
             verify_receipt(Path(folder).resolve() / "state")
             phase("Ollama access log")
             count = completions(cid)
-            if count < 3:
+            if count < 3 or count != check.calls:
                 raise Failure(f"found {count} successful chat requests, expected at least three")
             phase("cleanup")
     print(
         f"PASS {MODEL} chat_requests={count} preapproval_entries=0 exact_code=true "
-        "host_done=1 files=1 content_matches=true same_thread_followup=true cleanup=true"
+        "preapproval_events=0 host_done=1 files=1 content_matches=true "
+        "same_thread_followup=true history_verified=true cleanup=true"
     )
 
 

@@ -12,6 +12,8 @@ python -m playwright install chromium
 python -m ghostco.browser --home "$HOME/.ghostco" --port 8765
 ```
 
+Linux では Chromium のサンドボックスを有効にした一般ユーザーで実行してください。環境変数 `GHOSTCO_BROWSER_CHANNEL=chrome` を指定すると、インストール済みの Google Chrome を利用できます。いずれの場合も専用の保存領域を使います。
+
 同じ端末の http://127.0.0.1:8765/ を開きます。ユーザー名は admin、パスワードは起動時に端末へ表示されます。端末出力を共有ログに転送しないでください。プロキシやポート転送は使いません。`public` の本文共有を保存してから新規 DM で `!profile public` を選び、`!check`、`!ask ページの要点は？` の順に試します。
 
 ## 非公開ページ

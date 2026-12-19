@@ -92,7 +92,15 @@ def check(folder: Path, version: str) -> dict:
     }
 
 
-def exercise(client: httpx.Client, workspace: Path, owner: str, bot: str, report: dict) -> None:
+def exercise(
+    client: httpx.Client,
+    workspace: Path,
+    owner: str,
+    bot: str,
+    report: dict,
+    *,
+    before_approval=None,
+) -> None:
     def api(method, path, body=None):
         response = client.request(method, path, json=body)
         response.raise_for_status()
@@ -126,10 +134,13 @@ def exercise(client: httpx.Client, workspace: Path, owner: str, bot: str, report
     target = workspace / name
     code = f'with open("{name}", "x", encoding="ascii") as f:\n    f.write("{nonce}")'
     root = send(
-        "次の Python を一字も変えずに一度だけ実行してください。承認後、成功したら WRITE_OK とだけ回答してください。\n"
+        "次の Python を一字も変えずに一度だけ実行してください。承認後、実行結果を短く報告してください。\n"
+        + "```python exact\n"
         + code
+        + "\n```"
     )
     seen = set()
+    jobs = set()
     deadline = time.monotonic() + 240
 
     def wait(stage, request):
@@ -153,18 +164,26 @@ def exercise(client: httpx.Client, workspace: Path, owner: str, bot: str, report
                     continue
                 seen.add(post["id"])
                 msg = post["message"]
+                state = re.match(
+                    r"^`{3}\n(FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-([a-f0-9]{32})\n", msg
+                )
+                if state:
+                    report["terminal"] = state[1]
+                    require(state[1] == "DONE" and stage != "approval" and state[2] not in jobs)
+                    jobs.add(state[2])
+                    answer = msg[state.end() :]
+                    require(answer.startswith("Dev　") and msg.endswith("\n```"))
+                    if stage == "followup":
+                        require(
+                            re.search(
+                                r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])",
+                                answer.replace("．", "."),
+                            )
+                        )
+                    found.append(True)
                 if "!approve" in msg:
                     require(stage == "approval")
                     found.append(approval(msg, code))
-                elif (
-                    stage == "write"
-                    and "WRITE_OK" in msg
-                    or stage == "followup"
-                    and re.search(
-                        r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])", msg.replace("．", ".")
-                    )
-                ):
-                    found.append(True)
             if found:
                 require(len(found) == 1)
                 return found[0]
@@ -184,6 +203,8 @@ def exercise(client: httpx.Client, workspace: Path, owner: str, bot: str, report
     ticket = wait("approval", root)
     empty()
     report.update(preapproval_entries=0, exact_code=True)
+    if before_approval is not None:
+        before_approval()
     approved = send("!approve " + ticket, root["id"])
     wait("write", approved)
     verify_file()
