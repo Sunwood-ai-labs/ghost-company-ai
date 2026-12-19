@@ -1,0 +1,156 @@
+import json
+import unittest
+
+import httpx
+
+from ghostco.mattermost import Mattermost, Post
+
+OWNER, BOT, ROOM, DM, ROOT, REPLY, TOPIC, OTHER = (c * 26 for c in "obcdrptx")
+
+
+def post(channel=ROOM, **changes):
+    return dict(
+        {
+            "channel_id": channel,
+            "id": ROOT,
+            "root_id": "",
+            "user_id": OWNER,
+            "message": "hello",
+            "type": "",
+            "props": {},
+            "edit_at": 0,
+            "delete_at": 0,
+        },
+        **changes,
+    )
+
+
+def event(body, kind="G"):
+    return {"event": "posted", "data": {"channel_type": kind, "post": json.dumps(body)}}
+
+
+class OfficeTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.rooms = {ROOM: ("G", frozenset([OWNER, BOT, OTHER]))}
+        self.mm = Mattermost("https://example.test", OWNER, "secret", rooms=self.rooms)
+        self.addAsyncCleanup(self.mm.close)
+        await self.mm._client.aclose()
+        self.mm._client = httpx.AsyncClient(transport=httpx.MockTransport(self.rest))
+        self.channels = {
+            ROOM: {"id": ROOM, "type": "G", "delete_at": 0},
+            DM: {"id": DM, "type": "D", "delete_at": 0},
+        }
+        self.members = {ROOM: [OWNER, BOT, OTHER], DM: [OWNER, BOT]}
+        self.posts = {ROOT: post(), REPLY: post(id=REPLY, root_id=ROOT)}
+        self.me = {"id": BOT, "is_bot": True, "username": "ceo"}
+        self.sent = []
+
+    def rest(self, request):
+        path = request.url.path.removeprefix("/api/v4/")
+        if path == "users/me":
+            data = self.me
+        elif path == "channels/direct":
+            self.assertCountEqual(json.loads(request.content), [OWNER, BOT])
+            data = self.channels[DM]
+        elif path == "posts":
+            payload = json.loads(request.content)
+            self.sent.append(payload)
+            key = "s" * 26 if payload["root_id"] else TOPIC
+            data = post(**dict(payload, id=key, user_id=BOT))
+            self.posts[key] = data
+        elif path.startswith("posts/"):
+            data = self.posts[path.split("/")[1]]
+        else:
+            channel = path.split("/")[1]
+            data = self.channels[channel]
+            if path.endswith("/members"):
+                if channel == ROOM:
+                    self.assertEqual(request.url.params["per_page"], "200")
+                data = [{"channel_id": channel, "user_id": u} for u in self.members[channel]]
+        return httpx.Response(200, json=data)
+
+    async def test_office(self):
+        await self.mm._login()
+        self.assertEqual(self.mm.bot_name, "ceo")
+        for key in (ROOT, REPLY):
+            self.assertEqual(
+                await self.mm._posted(event(self.posts[key])), Post(key, ROOM, ROOT, "hello", True)
+            )
+        for kind in ("P", "O", "D"):
+            self.assertIsNone(await self.mm._posted(event(post(), kind)))
+        with self.assertRaises(RuntimeError):
+            await self.mm.send(ROOM, ROOT, "private", approval=True)
+        await self.mm.announce(ROOM, ROOT, "受付 @all https://example.test")
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(self.sent[0]["root_id"], ROOT)
+        self.assertNotRegex(self.sent[0]["message"], r"[@:/.`]")
+
+    async def test_private_channel_and_identity(self):
+        private = "v" * 26
+        rooms = {private: ("P", frozenset([OWNER, BOT, OTHER]))}
+        mm = Mattermost("https://example.test", OWNER, "secret", rooms=rooms)
+        self.addAsyncCleanup(mm.close)
+        await mm._client.aclose()
+        mm._client = httpx.AsyncClient(transport=httpx.MockTransport(self.rest))
+        self.channels[private] = {"id": private, "type": "P", "delete_at": 0}
+        self.members[private] = [OTHER, OWNER, BOT]
+        self.posts[ROOT] = post(private)
+        incoming = event(self.posts[ROOT], "P")
+        self.assertIsNone(await self.mm._posted(incoming))
+        self.assertEqual(await mm._posted(incoming), Post(ROOT, private, ROOT, "hello", True))
+        self.me["id"] = OTHER
+        self.assertFalse(await mm.validate_room(private, ROOT))
+        with self.assertRaises(RuntimeError):
+            await mm.announce(private, ROOT, "受付")
+        self.assertFalse(self.sent)
+
+    async def test_room_limit(self):
+        members = frozenset([OWNER, BOT] + [f"{i:026d}" for i in range(63)])
+        with self.assertRaises(ValueError):
+            Mattermost("https://example.test", OWNER, "secret", rooms={ROOM: ("G", members)})
+
+    async def test_recheck(self):
+        await self.mm._login()
+        self.assertTrue(await self.mm.validate_room(ROOM, ROOT))
+        for change in (
+            {"edit_at": 1},
+            {"delete_at": 1},
+            {"user_id": BOT},
+            {"props": {"from_webhook": True}},
+            {"channel_id": DM},
+            {"id": REPLY},
+        ):
+            self.posts[ROOT] = post(**change)
+            self.assertFalse(await self.mm.validate_room(ROOM, ROOT))
+            self.assertIsNone(await self.mm._posted(event(self.posts[REPLY])))
+        self.posts[ROOT] = post()
+        self.assertIsNone(await self.mm._posted(event(post(message="changed"))))
+        for users in ([OWNER, BOT], [OWNER, BOT, OTHER, OTHER], [OWNER, BOT, ROOT]):
+            self.members[ROOM] = users
+            with self.assertRaises(RuntimeError):
+                await self.mm.announce(ROOM, ROOT, "受付")
+        self.assertFalse(self.sent)
+        self.members[ROOM] = [OWNER, BOT, OTHER]
+        for change in ({"id": DM}, {"type": "O"}, {"delete_at": 1}):
+            self.channels[ROOM] = dict({"id": ROOM, "type": "G", "delete_at": 0}, **change)
+            self.assertFalse(await self.mm.validate_room(ROOM, ROOT))
+
+    async def test_topic(self):
+        self.assertEqual(await self.mm.open_topic("案件"), (DM, TOPIC))
+        reply = self.posts[REPLY] = post(DM, id=REPLY, root_id=TOPIC)
+        self.assertEqual(await self.mm._posted(event(reply, "D")), Post(REPLY, DM, TOPIC, "hello"))
+        await self.mm.send(DM, TOPIC, "answer", approval=True)
+        self.posts[TOPIC] = post(DM, id=TOPIC, user_id=BOT, edit_at=1)
+        self.assertIsNone(await self.mm._posted(event(reply, "D")))
+
+    async def test_restore(self):
+        await self.mm._login()
+        self.posts[TOPIC] = post(DM, id=TOPIC, user_id=BOT)
+        reply = self.posts[REPLY] = post(DM, id=REPLY, root_id=TOPIC)
+        self.assertIsNone(await self.mm._posted(event(reply, "D")))
+        self.mm.trust_topic(DM, TOPIC)
+        self.assertIsNotNone(await self.mm._posted(event(reply, "D")))
+        self.members[DM].append(OTHER)
+        with self.assertRaises(RuntimeError):
+            await self.mm.open_topic("private")
+        self.assertFalse(self.sent)

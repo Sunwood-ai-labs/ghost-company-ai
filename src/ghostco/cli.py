@@ -55,6 +55,7 @@ def parser():
         "--version", action="version", version="Ghost Company " + version("ghost-company-ai")
     )
     cmd = cli.add_subparsers(dest="command", required=True)
+    cmd.add_parser("ghost", aliases=["agent"], help="専用環境で Ghost Bot を管理")
     demo = cmd.add_parser("demo", help="外部接続なしで承認とファイル作成を試す")
     demo.add_argument("--output", type=Path, help="新規作業フォルダ。省略時は終了後に削除")
     setup = cmd.add_parser("setup", help="モデル接続先を保存")
@@ -91,9 +92,13 @@ def parser():
 
 
 def main():
-    args = parser().parse_args()
     if os.name == "posix":
         os.umask(0o077)
+    if sys.argv[1:2] in (["ghost"], ["agent"]):
+        from .upstream import main as manage
+
+        return manage(sys.argv[2:])
+    args = parser().parse_args()
     try:
         if args.command == "demo":
             from .demo import demo
