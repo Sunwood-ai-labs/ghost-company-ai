@@ -5,7 +5,7 @@
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install .
+python -m pip install '.[test]'
 python -m tools.lab_inference
 ```
 
@@ -14,7 +14,7 @@ python -m tools.lab_inference
 1. PostgreSQL、Mattermost、公式の `ollama/ollama:latest` を Docker で起動します。Mattermost と Ollama の公開先はホストの `127.0.0.1` の動的ポートです。モデルはコンテナ内で取得する `qwen2.5:3b` です。
 2. 一時ディレクトリに専用の `GHOSTCO_HOME` と `GHOSTCO_WORKSPACE` を用意します。インストール済みの `ghostco setup --base-url http://127.0.0.1:PORT/v1 --model qwen2.5:3b` に実際のポートを渡し、専用 Bot で `ghostco serve` を起動します。本人 DM の `!status` への返信を待ちます。
 3. `tools.acceptance.exercise` が別の親投稿でランダムな名前と内容のファイル作成を依頼します。承認前に作業先が空で、同じスレッドに届いた確認番号が一意で、表示コードを復号した結果が指定した Python と完全に一致する場合だけ承認します。原文はテスト依頼者が用意し、モデルは実行前に影響範囲を要約して、確認へ進めるかを判定します。ファイルを排他的に新規作成する `open(..., "x")` を使います。差異があれば承認せず終了します。
-4. 通常の Docker 実行ホストが書いたファイルの数とバイト列を照合します。同じスレッドで名前を聞き、返信に正しい名前が含まれることとファイルが変わっていないことを確認します。終了後にホストの実行記録が `DONE` 1件だけで、Ollama のアクセスログに成功した Chat Completions が提案・結果報告・追加質問の計3件以上あることを確認します。
+4. 通常の Docker 実行ホストが書いたファイルの数とバイト列を照合します。同じスレッドで名前を聞き、返信に正しい名前が含まれることとファイルが変わっていないことを確認します。名前だけを求める追記では、モデルが直近の変更記録の番号を選び、Bot が該当するパスをそのまま表示します。終了後にホストの実行記録が `DONE` 1件だけで、Ollama のアクセスログに成功した Chat Completions が提案・結果報告・追加質問の計3件以上あることを確認します。
 
 ## 結果の読み方と制約
 
