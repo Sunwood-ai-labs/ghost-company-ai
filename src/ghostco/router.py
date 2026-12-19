@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .browser import Browser, BrowserError, Selection
 from .config import Settings
-from .host import Host, Request, Result
+from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
 from .model import Model, ModelError, Proposal, exact_source
@@ -96,6 +96,10 @@ class Run:
     async def propose(self, instructions, messages, **options):
         self.time_left()
         self.router.ledger.reserve_call(self.job_id)
+        if self.router.host.image == PYTEST_IMAGE:
+            instructions += "\n実行環境は Python 3.12 と pytest。pytest.main で対象を絞り、終了コードと件数を確認。無関係な拡張機能の追加・取得は禁止。"
+        else:
+            instructions += "\n実行環境は Python 3.12 標準ライブラリのみ。"
         return await self.router.model.propose(instructions, messages, **options)
 
     async def _answer(self, question, body):
@@ -143,7 +147,10 @@ class Run:
         db, host = self.router.ledger, self.router.host
         if verify:
             verify()
-        binding = json.dumps([self.case_id, self.job_id, context, readonly], ensure_ascii=False)
+        context += " / Python 3.12" + (" + pytest" if host.image == PYTEST_IMAGE else "")
+        binding = json.dumps(
+            [self.case_id, self.job_id, context, readonly, host.image], ensure_ascii=False
+        )
         req = host.prepare(workspace, code, binding, readonly=readonly)
         started = False
         try:
