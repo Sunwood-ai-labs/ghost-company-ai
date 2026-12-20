@@ -37,6 +37,7 @@ jobs:
           ruff check src tests tools
           ruff format --check src tests tools
           python -m tools.check_plan
+          python -m tools.feature_audit --check
           python -m tools.plan_table --check
           python -m tools.check_docs
           python -m tools.check_gallery
