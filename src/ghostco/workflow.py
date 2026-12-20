@@ -82,6 +82,8 @@ async def _develop(
     context: str,
     verify: Callable[[], None],
     source: str | None = None,
+    *,
+    submit_on_change: bool = False,
 ) -> str | None:
     work = case.dev_workspace()
     packet = case.handoff()
@@ -101,7 +103,7 @@ async def _develop(
 
     for turn in range(24):
         check_copy()
-        if decide:
+        if decide and not submit_on_change:
             # A successful write is followed by a decision, never immediate code.
             proposal = await run.propose(
                 "Dev の編集だけを判定する。依頼の修正が済んだら report を選ぶ。検査は次の QA が行う。"
@@ -127,8 +129,11 @@ async def _develop(
                 continue
             if proposal.code is not None:
                 return None
-        elif source is None:
-            proposal = await run.propose(_DEV, messages)
+        elif source is None and not decide:
+            instruction = _DEV
+            if submit_on_change:
+                instruction += "\n修正は1つのプログラムにまとめる。変更が入るとその版をQAに渡す。"
+            proposal = await run.propose(instruction, messages)
         elif not turn:
             proposal = await run.propose(_DEV, messages, source=source)
             if isinstance(proposal, NextStep) or proposal.code != source:
@@ -141,7 +146,7 @@ async def _develop(
             )
         check_copy()
         if isinstance(proposal, NextStep) or (
-            source is not None and turn and proposal.code is not None
+            (source is not None or decide) and turn and proposal.code is not None
         ):
             return None
         if proposal.code is None:
@@ -239,7 +244,7 @@ async def run_special(
 
 
 async def run_team(
-    run: TeamRun, text: str, roster_path: Path, checks_path: Path
+    run: TeamRun, text: str, roster_path: Path, checks_path: Path, *, submit_on_change: bool = False
 ) -> tuple[str, str]:
     source = exact_source(text)
     if source is not None:
@@ -297,7 +302,15 @@ async def run_team(
     for attempt in (1, 2):
         run.submit(case)
         await run.stage("Dev", f"Dev が作業コピーで修正します（{attempt}回目）。")
-        change = await _develop(run, case, text, _context(case, "Dev", digest), verify, source)
+        change = await _develop(
+            run,
+            case,
+            text,
+            _context(case, "Dev", digest),
+            verify,
+            source,
+            submit_on_change=submit_on_change,
+        )
         if change is None:
             return finish(
                 False, "Dev の実行が見送られたか失敗しました。今回の修正は未提出、QA は未実施です。"

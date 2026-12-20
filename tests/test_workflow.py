@@ -119,6 +119,24 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.actor.proposals = iter(programs)
         return await run_team(self.actor, "待機時間を調整", self.roster, self.checks)
 
+    async def test_room_inspection_continues_but_the_first_change_is_submitted(self):
+        self.actor.proposals = iter([INSPECT, edit(30), Proposal("待機時間を変更")])
+        result, _ = await run_team(
+            self.actor, "待機時間を調整", self.roster, self.checks, submit_on_change=True
+        )
+        self.assertEqual(result, "DONE")
+        self.assertEqual(self.actor.options, [{}, {}, {"report": True}])
+        self.assertEqual(self.actor.executions, [2, 2, 3])
+
+    async def test_room_cannot_request_a_second_write_on_the_way_to_qa(self):
+        self.actor.proposals = iter([edit(30), edit(30)])
+        result, _ = await run_team(
+            self.actor, "修正", self.roster, self.checks, submit_on_change=True
+        )
+        self.assertEqual(result, "FAILED")
+        self.assertEqual(self.actor.options, [{}, {"report": True}])
+        self.assertEqual(self.actor.executions, [2])
+
     async def test_changed_copy_requires_a_submission_decision_before_any_more_code(self):
         state, _ = await self.workflow(edit(30), edit(30), Proposal("完了"))
         self.assertEqual(state, "FAILED")

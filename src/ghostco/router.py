@@ -201,6 +201,8 @@ class Run:
                 raise Halt("EXPIRED", "承認の期限に達しました。")
             summary = " ".join(proposal.summary.split()).replace("!", "！").replace('"', "＂")
             mode = "読み取り専用" if readonly else "変更可能"
+            if self.assignment == "team" and not readonly:
+                mode += "・変更後はこの版をQAへ提出"
             await self.say(
                 f"承認待ち　{context}（{mode}）\n{summary}\n"
                 f"Python 全文（JSON 表記）\n{literal}\n"
@@ -319,7 +321,9 @@ class Run:
             if self.assignment in {"research", "qa"}:
                 return await run_special(self, text, *self.router.team, self.assignment)
 
-            return await run_team(self, text, *self.router.team)
+            return await run_team(
+                self, text, *self.router.team, submit_on_change=self.assignment == "team"
+            )
         return await self.single(conversation, text)
 
     async def drive(self, conversation: Conversation, text: str):
