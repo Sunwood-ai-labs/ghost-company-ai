@@ -128,6 +128,7 @@ def bundle(*, brand_dir: Path | None = None, server: Path | None = None) -> byte
             "calendar.js",
             "drive-api.js",
             "drive.js",
+            "commands.js",
             "vendor/ghost-client.js",
         )
     )

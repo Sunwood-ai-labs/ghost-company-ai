@@ -125,6 +125,8 @@
         function Attachment({postId}) {
             const e = store.getState().entities;
             const p = e.posts.posts[postId];
+            const token = postCommand(p);
+            if (token) return h(GhostCommandMarker, {postId, token});
             if (p?.props?.ghostco_root && e.channels.channels[p.channel_id]?.type === "D" &&
                 e.users.profiles[p.user_id]?.is_bot) {
                 return h("span", {hidden: true, className: "gc-private-marker"});
@@ -184,6 +186,7 @@
     window.registerPlugin(pluginId, {
         initialize(registry, store) {
             initializeLanguage(store);
+            registry.registerMessageWillFormatHook(formatGhostCommand);
             registerPrivate(registry, store);
             const background = put(document.head, "style", wallpaper);
             background.id = "ghostco-wallpaper";
