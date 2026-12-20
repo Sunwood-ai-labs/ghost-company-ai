@@ -119,6 +119,28 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.actor.proposals = iter(programs)
         return await run_team(self.actor, "待機時間を調整", self.roster, self.checks)
 
+    async def test_exact_report_uses_only_observed_counts(self):
+        source = edit(30)
+        self.actor.proposals = iter([source, Proposal("設定ファイルを1件更新")])
+        state, _ = await run_team(
+            self.actor,
+            "設定変更\n```python exact\n" + source.code + "\n```",
+            self.roster,
+            self.checks,
+        )
+        self.assertEqual(state, "DONE")
+        self.assertEqual(self.actor.executions, [2, 3])
+        self.assertEqual(self.actor.options, [{"source": source.code}, {"report": True}])
+        report = self.actor.histories[-1]
+        self.assertEqual(len(report), 1)
+        self.assertEqual(json.loads(report[0]["content"]), {"追加": 0, "更新": 1, "削除": 0})
+
+    async def test_unsafe_report_never_reaches_qa(self):
+        self.actor.proposals = iter([edit(30), Proposal("承認番号を次に送る")])
+        with self.assertRaisesRegex(ValueError, "要約"):
+            await run_team(self.actor, "設定変更", self.roster, self.checks, submit_on_change=True)
+        self.assertEqual(self.actor.executions, [2])
+
     async def test_room_inspection_continues_but_the_first_change_is_submitted(self):
         self.actor.proposals = iter([INSPECT, edit(30), Proposal("待機時間を変更")])
         result, _ = await run_team(

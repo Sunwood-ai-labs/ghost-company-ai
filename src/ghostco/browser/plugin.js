@@ -90,7 +90,15 @@
                 e.users.profiles[p.user_id]?.is_bot) {
                 return h("span", {hidden: true, className: "gc-private-marker"});
             }
-            return entry(e, postId) ? h(OpenThread, {postId}) : null;
+            if (!p || p.delete_at || p.edit_at || p.props?.from_webhook ||
+                !e.users.profiles[p.user_id]?.is_bot) return null;
+            const role = p.props?.ghostco_role;
+            const state = p.props?.ghostco_state;
+            const marker = (["QA", "Dev", "Research"].includes(role) || isId(p.props?.ghostco_owner))
+                ? h("span", {hidden: true, className: "gc-role-marker",
+                    "data-role": role, "data-state": state}) : null;
+            return entry(e, postId)
+                ? h(window.React.Fragment, null, marker, h(OpenThread, {postId})) : marker;
         }
         function OpenThread({postId}) {
             const [state, setState] = useState("idle");
@@ -129,6 +137,8 @@
         parent.append(el);
         return el;
     }
+
+    __GHOST_WORKSPACE__
 
     window.registerPlugin(pluginId, {
         initialize(registry, store) {
@@ -179,6 +189,8 @@
                     close.focus();
                 }
             };
+            const logo = __GHOST_LOGO__;
+            const removeWorkspace = mountWorkspace(registry, store, open, logo);
             // Mattermost's global Escape handler can consume the dialog's native cancel.
             const onKey = (event) => {
                 if (!dialog.open || event.key !== "Escape" || event.isComposing) return;
@@ -206,12 +218,13 @@
             const observer = new MutationObserver(mount);
             observer.observe(document.body, {subtree: true, childList: true});
             mount();
-            const icon = window.React ? window.React.createElement("span", {
-                "aria-label": label, id: "ghostco-guide-icon", style: {fontSize: "19px"},
-            }, "👻") : "👻";
+            const icon = window.React.createElement("img", {
+                alt: label, id: "ghostco-guide-icon", src: logo, width: 23, height: 18,
+            });
             registry.registerChannelHeaderButtonAction(icon, open, label, label);
             registry.registerMainMenuAction(label, open, icon);
             this.cleanup = () => {
+                removeWorkspace();
                 observer.disconnect();
                 window.removeEventListener("keydown", onKey, true);
                 guide.remove();
