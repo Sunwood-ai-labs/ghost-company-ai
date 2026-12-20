@@ -85,7 +85,10 @@ function mountWorkspace(registry, store, openGuide, logo) {
         if (!allowed(c) || c.id !== channel()?.id) return fail("依頼する部屋に戻ってください。");
         const editor = edit.get(c.id);
         const box = doc.querySelector("#create_post #post_textbox");
-        if (!editor || !box || box.disabled || box.readOnly || !box.getClientRects().length) {
+        const bounds = box?.getBoundingClientRect();
+        const inRoom = bounds?.width && bounds.left >= 0 && bounds.x < innerWidth &&
+            !(matchMedia("(max-width: 768px)").matches && doc.querySelector("#sidebar-right.is-open"));
+        if (!editor || !box || box.disabled || box.readOnly || !inRoom) {
             return fail("部屋の投稿欄を開き、先頭に「" + prefix + "」と入力してください。");
         }
         const {draft, updateText} = editor;
@@ -115,10 +118,13 @@ function mountWorkspace(registry, store, openGuide, logo) {
         const newest = items[0]?.post;
         const owner = newest?.props.ghostco_owner;
         const mine = !owner || owner === entities().users.currentUserId;
+        const inReply = matchMedia("(max-width: 768px)").matches && doc.querySelector("#sidebar-right.is-open");
         const people = newest?.props.ghostco_people?.split?.("|");
         const names = people?.length === 4 && people.every(n => /^[ぁ-ゖァ-ヶー]{2,10}$/.test(n))
             ? people : ["リン", "シオリ", "タクミ", "ミオ"];
-        put(content, "p", mine ? "担当を選ぶと、部屋の下書きの先頭に宛先が入ります。内容を確認してから送信してください。"
+        put(content, "p", mine ? (inReply
+            ? "スレッドを閉じ、部屋の上にあるGhostから担当を選ぶと、下書きに宛先が入ります。"
+            : "担当を選ぶと、部屋の下書きの先頭に宛先が入ります。内容を確認してから送信してください。")
             : "依頼を送れるのは登録された依頼主です。進み具合は案件の「返信」で確認できます。");
         const list = put(content, "div", "", "gc-people");
         const options = [
@@ -204,6 +210,10 @@ function mountWorkspace(registry, store, openGuide, logo) {
         ["案件", "cases", () => show("cases"), "inbox"],
         ["案内", "help", showGuide, "help"],
     ];
+    registry.registerChannelIntroButtonAction(
+        window.React.createElement("img", {src: logo, width: 26, height: 20, alt: "", className: "gc-intro-link"}),
+        showGuide, "担当と使い方"
+    );
     const globalNav = put(doc.createDocumentFragment(), "nav", "", "gc-bar");
     globalNav.setAttribute("aria-label", "Ghost Company");
     for (const [name, tab, action, icon] of buttons) {

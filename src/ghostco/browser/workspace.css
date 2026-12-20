@@ -73,7 +73,17 @@ button.gc-pocket { display: none; }
         background-color: var(--gc-ink);
     }
     .gc-enabled #sbrSearchFormContainer:has(> .gc-pocket) { display: flex; align-items: center; gap: 6px; }
-    .gc-enabled #sbrSearchFormContainer > form { flex: 1 1 auto; min-width: 0; }
+    .gc-enabled #sbrSearchFormContainer > form {
+        flex: 1 1 auto; min-width: 0; border-radius: 8px; background: white !important;
+    }
+    .gc-enabled #sbrSearchFormContainer #sbrSearchBox {
+        min-width: 0; color: var(--gc-text) !important; -webkit-text-fill-color: var(--gc-text);
+    }
+    .gc-enabled #sbrSearchFormContainer #sbrSearchBox::placeholder {
+        color: #505178 !important; -webkit-text-fill-color: #505178; opacity: 1 !important;
+    }
+    .gc-enabled #sbrSearchFormContainer .search__font-icon i { color: #505178 !important; }
+    .gc-enabled #sidebar-right .sidebar-right-container:has(.gc-pocket) { background-color: var(--gc-ink); }
     .gc-enabled button.gc-pocket { display: inline-flex; flex: none; height: 44px; gap: 5px; padding: 0 6px; }
     .gc-pocket .gc-brand-icon { width: 32px; height: 25px; }
     .gc-enabled #navbar button.gc-pocket { padding: 0 4px; }
@@ -113,6 +123,19 @@ button.gc-pocket { display: none; }
     .gc-enabled .channel-intro__actions .action-button {
         color: var(--link-color, #474a97); background: transparent;
         border: 1px solid currentColor; border-radius: 9px; box-shadow: none;
+    }
+    .gc-enabled #channelIntro .action-button:has(.gc-intro-link) {
+        display: inline-flex; gap: 8px; align-items: center; justify-content: center;
+        background: var(--gc-ink); color: #fff; border: 1px solid transparent;
+        height: 42px; padding: 0 14px; margin: 3px; font-weight: 700; font-size: 14px;
+    }
+    .gc-enabled #channelIntro .action-button:has(.gc-intro-link):hover { background: #343572; }
+    .gc-enabled #channelIntro .channel-intro__actions:has(.gc-intro-link) {
+        display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center;
+    }
+    .gc-enabled #channelIntro .channel-intro__actions:has(.gc-intro-link) .LessThanMaxFreeUsers .btn {
+        color: var(--center-channel-color); background: transparent;
+        border: 1px solid var(--gc-border); border-radius: 9px; min-height: 42px; box-shadow: none;
     }
     .gc-enabled #postListScrollContainer .channel-intro { padding-top: 22px; padding-bottom: 20px; }
     .gc-enabled #postListScrollContainer .channel-intro__title { font-size: 29px; margin-top: 10px; }

@@ -242,6 +242,17 @@ async def _workspace(page, mm, targets, path):
     nav = page.locator("#global-header .gc-bar")
     if phone:
         action = page.locator("#sbrSearchFormContainer button.gc-pocket:visible")
+        details = await page.evaluate("""()=> {
+            const n = document.getElementById('sbrSearchBox');
+            const b=document.querySelector('#sbrSearchFormContainer button.gc-pocket');
+            if(!n || !b)return null;
+            return [Math.round(n.getBoundingClientRect().width), Math.round(n.getBoundingClientRect().right-b.getBoundingClientRect().left),
+                    getComputedStyle(n,'::placeholder').color, !!n.placeholder,
+                    n.tagName, n.parentElement.parentElement.className.slice(0,40)];
+        }""")
+        print("Phone search", details, flush=True)
+        if not details or details[0] < 106 or details[1] > 1 or not details[3]:
+            raise _Failure("office_phone_search")
         await action.tap(timeout=3000)
     else:
         geometry = await page.evaluate("""() => {
@@ -335,17 +346,29 @@ async def _workspace(page, mm, targets, path):
     print("PASS assignments preserve drafts, reject a second recipient, no post sent", flush=True)
     product = page.locator('#global-header button[aria-controls="product-switcher-menu"]')
     await product.click()
-    await page.locator("#product-switcher-menu:visible").wait_for(timeout=2500)
-    await page.keyboard.press("Escape")
-    await page.locator("#product-switcher-menu:visible").wait_for(state="hidden", timeout=2500)
+    await page.locator("#product_switch_menu[aria-expanded=true]").wait_for(timeout=2500)
+    await page.locator("#product-switcher-menu-dropdown:visible").wait_for(timeout=2500)
+    await _shot(page, mm, path.with_stem(path.stem + "-products"))
+    await product.click()
+    await page.locator("#product_switch_menu[aria-expanded=false]").wait_for(timeout=2500)
+    print("PASS logo toggles original product menu", flush=True)
     await page.locator("#global-header #searchFormContainer").click()
     await page.wait_for_function(
         """() => document.activeElement.matches('input,textarea,[contenteditable="true"]') &&
         !['post_textbox','reply_textbox'].includes(document.activeElement.id)""",
         timeout=3200,
     )
+    await page.locator("input[role=searchbox]:visible").first.fill("待機時間")
+    await _shot(page, mm, path.with_stem(path.stem + "-search"))
+    await page.locator("input[role=searchbox]:visible").first.fill("")
     await page.keyboard.press("Escape")
     print("PASS native product menu and search still open", flush=True)
+    intro = page.locator("#channelIntro .action-button:has(.gc-intro-link):visible").first
+    if await intro.is_visible():
+        await intro.click()
+        await page.locator("#ghostco-guide[open]").wait_for()
+        await page.keyboard.press("Escape")
+        print("PASS room intro opens the guide", flush=True)
 
 
 async def _private_link(page, mm, targets, path):
