@@ -5,15 +5,22 @@ PALETTE,2,Web,v0.1.7,確認済み,検索と下書きを保ちつつ担当・案�
 DIAGRAM,3,Web,v0.1.8,確認済み,会話で表と図を読み原文に戻せる。承認本文は変えない,docs/diagrams.md
 BRAND,21,Web,v0.1.8,確認済み,専用のシステムアイコンと透過イラストが表示され通知が残る,docs/chat-design.md
 PASTEL,22,Web,v0.1.8,確認済み,初回はパステルを表示し5つの配色を選べる。前の選択を守る,docs/chat-design.md
-LIBRARY,4,Web,v0.1.9,進行中,担当別に手順と出典を確認し空の下書きにだけ反映する,docs/ghost-pages.md
-CAL,5,Web,v0.1.10,進行中,日付と一覧から本人の予定を作成・編集・移動・取消・復元できる,docs/ghost-pages.md
+LIBRARY,4,Web,v0.1.9,確認済み,担当別に手順と出典を確認し空の下書きにだけ反映する,docs/skills.md
+ROLES,25,Web,v0.1.9,確認済み,意思決定と担当の境界を組織図に示しプロフィールの取り違えを検出する,tests/test_lab_profiles.py
+CEO,28,Web,v0.1.9,確認済み,組織図と本人役のチャットで同じ王冠のGhostを表示し本人だけの承認を維持する,tests/test_avatars.py
+NOTICE,27,Web,v0.1.9,確認済み,送信を無効のままメール未設定の帯だけを消し日英両方の撮影を検査する,tests/test_lab_workspace.py
+CHECKS,26,運用,v0.1.9,確認済み,pushと公開時に別々に試験し配布物の再導入を確認する,.github/workflows/checks.yml
+LOCALE,23,Web,v0.1.11,進行中,英語と日本語を切り替えられる。投稿と承認対象は書き換えない,docs/roadmap.md
+GALLERY,24,文書,v0.1.11,進行中,英語のREADMEと日本語版に公開用の実画面を掲載し相互に移動できる,docs/roadmap.md
+CAL,5,Web,v0.1.10,確認済み,日付と一覧から本人の予定を作成・編集・移動・取消・復元できる,docs/plans.md
+WHEEL,29,運用,v0.1.10,検証待ち,配布物と追跡ファイルをバイト単位で比較し破損と混入を検出する,tools/check_wheel.py
 SOLO,6,受入担当,v0.2.0,検証待ち,AT-01〜16 全件合格かつ本人のスマホで20件中17件以上成功,docs/acceptance.md
 CORE,6,実行基盤,v0.2.0,一部,停止・再起動・承認競合を実運用条件で再現し二重実行を防ぐ,docs/verification.md
 DM,6,通信,v0.2.0,一部,本人アカウントの元スレッドで依頼と承認を完結できる,docs/office.md
 BROWSER,6,閲覧担当,v0.2.0,一部,実アカウントで資料選択と撤回を試験し別アカウントへの開示を防ぐ,docs/browser.md
 CREW,7,受入担当,v0.3.0,検証待ち,AT-01〜24 全件を確認し3担当で同じ20件を再試行する,docs/acceptance.md
 REVIEW,7,検査担当,v0.3.0,一部,版と検査結果と採否が一致し無断で取り込まれない,src/ghostco/review.py
-PORTAL,8,Web,v0.1.10,進行中,検索欄と狭幅の入口から各画面に進み元の会話と下書きに戻れる,docs/roadmap.md
+PORTAL,8,Web,v0.1.10,確認済み,検索欄と狭幅の入口から各画面に進み元の会話と下書きに戻れる,tools/lab_office_screen.py
 ROOM,9,通信,未定,一部,呼びかけと返信先を区別し社員同士の無限起動を防ぐ,docs/office.md
 SKILL,10,スキル担当,未定,計画,提案元・許可・差分・履歴と復元を本人が区別できる,docs/ghost-pages.md
 TREE,11,実行基盤,未定,保留,予定と自律実行を区別し停止・権限・履歴の条件を確認する,docs/ghost-pages.md

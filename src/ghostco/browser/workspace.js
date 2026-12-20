@@ -1,4 +1,4 @@
-// This module is included in the plugin closure. All work stays in the current tab.
+// The workspace shares the current Mattermost session, including personal preferences.
 function mountWorkspace(registry, store, openGuide, logo) {
     const doc = document;
     const entities = () => store.getState().entities;
@@ -58,6 +58,13 @@ function mountWorkspace(registry, store, openGuide, logo) {
         el.width = 38;
         el.height = 30;
         return el;
+    };
+    const roleIcons = __GHOST_BADGES__;
+    const portrait = (parent, role) => {
+        const icon = put(parent, "img", "", "gc-portrait");
+        icon.src = roleIcons[role === "all" ? "coordinator" : role];
+        icon.alt = "";
+        icon.width = icon.height = 40;
     };
     const make = (parent, label, action, cls) => {
         const btn = put(parent, "button", label, cls);
@@ -130,7 +137,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
         put(content, "p", "配色はこのサイトを開いたブラウザごとに保存します。ほかの利用者の端末には影響しません。", "gc-note");
     }
 
-    function prepare(c, prefix) {
+    function prepare(c, prefix, body = "") {
         if (!allowed(c) || c.id !== channel()?.id) return fail("依頼する部屋に戻ってください。");
         const editor = edit.get(c.id);
         const box = doc.querySelector("#create_post #post_textbox");
@@ -148,7 +155,8 @@ function mountWorkspace(registry, store, openGuide, logo) {
         if (/^\s*(?:[@＠!／/]|指示[：:]|(?:みんな|全員)(?:へ)?[、,：:\s])/.test(box.value)) {
             return fail("すでに宛先やコマンドがあります。投稿欄で先頭を確認してください。");
         }
-        const next = prefix + " " + draft.message;
+        if (body && draft.message !== "") return fail("下書きに入力済みの文章があります。内容は変えていません。");
+        const next = prefix + " " + (body || draft.message);
         if (next.length > 10000) return fail("下書きが長いため、投稿欄で宛先を入力してください。");
         updateText(next);
         work.close();
@@ -159,6 +167,11 @@ function mountWorkspace(registry, store, openGuide, logo) {
         });
     }
 
+    function peopleFor(items) {
+        const people = items[0]?.post.props.ghostco_people?.split?.("|");
+        return people?.length === 4 && people.every(n => /^[ぁ-ゖァ-ヶー]{2,10}$/.test(n))
+            ? people : ["リン", "シオリ", "タクミ", "ミオ"];
+    }
     function assign(c, items) {
         if (!allowed(c)) {
             put(content, "p", "仕事を頼むには、登録した非公開チャンネルかグループDMを開いてください。");
@@ -168,9 +181,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
         const owner = newest?.props.ghostco_owner;
         const mine = !owner || owner === entities().users.currentUserId;
         const inReply = matchMedia("(max-width: 768px)").matches && doc.querySelector("#sidebar-right.is-open");
-        const people = newest?.props.ghostco_people?.split?.("|");
-        const names = people?.length === 4 && people.every(n => /^[ぁ-ゖァ-ヶー]{2,10}$/.test(n))
-            ? people : ["リン", "シオリ", "タクミ", "ミオ"];
+        const names = peopleFor(items);
         put(content, "p", mine ? (inReply
             ? "スレッドを閉じ、部屋の上にあるGhostから担当を選ぶと、下書きに宛先が入ります。"
             : "担当を選ぶと、部屋の下書きの先頭に宛先が入ります。内容を確認してから送信してください。")
@@ -187,7 +198,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
             const row = mine ? make(list, "", () => prepare(c, prefix), "gc-person")
                 : put(list, "div", "", "gc-person");
             row.dataset.role = id;
-            put(row, "span", name.slice(0, 1), "gc-initial");
+            portrait(row, id);
             const who = put(row, "span");
             put(who, "strong", name + "　" + role);
             put(who, "small", note);
@@ -236,16 +247,58 @@ function mountWorkspace(registry, store, openGuide, logo) {
         }
     }
 
+    let scope;
+    function forget() {
+        scope = undefined;
+        content.replaceChildren();
+        feedback.textContent = "";
+    }
+    const unsubscribe = store.subscribe(() => {
+        if (!scope || scope()) return;
+        forget();
+        if (work.open) work.close();
+    });
+    work.addEventListener("close", () => { if (!work.open) forget(); });
     function show(which) {
         const c = channel();
         const items = activeCases(c);
+        const uid = entities().users.currentUserId;
+        const teamId = entities().teams.currentTeamId;
+        scope = () => c?.id === channel()?.id && uid === entities().users.currentUserId &&
+            teamId === entities().teams.currentTeamId;
         heading.textContent = c?.display_name && allowed(c) ? c.display_name : "Ghost Company";
         content.replaceChildren();
         feedback.textContent = "";
         for (const t of tabs.children) t.setAttribute("aria-pressed", String(t.dataset.tab === which));
         if (which === "palette") appearance();
         else if (which === "assign") assign(c, items);
-        else caseList(c, items);
+        else if (which === "cases") caseList(c, items);
+        else {
+            const team = peopleFor(items);
+            const writable = () => {
+                if (!allowed(c) || c.id !== channel()?.id || !isId(uid) || entities().users.currentUserId !== uid) return false;
+                const owner = activeCases(c)[0]?.post.props.ghostco_owner;
+                return (!owner || owner === uid) && !(matchMedia("(max-width: 768px)").matches &&
+                    doc.querySelector("#sidebar-right.is-open"));
+            };
+            const insert = (role,body) => {
+                const target = {all:"みんな", research:team[1], dev:team[2], qa:team[3]};
+                if (!Object.hasOwn(target,role) || !writable() || !body ||
+                        peopleFor(activeCases(c)).some((v,i)=>v!==team[i])) {
+                    return fail("宛先か担当が変わりました。部屋からやり直してください。");
+                }
+                prepare(c,"@"+target[role],body);
+            };
+            const inThread = allowed(c) && (!items[0] || items[0].post.props.ghostco_owner === uid) &&
+                matchMedia("(max-width: 768px)").matches && !!doc.querySelector("#sidebar-right.is-open");
+            const options = {content, put, make, show, items, c, team, portrait, canDraft:writable(),
+                inThread, insert, project, guide:showGuide, work, fail, entities, current:scope, lang:work.lang};
+            if (which === "calendar" || which === "schedule") openPlanner(options, which);
+            else {
+                const pages = companyPages(options);
+                if (Object.hasOwn(pages,which)) pages[which]();
+            }
+        }
         if (!work.open) {
             work.showModal();
             close.focus();
@@ -257,6 +310,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
         openGuide();
     }
     const buttons = [
+        ["会社", "home", () => show("home"), "grid"],
         ["依頼", "assign", () => show("assign"), "plus"],
         ["案件", "cases", () => show("cases"), "inbox"],
         ["案内", "help", showGuide, "help"],
@@ -282,13 +336,13 @@ function mountWorkspace(registry, store, openGuide, logo) {
         show("palette");
     }, "gc-color-guide");
     doc.querySelector("#ghostco-guide label").before(fromGuide);
-    const mobile = make(doc.createDocumentFragment(), "", () => show("cases"), "gc-pocket");
-    mobile.setAttribute("aria-label", "Ghostの案件・依頼・案内・配色");
+    const mobile = make(doc.createDocumentFragment(), "", () => show("home"), "gc-pocket");
+    mobile.setAttribute("aria-label", "会社メニュー。案件・スキル・依頼・案内・配色");
     mobile.setAttribute("aria-haspopup", "dialog");
     mark(mobile, "gc-brand-icon");
     put(mobile, "span", "Ghost");
     const mobileHome = mobile.cloneNode(true);
-    mobileHome.addEventListener("click", () => show("assign"));
+    mobileHome.addEventListener("click", () => show("home"));
     const brand = put(doc.createDocumentFragment(), "span", "", "gc-wordmark");
     mark(brand, "gc-brand-icon");
     put(brand, "strong", "Ghost Company");
@@ -322,6 +376,8 @@ function mountWorkspace(registry, store, openGuide, logo) {
     };
     window.addEventListener("keydown", onKey, true);
     return () => {
+        unsubscribe();
+        forget();
         observer.disconnect();
         doc.documentElement.classList.remove("gc-enabled", "gc-tinted");
         delete doc.documentElement.dataset.gcPalette;

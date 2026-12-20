@@ -1,6 +1,7 @@
 """Opt-in Ubuntu lab. Real Mattermost authors and Docker runs, scripted inference."""
 
 import asyncio
+import base64
 import json
 import os
 import re
@@ -47,18 +48,104 @@ class FakeBrowser:
         return FINDING
 
 
+async def observer_badge():
+    """Illustrate the observer for the disposable server only."""
+    from playwright.async_api import async_playwright
+
+    async with asyncio.timeout(35), async_playwright() as pw:
+        browser = await pw.chromium.launch(
+            channel=os.getenv("GHOSTCO_BROWSER_CHANNEL") or None, timeout=13000
+        )
+        try:
+            page = await browser.new_page(
+                viewport={"width": 256, "height": 256}, offline=True, service_workers="block"
+            )
+            svg = """<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">
+            <rect width="256" height="256" fill="#cdeedb"/>
+            <path d="M21 256Q28 181 128 181T235 256" fill="#287463"/>
+            <path d="M90 180 128 231 166 180" fill="white"/>
+            <circle cx="128" cy="112" r="83" fill="#75514e"/>
+            <circle cx="128" cy="125" r="67" fill="#ffdfc9"/>
+            <path d="M51 117Q49 43 132 43Q205 43 204 116Q158 107 133 76Q107 113 51 117" fill="#75514e"/>
+            <g stroke="#342e57" fill="none" stroke-width="11" stroke-linecap="round">
+            <path d="M100 126V136 M156 126V136 M114 157Q128 170 142 157"/></g>
+            </svg>"""
+            await page.set_content('<!doctype html><body style="margin:0">' + svg, timeout=2500)
+            return await page.screenshot(type="png", timeout=2500)
+        finally:
+            await browser.close()
+
+
+async def compare_badges(images, saved):
+    """Match each returned avatar to its owner even after server-side resizing."""
+    require(images.keys() == saved.keys() and len(set(saved.values())) == 6)
+    if set(images.values()) == set(saved.values()):
+        require(images == saved)
+        return
+    from playwright.async_api import async_playwright
+
+    async with asyncio.timeout(30), async_playwright() as pw:
+        browser = await pw.chromium.launch(
+            channel=os.getenv("GHOSTCO_BROWSER_CHANNEL") or None, timeout=12000
+        )
+        try:
+            page = await browser.new_page(offline=True, service_workers="block")
+            pairs = [
+                [base64.b64encode(data).decode() for data in (images[k], saved[k])] for k in images
+            ]
+            matched = await page.evaluate(
+                """async rows => {
+                const read = async payload => {
+                    const img = new Image();
+                    img.src = 'data:image/png;base64,' + payload;
+                    await img.decode();
+                    const canvas = document.createElement('canvas');
+                    canvas.width = canvas.height = 48;
+                    const ctx = canvas.getContext('2d');
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img,0,0,48,48);
+                    return ctx.getImageData(0,0,48,48).data;
+                };
+                const pairs = await Promise.all(rows.map(r => Promise.all(r.map(read))));
+                const delta = (a,b) => a.reduce((s,v,i) => s + Math.abs(v-b[i]),0)/a.length;
+                return pairs.every(([ref,pic],i) => {
+                    const d = delta(ref,pic);
+                    return d < 10 && pairs.every(([other],j) => j === i || delta(other,pic) > d);
+                });
+            }""",
+                pairs,
+            )
+            require(matched)
+        finally:
+            await browser.close()
+
+
 async def set_lab_avatars(mm, speakers):
     """Only the isolated fixture may upload the images. Production CLI only exports."""
     require(re.fullmatch(r"http://127\.0\.0\.1:[1-9]\d{0,4}", mm.site))
     require(str(mm.client.base_url).rstrip("/") == mm.site)
-    require((await mm.api("/users/me"))["username"] == "labowner")
-    images = await render()
-    headers = {"Authorization": "Bearer " + mm.admin}
-    saved = set()
-    for role, uid in {"coordinator": mm.bot, **speakers}.items():
+    owner = await mm.api("/users/me")
+    require(owner["username"] == "ceo" and owner["id"] == mm.owner and not owner.get("is_bot"))
+    require(set(speakers) == set(HANDLES))
+    audience = {
+        "coordinator": mm.bot,
+        **speakers,
+        "ceo": mm.owner,
+        "observer": mm.third,
+    }
+    require(len(set(audience.values())) == 6)
+    for role, uid in audience.items():
         profile = await mm.api("/users/" + uid)
-        name = "rin" if uid == mm.bot else HANDLES[role]
-        require(profile["username"] == name and profile["is_bot"])
+        require(profile["id"] == uid)
+        human = role in ("ceo", "observer")
+        name = role if human else ("rin" if uid == mm.bot else HANDLES[role])
+        require(profile["username"] == name and bool(profile.get("is_bot")) != human)
+    images = await render()
+    images["observer"] = await observer_badge()
+    require(set(images) == {role.lower() for role in audience} and len(set(images.values())) == 6)
+    headers = {"Authorization": "Bearer " + mm.admin}
+    saved = {}
+    for role, uid in audience.items():
         path = f"/api/v4/users/{uid}/image"
         response = await mm.client.post(
             path,
@@ -68,9 +155,9 @@ async def set_lab_avatars(mm, speakers):
         require(response.is_success)
         result = await mm.client.get(path, headers=headers)
         require(result.is_success and result.content.startswith(b"\x89PNG\r\n\x1a\n"))
-        saved.add(result.content)
-    require(len(saved) == 4)
-    print("PASS four distinct avatars on disposable bot accounts", flush=True)
+        saved[role.lower()] = result.content
+    await compare_badges(images, saved)
+    print("PASS six distinct avatars on four disposable bots, CEO and observer", flush=True)
 
 
 async def request_review(mm, channel, root, topic, refs, diff):
