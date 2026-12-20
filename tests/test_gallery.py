@@ -1,3 +1,5 @@
+import hashlib
+import json
 import struct
 import tempfile
 import unittest
@@ -51,6 +53,27 @@ class GalleryTests(unittest.TestCase):
 
     def test_valid(self):
         self.assertEqual(check(self.root), [])
+
+    def test_same_versioned_example_can_have_two_localized_captions(self):
+        src = "assets/screens/v0.4.0/meeting.png"
+        path = self.root / src
+        path.parent.mkdir()
+        data = png(31)
+        path.write_bytes(data)
+        manifest = self.root / "assets/screens/releases.json"
+        for name, caption in (("README.md", "A shared meeting"), ("README.ja.md", "社員の相談")):
+            with (self.root / name).open("a", encoding="utf8") as stream:
+                stream.write(f"\n[![{caption}]({src})]({src})\n")
+        self.assertTrue(check(self.root))
+        entry = {"images": {src: hashlib.sha256(data).hexdigest()}, "runs": {src: 123}}
+        manifest.write_text(json.dumps({"v0.4.0": entry}), encoding="utf8")
+        self.assertEqual(check(self.root), [])
+        path.write_bytes(png(32))
+        self.assertTrue(check(self.root))
+        path.write_bytes(data)
+        with self.page.open("a", encoding="utf8") as stream:
+            stream.write(f"\n[![Repeated picture]({src})]({src})\n")
+        self.assertIn("duplicate", "\n".join(check(self.root)))
 
     def test_markup(self):
         original = self.page.read_text(encoding="utf-8")

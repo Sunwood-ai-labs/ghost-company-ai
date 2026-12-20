@@ -37,7 +37,7 @@ async def _target(mm, room_url, channel):
 
 
 @asynccontextmanager
-async def _session(browser, mm, room_url, phone, output):
+async def _session(browser, mm, room_url, phone, output, *, open_drive=True):
     context = await browser.new_context(
         viewport={"width": 390, "height": 844} if phone else {"width": 1440, "height": 900},
         device_scale_factor=3 if phone else 2,
@@ -74,6 +74,9 @@ async def _session(browser, mm, room_url, phone, output):
         await enter_site(page, control)
         require(page.url == room_url)
         await walkthrough(page, touch=phone)
+        if not open_drive:
+            yield page
+            return
         if phone:
             await control.tap()
             await page.locator('#gc-workspace [data-go="drive"]').tap()
@@ -366,9 +369,9 @@ async def _run(browser, mm, room_url, channel, output):
 
 
 async def exercise(mm, room_url: str, channel: str, output: Path) -> None:
-    """Run before revoking the other member. Only the five screenshots persist."""
+    """Keep the empty drive test room separate from the conversation fixtures."""
     try:
-        async with asyncio.timeout(115):
+        async with asyncio.timeout(225):
             await _target(mm, room_url, channel)
             output.mkdir(parents=True, exist_ok=True)
             async with async_playwright() as pw:
@@ -376,15 +379,32 @@ async def exercise(mm, room_url: str, channel: str, output: Path) -> None:
                 try:
                     async with asyncio.timeout(90):
                         await _run(browser, mm, room_url, channel, output)
+                    from tools import lab_commands, lab_sidebar
+
+                    team = await mm.api("/teams/name/labteam")
+                    office = await mm.api(f"/teams/{team['id']}/channels/name/lab-office")
+                    require(office["type"] == "P" and office["id"] != channel)
+                    office_url = mm.site + "/labteam/channels/lab-office"
+                    await lab_sidebar.prepare(mm, team["id"])
+                    for phone in (True, False):
+                        async with _session(
+                            browser, mm, office_url, phone, output, open_drive=False
+                        ) as page:
+                            await lab_sidebar.exercise(mm, page, office["id"], output, phone=phone)
+                            if not phone:
+                                await lab_commands.exercise(mm, page, office["id"], output)
+
                 finally:
                     await browser.close()
     except Exception as exc:  # noqa: BLE001 - keep credentials and response bodies out of CI
         import traceback
 
         lines = [
-            f.lineno
+            f"{Path(f.filename).name}@{f.lineno}"
             for f in traceback.extract_tb(exc.__traceback__)
-            if f.filename.endswith("lab_drive_ui.py")
+            if Path(f.filename).name in {"lab_drive_ui.py", "lab_sidebar.py", "lab_commands.py"}
         ]
+        if re.fullmatch(r"desktop_commands_\w+ steps=\[[0-9, ]+\]", str(exc)):
+            print(str(exc), flush=True)
         print(f"FAIL drive UI {type(exc).__name__} steps={lines}", flush=True)
         raise RuntimeError(f"drive_ui_{type(exc).__name__}") from None

@@ -14,8 +14,13 @@
 
 ```python
 report = await consult(
-    request, owner=owner, parent_id=parent_id, models=models,
-    budget=budget, ask=ask, timeout=60,
+    request,
+    owner=owner,
+    parent_id=parent_id,
+    models=models,
+    budget=budget,
+    ask=ask,
+    timeout=60,
 )
 ```
 

@@ -23,7 +23,7 @@ Use a trusted build. The packager rejects symlinks, checks size (64 bytes to 64 
 
 1. As a system administrator, upload the archive under System Console → Plugins → Plugin Management. Update the existing Ghost Company installation under the same ID, `ai.sunwood.ghost-company`. Even a current web-only installation needs this update. Omitting `--server` packages only the Web UI and leaves drive requests without a backend.
 2. Enable the plugin, check server startup logs and reload Mattermost Web. Use the site’s HTTPS origin. The browser uses the signed-in session. No separate drive key is needed.
-3. In a disposable private channel, open **Company → Shared drive**, enter a project folder, choose a small test file and save. Reload, open it and compare its contents. Save a changed copy with the same name, then open both versions. Check access with a second member and confirm a fresh request fails after removal.
+3. In a disposable private channel, select **Drive** beside search or **Ghost → Drive** on a narrow screen, enter a project folder, choose a small test file and save. Reload, open it and compare its contents. Save a changed copy with the same name, then open both versions. Check access with a second member and confirm a fresh request fails after removal.
 
 ## Access and credentials
 

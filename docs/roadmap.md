@@ -33,10 +33,11 @@
 | v0.3.1 | [社員別に実行ツールとモデルを選ぶ](harnesses.md) | 本人DMでの切替、履歴分離、並列相談、無料枠の照合と停止を検査 | [#40](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/40) |
 | v0.3.1 | [Ghost Bot と M3 Code の組み込み状況を比較する](comparison.md) | 機能・CLI・ツールを公開ソースと照合し、対応範囲を記録 | [#49](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/49) |
 | v0.3.2 | [5人分の操作を15件再試験](journey-results.md)し、最新案件と図のキー操作を修正 | [実際の画面と検証範囲](guides/v0.3.2.md)を参照 | [#46](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/46) |
-| v0.4.0 | 案件の資料を[共有ストレージ](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50)で更新する | 部屋ごとの権限、旧版、更新競合、退室後の閲覧拒否、再起動後の再取得 | [結合試験の結果](drive-results.md) |
-| v0.4.0 | [実行確認と差分](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/51)を本人用フォルダから開く | チャットは要点と対象版への入口だけ。確定した原文の一致と承認の失効を確認 | [結合試験の結果](drive-results.md) |
-| v0.4.0 | [社員と相談](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52)して追加質問する | 文脈を引き継ぐ会話と新規の相談を実モデルで区別。共有した資料の範囲で意見を返す | [実際の会話と根拠](drive-results.md) |
-| v0.4.0 | [コマンド名を強調する](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/58) | `!approve` や `!usage` を通常文と見分ける。番号と引数を保ち、PCとスマホ幅で確認する | 実装中 |
+| v0.4.0 | 案件の資料を[共有ストレージ](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50)で更新する | 部屋ごとの権限、旧版、更新競合、退室後の閲覧拒否、再起動後の再取得 | [操作例](guides/v0.4.0.md) · [結合試験の結果](drive-results.md) |
+| v0.4.0 | [実行確認と差分](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/51)を本人用フォルダから開く | チャットは要点と対象版への入口だけ。確定した原文の一致と承認の失効を確認 | [操作例](guides/v0.4.0.md) · [結合試験の結果](drive-results.md) |
+| v0.4.0 | [社員と相談](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52)して追加質問する | 文脈を引き継ぐ会話と新規の相談を実モデルで区別。共有した資料の範囲で意見を返す | [実際の会話](guides/v0.4.0.md) · [検証結果](drive-results.md) |
+| v0.4.0 | [コマンド名を強調する](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/58) | `!approve` や `!usage` を通常文と見分ける。番号と引数を保ち、PCとスマホ幅で確認する | [実際の画面](guides/v0.4.0.md) · [操作の検証](drive-results.md) |
+| v0.4.0 | [チャンネルを用途別のアイコンで示す](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/60) | 雑談・全員・開発・告知を見分け、鍵・通知・選択・DM表示を保つ | [実際の画面](guides/v0.4.0.md) · [操作の検証](drive-results.md) |
 
 ## v0.3.0 公開後の利用シナリオ
 
@@ -44,7 +45,7 @@
 
 [機能比較](comparison.md)は v0.3.0 を基準に、従来の139項目と追加の37項目を個別に判定しました。コマンドとツール定義も別表に収録しています。[v0.3.1 の実行先切替と検証範囲](guides/v0.3.1.md)では、実際のモデル応答と経路試験を区別しています。
 
-v0.2.0 時点の集計対象は39件でした。社員別実行と機能比較の2件、利用シナリオ15件、修正と再試験1件を追加し、57件に増えました。さらに v0.4.0 の共有ストレージ、版を指定した確認、社員との会話の6件と、コマンド表示の改善1件を加え、全体を64件として集計しています。[各ケースで確認できたこと](journey-results.md)も個別に記録します。版ごとの棒グラフでは、以前の版の進捗を同じ分母で比較できます。
+v0.2.0 時点の集計対象は39件でした。社員別実行と機能比較の2件、利用シナリオ15件、修正と再試験1件を追加し、57件に増えました。さらに v0.4.0 の共有ストレージ、版を指定した確認、社員との会話の6件と、コマンド表示とチャンネル一覧の改善2件を加え、全体を65件として集計しています。[各ケースで確認できたこと](journey-results.md)も個別に記録します。版ごとの棒グラフでは、以前の版の進捗を同じ分母で比較できます。
 
 5人とも Mattermost から始めます。名前を選ぶと、課題文、事前条件、操作、判定方法と失敗時の戻り方を読めます。各ケースを[タスク表](tasks.md)で個別に追跡します。
 

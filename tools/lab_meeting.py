@@ -47,7 +47,8 @@ def on_topic(role: str, text: str) -> bool:
         r"(?:参加者|参加者全員|新入社員|\d+[人名])(?:全員)?の(?:パソコン|PC)|"
         r"(?:調査|開発|検査)(?:は|が|担当).{0,32}(?:調査|開発|検査)(?:は|が|担当)|"
         r"(?:参加人数|人数).{0,20}投影.{0,20}音声|"
-        r"(?<!\d)(?!12[人名]|１２[人名])\d+[人名]",
+        # A rate of one seat per person does not change the headcount.
+        r"(?<!\d)(?!12[人名]|１２[人名]|[1１]人[1１]席)\d+[人名]",
         text,
         re.IGNORECASE,
     ):
