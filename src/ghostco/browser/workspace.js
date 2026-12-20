@@ -81,6 +81,54 @@ function mountWorkspace(registry, store, openGuide, logo) {
     feedback.setAttribute("role", "status");
     const fail = message => {feedback.textContent = message;};
 
+    const palettes = [
+        ["violet", "すみれ", "藍色の背景に、桃色のアクセント"],
+        ["mint", "ミント", "深緑の背景に、明るいミント"],
+        ["apricot", "あんず", "赤茶の背景に、淡い黄色"],
+        ["native", "Mattermost標準", "Mattermostで選んだテーマを使う"],
+    ];
+    const paletteKey = pluginId + ".palette.v1";
+    let palette = "violet";
+    function applyPalette(choice) {
+        if (!palettes.some(p => p[0] === choice)) return;
+        palette = choice;
+        doc.documentElement.dataset.gcPalette = choice;
+        doc.documentElement.classList.toggle("gc-tinted", choice !== "native");
+    }
+    try {
+        const saved = window.localStorage.getItem(paletteKey);
+        if (palettes.some(p => p[0] === saved)) palette = saved;
+    } catch { /* A site can block access to the preference. */ }
+    applyPalette(palette);
+
+    function appearance() {
+        put(content, "p", "画面の配色を選びます。背景の柄は「案内」から別に切り替えられます。");
+        const group = put(content, "div", "", "gc-color-options");
+        group.setAttribute("role", "group");
+        group.setAttribute("aria-label", "配色");
+        function select(choice) {
+            applyPalette(choice);
+            for (const b of group.children) {
+                b.setAttribute("aria-pressed", String(b.dataset.swatch === palette));
+            }
+            try {
+                window.localStorage.setItem(paletteKey, choice);
+                fail("このブラウザに配色を保存しました。");
+            } catch { fail("このタブの配色を変更しました。保存はできませんでした。"); }
+        }
+        for (const [id, title, note] of palettes) {
+            const b = make(group, "", () => select(id), "gc-color-option");
+            b.dataset.swatch = id;
+            b.setAttribute("aria-pressed", String(palette === id));
+            put(b, "span", "", "gc-sample").setAttribute("aria-hidden", "true");
+            const caption = put(b, "span");
+            put(caption, "strong", title);
+            put(caption, "small", note);
+            put(b, "span", "✓", "gc-chosen").setAttribute("aria-hidden", "true");
+        }
+        put(content, "p", "配色はこのサイトを開いたブラウザごとに保存します。ほかの利用者の端末には影響しません。", "gc-note");
+    }
+
     function prepare(c, prefix) {
         if (!allowed(c) || c.id !== channel()?.id) return fail("依頼する部屋に戻ってください。");
         const editor = edit.get(c.id);
@@ -194,7 +242,9 @@ function mountWorkspace(registry, store, openGuide, logo) {
         content.replaceChildren();
         feedback.textContent = "";
         for (const t of tabs.children) t.setAttribute("aria-pressed", String(t.dataset.tab === which));
-        if (which === "assign") assign(c, items); else caseList(c, items);
+        if (which === "palette") appearance();
+        else if (which === "assign") assign(c, items);
+        else caseList(c, items);
         if (!work.open) {
             work.showModal();
             close.focus();
@@ -209,6 +259,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
         ["依頼", "assign", () => show("assign"), "plus"],
         ["案件", "cases", () => show("cases"), "inbox"],
         ["案内", "help", showGuide, "help"],
+        ["配色", "palette", () => show("palette"), "palette"],
     ];
     registry.registerChannelIntroButtonAction(
         window.React.createElement("img", {src: logo, width: 26, height: 20, alt: "", className: "gc-intro-link"}),
@@ -224,8 +275,14 @@ function mountWorkspace(registry, store, openGuide, logo) {
         put(item, "span", name);
         make(tabs, name, action, "gc-tab").dataset.tab = tab;
     }
+    const fromGuide = make(doc.createDocumentFragment(), "配色を選ぶ", () => {
+        const guide = doc.getElementById("ghostco-guide");
+        if (guide.open) guide.close();
+        show("palette");
+    }, "gc-color-guide");
+    doc.querySelector("#ghostco-guide label").before(fromGuide);
     const mobile = make(doc.createDocumentFragment(), "", () => show("cases"), "gc-pocket");
-    mobile.setAttribute("aria-label", "Ghostの案件・依頼・案内");
+    mobile.setAttribute("aria-label", "Ghostの案件・依頼・案内・配色");
     mobile.setAttribute("aria-haspopup", "dialog");
     mark(mobile, "gc-brand-icon");
     put(mobile, "span", "Ghost");
@@ -265,7 +322,9 @@ function mountWorkspace(registry, store, openGuide, logo) {
     window.addEventListener("keydown", onKey, true);
     return () => {
         observer.disconnect();
-        doc.documentElement.classList.remove("gc-enabled");
+        doc.documentElement.classList.remove("gc-enabled", "gc-tinted");
+        delete doc.documentElement.dataset.gcPalette;
+        fromGuide.remove();
         window.removeEventListener("keydown", onKey, true);
         if (work.open) work.close();
         for (const el of [work, globalNav, mobile, mobileHome, brand]) el.remove();

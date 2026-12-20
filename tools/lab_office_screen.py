@@ -235,6 +235,66 @@ async def _theme(page, mm, path):
     print("PASS guide links=6 toggle=ok escape=ok", flush=True)
 
 
+async def _palettes(page, mm, path):
+    phone = path.stem == "office-mobile"
+    if phone:
+        await page.locator("#sbrSearchFormContainer .gc-pocket").tap()
+        await page.locator('#gc-workspace button[data-tab="palette"]').tap()
+    else:
+        await page.locator("#global-header .gc-palette").click()
+    dialog = page.locator("#gc-workspace[open]")
+    if await dialog.locator(".gc-color-option").count() != 4:
+        raise _Failure("office_palette_options")
+    control = "#sbrSearchFormContainer" if phone else "#global-header"
+    target = page.locator(control)
+    await _shot(page, mm, path.with_stem(path.stem + "-colors"))
+    values = []
+    for key, color in [
+        ("mint", "rgb(35, 98, 91)"),
+        ("apricot", "rgb(145, 70, 51)"),
+        ("native", None),
+        ("violet", "rgb(71, 74, 151)"),
+    ]:
+        option = dialog.locator(f'button[data-swatch="{key}"]')
+        await option.click()
+        actual = await target.evaluate("el=>getComputedStyle(el).backgroundColor")
+        values.append(actual)
+        if (
+            color
+            and actual != color
+            or await option.get_attribute("aria-pressed") != "true"
+            or await dialog.locator('[data-swatch][aria-pressed="true"]').count() != 1
+            or "保存しました" not in await dialog.locator("[role=status]").inner_text()
+            or await dialog.evaluate("n=>n.scrollWidth>n.clientWidth+1")
+            or await page.locator("html").evaluate("n=>n.classList.contains('gc-tinted')")
+            != (key != "native")
+        ):
+            print(f"Palette check {key} {actual}", flush=True)
+            raise _Failure("office_palette")
+        if key in ("mint", "apricot", "native"):
+            await dialog.locator(".gc-dismiss").click()
+            await _shot(page, mm, path.with_stem(path.stem + "-" + key))
+            if phone:
+                await page.locator("#sbrSearchFormContainer .gc-pocket").tap()
+                await page.locator('#gc-workspace button[data-tab="palette"]').tap()
+            else:
+                await page.locator("#global-header .gc-palette").click()
+            if (
+                await dialog.locator("[data-swatch][aria-pressed=true]").get_attribute(
+                    "data-swatch"
+                )
+                != key
+            ):
+                raise _Failure("office_palette_reopen")
+    if len(set(values)) != 4 or await page.evaluate(
+        "document.getElementById('ghostco-wallpaper').disabled"
+    ):
+        raise _Failure("office_palette_independence")
+    await dialog.locator('[data-swatch="mint"]').click()
+    await dialog.locator(".gc-dismiss").click()
+    print(f"PASS {path.stem} all four palettes {values}", flush=True)
+
+
 async def _workspace(page, mm, targets, path):
     phone = path.stem == "office-mobile"
     guest = path.stem == "office-guest"
@@ -365,6 +425,21 @@ async def _workspace(page, mm, targets, path):
     print("PASS native product menu and search still open", flush=True)
     intro = page.locator("#channelIntro .action-button:has(.gc-intro-link):visible").first
     if await intro.is_visible():
+        values = await page.evaluate("""()=> Array.from(document.querySelectorAll(
+            "#channelIntro .action-button:has(.gc-intro-link), #introTextInvite"
+        )).map(b=>{
+            const rect=b.getBoundingClientRect(), css=getComputedStyle(b);
+            const r=new Range();r.selectNodeContents(b);
+            const text=r.getBoundingClientRect();
+            return [Math.round(rect.width), Math.round(text.width),
+                    Math.round(rect.height),Math.round(text.height),css.color,css.backgroundColor];
+        })""")
+        print("Intro geometry", values, flush=True)
+        if any(
+            width < text_width or height < text_height or fg == bg
+            for width, text_width, height, text_height, fg, bg in values
+        ):
+            raise _Failure("office_intro_clipped")
         await intro.click()
         await page.locator("#ghostco-guide[open]").wait_for()
         await page.keyboard.press("Escape")
@@ -542,8 +617,12 @@ async def _view(page, mm, targets, path, metrics):
             raise _Failure("office_layout")
         await _theme(page, mm, path)
         await _workspace(page, mm, targets, path)
+        await _palettes(page, mm, path)
         private = True
         await _private_link(page, mm, targets, path)
+        if await page.locator("html").get_attribute("data-gc-palette") != "mint":
+            raise _Failure("office_palette_persistence")
+        print("PASS chosen palette survives private permalink reload", flush=True)
     except (Exception, asyncio.CancelledError):
         if private:
             with suppress(Exception):
