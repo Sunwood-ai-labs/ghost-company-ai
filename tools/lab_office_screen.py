@@ -1309,11 +1309,25 @@ async def _english_room(page, mm, targets, path, sample):
         await mm.api(f"/users/{mm.owner}/patch", {"locale": "ja"}, method="PUT")
 
 
-async def _run(mm, channel, root, output, metrics, speakers):
-    if os.getenv("GHOSTCO_BROWSER_CHANNEL") != "chrome":
-        raise _Failure("office_chrome")
-    targets = await _posts(mm, channel, root, speakers)
-    sample = await _diagram_sample(mm) if speakers else None
+async def lab_chrome(pw):
+    return await pw.chromium.launch(
+        channel="chrome",
+        chromium_sandbox=True,
+        timeout=15000,
+        args=[
+            "--disable-background-networking",
+            "--disable-quic",
+            "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+            "--proxy-server=http://127.0.0.1:1",
+            "--proxy-bypass-list=127.0.0.1",
+        ],
+    )
+
+
+async def lab_session(mm, context, *, guest=False):
+    if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", mm.site):
+        raise _Failure("office_origin")
+    uid, token = (mm.third, mm.other) if guest else (mm.owner, mm.admin)
 
     async def local(route):
         if route.request.url.startswith(mm.site + "/"):
@@ -1327,27 +1341,44 @@ async def _run(mm, channel, root, output, metrics, speakers):
         else:
             await ws.close()
 
+    # A new isolated Chrome profile defaults to asking about
+    # notifications. Deny them for this disposable origin only.
+    await context.grant_permissions([], origin=mm.site)
+    await context.route("**/*", local)
+    await context.route_web_socket("**/*", socket)
+    await context.add_cookies(
+        [
+            {
+                "url": mm.site,
+                "name": "MMAUTHTOKEN",
+                "value": token,
+                "httpOnly": True,
+            },
+            {"url": mm.site, "name": "MMUSERID", "value": uid},
+            *(
+                [{"url": mm.site, "name": "MMCSRF", "value": mm.csrf[uid]}]
+                if uid in mm.csrf
+                else []
+            ),
+        ]
+    )
+
+
+async def _run(mm, channel, root, output, metrics, speakers):
+    if os.getenv("GHOSTCO_BROWSER_CHANNEL") != "chrome":
+        raise _Failure("office_chrome")
+    targets = await _posts(mm, channel, root, speakers)
+    sample = await _diagram_sample(mm) if speakers else None
+
     errors = []
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(
-            channel="chrome",
-            chromium_sandbox=True,
-            timeout=15000,
-            args=[
-                "--disable-background-networking",
-                "--disable-quic",
-                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
-                "--proxy-server=http://127.0.0.1:1",
-                "--proxy-bypass-list=127.0.0.1",
-            ],
-        )
+        browser = await lab_chrome(pw)
         try:
             for name, width, height in (
                 ("desktop", 1440, 1080),
                 ("mobile", 390, 844),
                 ("guest", 1220, 940),
             ):
-                uid, token = (mm.third, mm.other) if name == "guest" else (mm.owner, mm.admin)
                 context = await browser.new_context(
                     viewport={"width": width, "height": height},
                     device_scale_factor=3 if width < 500 else 2,
@@ -1356,27 +1387,7 @@ async def _run(mm, channel, root, output, metrics, speakers):
                     service_workers="block",
                 )
                 try:
-                    # A new isolated Chrome profile defaults to asking about
-                    # notifications. Deny them for this disposable origin only.
-                    await context.grant_permissions([], origin=mm.site)
-                    await context.route("**/*", local)
-                    await context.route_web_socket("**/*", socket)
-                    await context.add_cookies(
-                        [
-                            {
-                                "url": mm.site,
-                                "name": "MMAUTHTOKEN",
-                                "value": token,
-                                "httpOnly": True,
-                            },
-                            {"url": mm.site, "name": "MMUSERID", "value": uid},
-                            *(
-                                [{"url": mm.site, "name": "MMCSRF", "value": mm.csrf[uid]}]
-                                if uid in mm.csrf
-                                else []
-                            ),
-                        ]
-                    )
+                    await lab_session(mm, context, guest=name == "guest")
                     page = await context.new_page()
                     rows = metrics[name] = []
                     async with asyncio.timeout(60):
