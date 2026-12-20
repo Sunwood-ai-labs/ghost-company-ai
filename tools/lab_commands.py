@@ -83,6 +83,58 @@ async def _capture(mm, page, path):
     require(path.stat().st_size > 0)
 
 
+async def _style_changes(mm, page, root):
+    """Read the same live post through each color mode, then remove the plugin."""
+    from ghostco.plugin import ID
+
+    body = page.locator(f'{_MAIN} [id="postMessageText_{root}"]')
+    command = body.locator("strong.gc-chat-command")
+    await page.locator("#global-header .gc-palette").click()
+    dialog = page.locator("#gc-workspace[open]")
+    colors = set()
+    for key in ("native", "mint", "apricot", "violet", "pastel"):
+        await dialog.locator(f'[data-swatch="{key}"]').click()
+        await expect(page.locator("html")).to_have_attribute("data-gc-palette", key)
+        await expect(command).to_have_text("!members")
+        colors.add(await command.evaluate("el => getComputedStyle(el).backgroundColor"))
+    require(len(colors) == 5)
+    await page.keyboard.press("Escape")
+    await expect(dialog).to_be_hidden()
+    try:
+        await page.emulate_media(forced_colors="active")
+        await expect(command).to_have_css("outline-style", "solid")
+        await expect(command).to_be_visible()
+    finally:
+        await page.emulate_media(forced_colors="none")
+
+    text = "!ask " + ("展示会で必要な備品を担当ごとに教えてください。" * 7)
+    follow = await mm.post(text, root=root, channel=(await mm.api(f"/posts/{root}"))["channel_id"])
+    pid = follow["id"]
+    await _check(page, _THREAD, pid, text, "!ask")
+    long_body = page.locator(f'{_THREAD} [id="rhsPostMessageText_{pid}"]')
+    selected = await long_body.evaluate("""el => {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(el.querySelector('p') || el);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        const value = selection.toString();
+        selection.removeAllRanges();
+        return el.scrollWidth <= el.clientWidth + 1 ? value : null;
+    }""")
+    require(selected == text and (await mm.api(f"/posts/{pid}"))["message"] == text)
+    await mm.api(f"/plugins/{ID}/disable", method="POST")
+    try:
+        await expect(page.locator("#ghostco-wallpaper")).to_have_count(0, timeout=12000)
+        await expect(page.locator(".gc-channel-icon, .gc-chat-command")).to_have_count(0)
+        await expect(page.locator("#sidebarItem_lab-office i.icon-lock-outline")).to_be_visible()
+        await expect(page.locator("#sidebarItem_town-square i.icon-globe")).to_be_visible()
+        await expect(body).to_have_text("!members")
+    finally:
+        await mm.api(f"/plugins/{ID}/enable", method="POST")
+    print("PASS command palettes, forced colors, long selection and plugin removal", flush=True)
+
+
 async def _run(mm, page, channel, output):
     """Use a fresh private Lab channel with bots stopped and an open desktop channel page."""
     async with asyncio.timeout(60):
@@ -121,6 +173,7 @@ async def _run(mm, page, channel, output):
         for pid, text, command in replies[:2]:
             await _check(page, _THREAD, pid, text, command)
         await _capture(mm, page, output / "office-commands-desktop-thread.png")
+        await _style_changes(mm, page, root)
         for pid, text, _cmd in replies[:2]:
             require((await mm.api(f"/posts/{pid}"))["message"] == text)
         print(

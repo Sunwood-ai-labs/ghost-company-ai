@@ -37,6 +37,16 @@ async def prepare(mm, team):
         "/channels", {"team_id": team, "type": "O", "name": "lab-room", "display_name": "資料室"}
     )
     require(room["type"] == "O" and room["team_id"] == team)
+    extended = await mm.api(
+        "/channels",
+        {
+            "team_id": team,
+            "type": "P",
+            "name": "lab-dev",
+            "display_name": "開発室・展示会の搬入手順と次回の顧客説明会に向けた準備",
+        },
+    )
+    require(extended["type"] == "P" and extended["team_id"] == team)
     post = await mm.post("今日はどの部屋で打ち合わせですか？", channel=mm.dm)
     require(post["user_id"] == mm.owner and post["channel_id"] == mm.dm)
 
@@ -146,6 +156,23 @@ async def _icons(page, forced):
             )
 
 
+async def _long_name(page):
+    row = _link(page, "lab-dev")
+    await expect(row).to_contain_text("展示会の搬入手順")
+    await expect(row.locator("i.icon-lock-outline")).to_be_visible()
+    await expect(row.locator("svg[data-kind=dev]")).to_be_visible()
+    require(
+        await row.evaluate("""el => {
+        const frame = el.getBoundingClientRect();
+        const lock = el.querySelector('i.icon-lock-outline').getBoundingClientRect();
+        const purpose = el.querySelector('.gc-channel-icon').getBoundingClientRect();
+        return lock.width > 0 && purpose.width >= 17 && lock.right <= purpose.left + 1 &&
+            frame.right >= purpose.right + 40 && frame.left <= lock.left &&
+            el.scrollWidth <= el.clientWidth + 1;
+    }""")
+    )
+
+
 async def _capture(mm, page, output, phone):
     require(page.url == mm.site + _BASE + "lab-office")
     require(
@@ -169,6 +196,7 @@ async def exercise(mm, page, channel, output, *, phone=False):
             await expect(page.locator("#gc-workspace")).to_be_hidden()
         await _open(page, phone)
         await _icons(page, False)
+        await _long_name(page)
         dm = await _dm(page)
         await _capture(mm, page, output, phone)
         if not phone:
