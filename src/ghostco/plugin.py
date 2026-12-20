@@ -18,9 +18,13 @@ def bundle() -> bytes:
     css = root.joinpath("theme.css").read_text("utf-8")
     image = base64.b64encode(root.joinpath("ghost-office.png").read_bytes()).decode("ascii")
     js = root.joinpath("plugin.js").read_text("utf-8")
-    workspace = root.joinpath("workspace.js").read_text("utf-8")
+    workspace = "\n".join(
+        root.joinpath(name).read_text("utf-8")
+        for name in ("workspace.js", "skills.js", "portal.js")
+    )
     menu = root.joinpath("menu.css").read_text("utf-8")
     skin = root.joinpath("workspace.css").read_text("utf-8")
+    skin += "\n" + root.joinpath("portal.css").read_text("utf-8")
     logo = base64.b64encode(root.joinpath("ghost-company.svg").read_bytes()).decode("ascii")
     source = (
         js.replace("__GHOST_ID__", json.dumps(ID))
