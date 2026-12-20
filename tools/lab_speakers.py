@@ -47,18 +47,65 @@ class FakeBrowser:
         return FINDING
 
 
+async def human_badges():
+    """Two human profiles for the throwaway server only. Never upload to a real account."""
+    from playwright.async_api import async_playwright
+
+    async with asyncio.timeout(35), async_playwright() as pw:
+        browser = await pw.chromium.launch(
+            channel=os.getenv("GHOSTCO_BROWSER_CHANNEL") or None, timeout=13000
+        )
+        try:
+            page = await browser.new_page(
+                viewport={"width": 256, "height": 256}, offline=True, service_workers="block"
+            )
+            badges = {}
+            for name, fill, hair, shirt, emblem in (
+                (
+                    "ceo",
+                    "#ffda92",
+                    "#373769",
+                    "#5354af",
+                    '<path d="M63 52 46 8 93 30 126 2 161 30 209 8 191 52Z" fill="#fff7cd" stroke="#373769" stroke-linejoin="round" stroke-width="8"/>',
+                ),
+                ("observer", "#cdeedb", "#75514e", "#287463", ""),
+            ):
+                svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">
+                <rect width="256" height="256" fill="{fill}"/>
+                <path d="M21 256Q28 181 128 181T235 256" fill="{shirt}"/>
+                <path d="M90 180 128 231 166 180" fill="white"/>
+                <circle cx="128" cy="112" r="83" fill="{hair}"/>
+                <circle cx="128" cy="125" r="67" fill="#ffdfc9"/>
+                <path d="M51 117Q49 43 132 43Q205 43 204 116Q158 107 133 76Q107 113 51 117" fill="{hair}"/>
+                <g stroke="#342e57" fill="none" stroke-width="11" stroke-linecap="round">
+                <path d="M100 126V136 M156 126V136 M114 157Q128 170 142 157"/></g>
+                {emblem}</svg>"""
+                await page.set_content('<!doctype html><body style="margin:0">' + svg, timeout=2500)
+                badges[name] = await page.screenshot(type="png", timeout=2500)
+            return badges
+        finally:
+            await browser.close()
+
+
 async def set_lab_avatars(mm, speakers):
     """Only the isolated fixture may upload the images. Production CLI only exports."""
     require(re.fullmatch(r"http://127\.0\.0\.1:[1-9]\d{0,4}", mm.site))
     require(str(mm.client.base_url).rstrip("/") == mm.site)
-    require((await mm.api("/users/me"))["username"] == "labowner")
+    require((await mm.api("/users/me"))["username"] == "ceo")
     images = await render()
+    images.update(await human_badges())
     headers = {"Authorization": "Bearer " + mm.admin}
     saved = set()
-    for role, uid in {"coordinator": mm.bot, **speakers}.items():
+    for role, uid in {
+        "coordinator": mm.bot,
+        **speakers,
+        "ceo": mm.owner,
+        "observer": mm.third,
+    }.items():
         profile = await mm.api("/users/" + uid)
-        name = "rin" if uid == mm.bot else HANDLES[role]
-        require(profile["username"] == name and profile["is_bot"])
+        human = role in ("ceo", "observer")
+        name = role if human else ("rin" if uid == mm.bot else HANDLES[role])
+        require(profile["username"] == name and bool(profile.get("is_bot")) != human)
         path = f"/api/v4/users/{uid}/image"
         response = await mm.client.post(
             path,
@@ -69,8 +116,8 @@ async def set_lab_avatars(mm, speakers):
         result = await mm.client.get(path, headers=headers)
         require(result.is_success and result.content.startswith(b"\x89PNG\r\n\x1a\n"))
         saved.add(result.content)
-    require(len(saved) == 4)
-    print("PASS four distinct avatars on disposable bot accounts", flush=True)
+    require(len(saved) == 6)
+    print("PASS six distinct avatars on four disposable bots, CEO and observer", flush=True)
 
 
 async def request_review(mm, channel, root, topic, refs, diff):

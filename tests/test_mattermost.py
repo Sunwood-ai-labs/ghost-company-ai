@@ -71,6 +71,26 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             self.sent, [{"channel_id": CHANNEL, "root_id": ROOT, "message": "```\n答え\n```"}]
         )
 
+    async def test_rich_report_preserves_fallback_and_never_formats_votes(self):
+        report = "# 観測\n**確認**\n```mermaid\ngraph LR\nA-->B\n```"
+        text = "DONE　J-" + "1" * 32 + "\nDev　" + report
+        await self.mm.send(CHANNEL, ROOT, text, report=report)
+        self.assertEqual(self.sent[-1]["message"], format_message(text))
+        self.assertEqual(
+            self.sent[-1]["props"], {"ghostco_report": report, "ghostco_reader": OWNER}
+        )
+        await self.mm.send(CHANNEL, ROOT, "承認待ち\n!approve 12345678", approval=True)
+        self.assertNotIn("props", self.sent[-1])
+        for msg, raw, vote in (
+            (text, "別の報告", False),
+            (text, report, True),
+            (text.replace("DONE", "FAILED"), report, False),
+            (text + "\n!approve 12345678", report + "\n!approve 12345678", False),
+        ):
+            with self.subTest(msg=msg, vote=vote), self.assertRaises(ValueError):
+                await self.mm.send(CHANNEL, ROOT, msg, approval=vote, report=raw)
+        self.assertEqual(len(self.sent), 2)
+
     async def test_rejected_events(self):
         await self.mm._login()
         for change in (

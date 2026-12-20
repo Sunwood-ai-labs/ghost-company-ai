@@ -1,6 +1,7 @@
-"""The Web App plugin is a reproducible two-file bundle with no server executable."""
+"""The Web App plugin is a reproducible web bundle with no server executable."""
 
 import base64
+import hashlib
 import io
 import json
 import tarfile
@@ -15,7 +16,14 @@ def test_manifest_and_site_scoped_script():
     data = bundle()
     assert data == bundle()
     with tarfile.open(mode="r:gz", fileobj=io.BytesIO(data)) as tar:
-        assert tar.getnames() == [ID + "/plugin.json", ID + "/webapp/dist/main.js"]
+        frame = tar.extractfile(tar.getnames()[-1]).read()
+        filename = "diagram-" + hashlib.sha256(frame).hexdigest()[:24] + ".html"
+        assert tar.getnames() == [
+            ID + "/plugin.json",
+            ID + "/webapp/dist/main.js",
+            ID + "/webapp/dist/" + filename,
+        ]
+        assert b"Content-Security-Policy" in frame and b"connect-src 'none'" in frame
         manifest = json.load(tar.extractfile(ID + "/plugin.json"))
         assert manifest["id"] == ID and "server" not in manifest
         script = tar.extractfile(ID + "/" + manifest["webapp"]["bundle_path"]).read().decode()
@@ -28,6 +36,7 @@ def test_manifest_and_site_scoped_script():
             in script
         )
         assert "__GHOST_" not in script
+        assert filename in script and "srcDoc" not in script
         assert "registerPostEditorActionComponent" in script
         assert "searchFormContainer" in script
         assert "sbrSearchFormContainer" in script

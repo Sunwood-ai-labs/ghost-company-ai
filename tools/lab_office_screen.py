@@ -27,7 +27,7 @@ async def _posts(mm, channel, root, speakers):
     ):
         raise _Failure("office_target")
     owner = await mm.api("/users/me")
-    if owner["id"] != mm.owner or owner["username"] != "labowner":
+    if owner["id"] != mm.owner or owner["username"] != "ceo":
         raise _Failure("office_owner")
     if speakers:
         meta = await mm.api(f"/channels/{channel}")
@@ -243,7 +243,14 @@ async def _palettes(page, mm, path):
     else:
         await page.locator("#global-header .gc-palette").click()
     dialog = page.locator("#gc-workspace[open]")
-    if await dialog.locator(".gc-color-option").count() != 4:
+    if (
+        await dialog.locator(".gc-color-option").count() != 5
+        or await dialog.locator(".gc-color-option").first.get_attribute("data-swatch") != "pastel"
+        or await dialog.locator('.gc-color-option[aria-pressed="true"]').get_attribute(
+            "data-swatch"
+        )
+        != "pastel"
+    ):
         raise _Failure("office_palette_options")
     control = "#sbrSearchFormContainer" if phone else "#global-header"
     target = page.locator(control)
@@ -254,6 +261,7 @@ async def _palettes(page, mm, path):
         ("apricot", "rgb(145, 70, 51)"),
         ("native", None),
         ("violet", "rgb(71, 74, 151)"),
+        ("pastel", "rgb(254, 247, 237)"),
     ]:
         option = dialog.locator(f'button[data-swatch="{key}"]')
         await option.click()
@@ -271,7 +279,7 @@ async def _palettes(page, mm, path):
         ):
             print(f"Palette check {key} {actual}", flush=True)
             raise _Failure("office_palette")
-        if key in ("mint", "apricot", "native"):
+        if key in ("mint", "apricot", "native", "violet"):
             await dialog.locator(".gc-dismiss").click()
             await _shot(page, mm, path.with_stem(path.stem + "-" + key))
             if phone:
@@ -286,13 +294,81 @@ async def _palettes(page, mm, path):
                 != key
             ):
                 raise _Failure("office_palette_reopen")
-    if len(set(values)) != 4 or await page.evaluate(
+    if len(set(values)) != 5 or await page.evaluate(
         "document.getElementById('ghostco-wallpaper').disabled"
     ):
         raise _Failure("office_palette_independence")
     await dialog.locator('[data-swatch="mint"]').click()
     await dialog.locator(".gc-dismiss").click()
-    print(f"PASS {path.stem} all four palettes {values}", flush=True)
+    print(f"PASS {path.stem} all five palettes {values}", flush=True)
+
+
+async def _brand(page, mm, path):
+    values = await page.evaluate("""async () => {
+        const active = document.documentElement.classList.contains("gc-channel-art");
+        const intro = document.querySelector("#channelIntro");
+        const header = document.querySelector("#channel-header .channel-header__title");
+        const icon = document.querySelector('.post--system .post__img .icon:has(svg[viewBox="0 0 500 500"])');
+        const icons = [...document.querySelectorAll('link[rel="icon"][sizes]')];
+        const painted = el => !!el && getComputedStyle(el,"::before").backgroundImage.includes("data:image/");
+        const badges = icons.map(el => el.dataset.gcBadge || (el.getAttribute("href")||"").slice(-28).replace(/[a-f0-9]{8,}/gi,"_"));
+        const svg = document.querySelector('.post--system svg');
+        const channelArt = intro && getComputedStyle(intro,"::before");
+        const title = document.querySelector("#channelHeaderTitle");
+        const area = title?.getBoundingClientRect();
+        return [active, !!intro, painted(intro), painted(header),
+            !!icon && getComputedStyle(icon).backgroundImage.includes("data:image/"),
+            badges, svg?.getAttribute("viewBox"),svg?.parentElement.className?.toString().slice(0,44),
+            channelArt?.width, channelArt?.height, area?.width || 0,
+            [...document.querySelectorAll("#channelIntro svg")].map(s => s.parentElement.className?.toString().slice(0,44)).slice(0,3)];
+    }""")
+    print(f"Brand {path.stem} {values}", flush=True)
+    if (
+        not values[0]
+        or not values[5]
+        or not all(b in ("default", "unread", "mentions") for b in values[5])
+    ):
+        raise _Failure("office_system_identity")
+    await _shot(page, mm, path.with_stem(path.stem + "-identity"))
+    if not values[2] or not values[3] or not values[4] or values[10] < 12:
+        raise _Failure("office_brand_layout")
+    size = await page.evaluate("""async () => {
+        const art = getComputedStyle(document.querySelector("#channelIntro"),"::before");
+        const el = new Image();
+        el.src = art.backgroundImage.slice(5,-2);
+        await el.decode();
+        const tablet = document.createElement("canvas");
+        tablet.width=90; tablet.height=30;
+        const ctx = tablet.getContext("2d");
+        ctx.drawImage(el,0,0,90,30);
+        const alpha = ctx.getImageData(0,0,90,30).data.filter((v,i) => i%4 === 3 && v<4);
+        return [el.naturalWidth, el.naturalHeight, Math.round(100*alpha.length/2700),
+          Math.round(parseFloat(art.width)), Math.round(parseFloat(art.height))];
+    }""")
+    print("Channel art", path.stem, size, flush=True)
+    if (
+        size[:2] != [2172, 724]
+        or not 20 < size[2] < 65
+        or size[3] < 280
+        or abs(size[3] - 3 * size[4]) > 2
+    ):
+        raise _Failure("office_transparent_art")
+    if path.stem == "office-desktop":
+        colors = await page.evaluate("""() => {
+            const style = s => {const n=document.querySelector(s);return n?getComputedStyle(n):{};};
+            return [style("#SidebarContainer").backgroundColor,
+             style("#global-header .gc-wordmark").color,
+             style("#global-header #searchFormContainer").color,
+             style("#SidebarContainer .SidebarChannel.active .SidebarLink").color,
+             style("#SidebarContainer .sidebarHeaderContainer").color];
+        }""")
+        print("Pastel", colors, flush=True)
+        if (
+            colors[0] != "rgb(240, 235, 255)"
+            or not all(colors)
+            or "rgb(255, 255, 255)" in colors[1:]
+        ):
+            raise _Failure("office_soft_colors")
 
 
 async def _choose_skill(dialog):
@@ -314,6 +390,15 @@ async def _company(page, mm, path, dialog, guest):
         raise _Failure("office_directory")
     if not guest:
         await _shot(page, mm, path.with_stem(path.stem + "-home"))
+    await dialog.locator('[data-go="structure"]').click()
+    if (
+        await dialog.locator(".gc-org li").count() != 5
+        or "社長（人間）" not in await dialog.inner_text()
+    ):
+        raise _Failure("office_roles")
+    if not guest:
+        await _shot(page, mm, path.with_stem(path.stem + "-roles"))
+    await dialog.locator('[data-tab="home"]').click()
     await _choose_skill(dialog)
     if guest and await dialog.locator("[data-insert]").count():
         raise _Failure("office_guest_skill")
@@ -379,7 +464,7 @@ async def _workspace(page, mm, targets, path):
             or await page.locator("#global-header").evaluate(
                 "n => getComputedStyle(n).backgroundColor"
             )
-            != "rgb(71, 74, 151)"
+            != "rgb(254, 247, 237)"
         ):
             raise _Failure("office_header")
         await nav.locator(".gc-home").click()
@@ -581,6 +666,139 @@ async def _private_link(page, mm, targets, path):
     print(f"PASS {path.stem} exact DM reply from room, private diff visible", flush=True)
 
 
+async def _diagram_sample(mm):
+    # A third participant in the temporary group. No coordinator credentials or instructions.
+    post = await mm.post(
+        "## リリースの確認\n**担当の流れ** と部品の接続を確認します。\n\n"
+        "| 担当 | 役割 |\n| --- | --- |\n| シオリ | 調査 |\n| ミオ | 検査 |\n\n"
+        "```mermaid\nflowchart TD\nA[シオリの調査] --> B[タクミの修正]\nB --> C[ミオの検査]\n```\n\n"
+        "```sysml\npackage Office {\n  part def Sensor;\n  part def Controller;\n"
+        "  part sensor : Sensor;\n  part control : Controller;\n  connect sensor to control;\n}\n```",
+        channel=mm.group,
+        token=mm.other,
+    )
+    if post["user_id"] != mm.third or post["channel_id"] != mm.group:
+        raise _Failure("unexpected_figure_channel")
+    return post["id"]
+
+
+async def _figures(page, mm, target, path):
+    policy_hits = []
+    page.on(
+        "console", lambda m: policy_hits.append(1) if "Content Security Policy" in m.text else None
+    )
+    try:
+        await _render_figures(page, mm, target, path)
+    except (BrowserError, TimeoutError, _Failure):
+        with suppress(Exception):
+            print(
+                "Diagram diagnostics",
+                path.stem,
+                len(policy_hits),
+                await page.evaluate("""() => [
+                document.body.innerText.includes("リリースの確認"),
+                ...[".gc-rich", ".gc-figure", ".gc-figure iframe", ".gc-figure [role=status]",
+                    ".gc-bar", ".post-message__text pre", ".gc-rich strong"].map(s=>document.querySelectorAll(s).length),
+                Array.from(document.querySelectorAll(".gc-figure iframe")).map(f=>f.offsetHeight),
+            ]"""),
+                flush=True,
+            )
+            await _shot(page, mm, path.with_stem(path.stem + "-diagram-error"))
+        raise
+
+
+async def _render_figures(page, mm, target, path):
+    response = await page.goto(
+        f"{mm.site}/labteam/pl/{target}", wait_until="domcontentloaded", timeout=15000
+    )
+    policy = (await response.header_value("content-security-policy")) or ""
+    print(
+        "Diagram policy",
+        bool(policy),
+        "script-src" in policy,
+        "'unsafe-inline'" in policy,
+        flush=True,
+    )
+    block = page.locator(".gc-rich").filter(has_text="リリースの確認").first
+    await block.wait_for(timeout=15000)
+    print("Diagram post formatted", flush=True)
+    if not await block.locator("strong").count() or await block.locator("tbody tr").count() != 2:
+        raise _Failure("office_formatted_answer")
+    for lang, expected in (("mermaid", "ミオの検査"), ("sysml", "Sensor")):
+        figure = block.locator(f'figure[data-language="{lang}"]')
+        svg = figure.frame_locator("iframe").locator("svg").first
+        print("Diagram checking", lang, flush=True)
+        await svg.wait_for(timeout=11500)
+        if expected not in await svg.text_content():
+            raise _Failure("office_figure_label")
+        if not await figure.evaluate("""el => {
+            const frame = el.querySelector("iframe");
+            return frame.sandbox.value === "allow-scripts" && el.offsetWidth > 150 &&
+              el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 2;
+        }"""):
+            raise _Failure("office_figure_width")
+        # A long post belongs to Mattermost's native Show more control.
+        if lang == "sysml":
+            more = block.locator(
+                "xpath=ancestor::*[contains(@class,'post-message--collapsed')][1]"
+            ).locator("#showMoreButton")
+            if await more.count():
+                await more.click(timeout=4000)
+        # Let the host finish measuring both attachments after the permalink jump.
+        await figure.scroll_into_view_if_needed(timeout=3500)
+        coverage = await figure.evaluate("""async el => {
+            const paint = () => new Promise(r => requestAnimationFrame(r));
+            await document.fonts.ready;
+            await paint(); await paint();
+            el.scrollIntoView({block:"center", behavior:"instant"});
+            await paint(); await paint();
+            const box = el.getBoundingClientRect();
+            const x = box.left + box.width / 2;
+            return [Math.round(box.top),Math.round(box.bottom),innerHeight,
+                [box.top+7,box.bottom-7].every(y=>el.contains(document.elementFromPoint(x,y)))];
+        }""")
+        print("Diagram viewport", path.stem, lang, coverage, flush=True)
+        if not coverage[3]:
+            raise _Failure("office_figure_obscured")
+        await _shot(page, mm, path.with_stem(path.stem + "-" + lang))
+        await figure.get_by_role("button", name="原文を表示").click()
+        source = await figure.locator("pre").inner_text()
+        if ("connect sensor" if lang == "sysml" else "flowchart TD") not in source:
+            raise _Failure("office_figure_source")
+        await figure.get_by_role("button", name="図を表示").click()
+        await svg.wait_for()
+    print(f"PASS {path.stem} table, two sandboxed figures, source and back", flush=True)
+
+
+async def _channel_start(page, mm, targets, path):
+    """Leave the thread for the actual room and verify the narrow channel introduction."""
+    channel = (await mm.api(f"/posts/{targets[0][0]}"))["channel_id"]
+    room = await mm.api(f"/channels/{channel}", token=mm.token)
+    if not re.fullmatch(r"[a-z0-9-]+", room["name"]):
+        raise _Failure("office_channel_name")
+    await page.goto(
+        f"{mm.site}/labteam/channels/{room['name']}", wait_until="domcontentloaded", timeout=15000
+    )
+    await page.locator("#navbar .gc-pocket").tap(timeout=9000)
+    dialog = page.locator("#gc-workspace[open]")
+    await dialog.locator('[data-tab="palette"]').tap()
+    await dialog.locator('[data-swatch="pastel"]').tap()
+    await dialog.locator(".gc-dismiss").tap()
+    intro = page.locator("#channelIntro")
+    await intro.wait_for(state="visible", timeout=7000)
+    await intro.evaluate("el=>el.scrollIntoView({block:'start',behavior:'instant'})")
+    await page.evaluate(
+        "new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))"
+    )
+    await _shot(page, mm, path.with_stem(path.stem + "-channel"))
+    if not await intro.evaluate("""el=>{
+        const b=el.getBoundingClientRect(), y=b.top + parseFloat(getComputedStyle(el, "::before").height)/2;
+        return b.left>=-1 && b.right<=innerWidth+1 && el.contains(document.elementFromPoint(innerWidth/2,y));
+    }"""):
+        raise _Failure("office_mobile_channel_obscured")
+    print("PASS phone room header, palette and illustration visible together", flush=True)
+
+
 async def _view(page, mm, targets, path, metrics):
     private = False
     page.set_default_timeout(5000)
@@ -673,19 +891,26 @@ async def _view(page, mm, targets, path, metrics):
             row = await post.evaluate(_MEASURE, word)
             metrics.append(row)
             dest = path if index == 0 else path.with_stem(f"{path.stem}-{index}")
-            await _shot(page, mm, dest)
+            # Each post is measured. Save the parent and final reply, plus any clipped row.
+            if index in (0, len(targets) - 1) or not row[0] or row[1] < 12 or max(row[2:]) > 2:
+                await _shot(page, mm, dest)
             if not row[0] or row[1] < 12 or max(row[2:]) > 2:
                 failed = True
         if failed:
             raise _Failure("office_layout")
         await _theme(page, mm, path)
+        await _brand(page, mm, path)
         await _workspace(page, mm, targets, path)
         await _palettes(page, mm, path)
         private = True
         await _private_link(page, mm, targets, path)
         if await page.locator("html").get_attribute("data-gc-palette") != "mint":
             raise _Failure("office_palette_persistence")
+        if await page.locator("html.gc-channel-art").count():
+            raise _Failure("office_room_banner_in_dm")
         print("PASS chosen palette survives private permalink reload", flush=True)
+        if path.stem == "office-mobile":
+            await _channel_start(page, mm, targets, path)
     except (Exception, asyncio.CancelledError):
         if private:
             with suppress(Exception):
@@ -731,6 +956,7 @@ async def _run(mm, channel, root, output, metrics, speakers):
     if os.getenv("GHOSTCO_BROWSER_CHANNEL") != "chrome":
         raise _Failure("office_chrome")
     targets = await _posts(mm, channel, root, speakers)
+    sample = await _diagram_sample(mm) if speakers else None
 
     async def local(route):
         if route.request.url.startswith(mm.site + "/"):
@@ -792,6 +1018,9 @@ async def _run(mm, channel, root, output, metrics, speakers):
                         await _view(page, mm, targets, output / f"office-{name}.png", rows)
                     if name == "guest":
                         continue
+                    if sample:
+                        async with asyncio.timeout(40):
+                            await _figures(page, mm, sample, output / f"office-{name}.png")
                     print(
                         f"PASS {name} {width}x{height} targets={len(rows)} min_font={min(row[1] for row in rows)} max_overflow={max(max(row[2:]) for row in rows)}",
                         flush=True,
@@ -817,7 +1046,7 @@ async def capture(
     metrics = {}
     try:
         output.mkdir(parents=True, exist_ok=True)
-        async with asyncio.timeout(190):
+        async with asyncio.timeout(260):
             await _run(mm, channel, root, output, metrics, speakers or {})
     except _Failure as exc:
         raise RuntimeError(str(exc)) from None

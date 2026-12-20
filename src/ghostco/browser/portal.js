@@ -26,6 +26,7 @@ function companyPages({content, put, make, show, items, c, team, canDraft, inser
         }
         route("skills","スキル","担当やキーワードで手順を探す");
         route("assign","社員と依頼",team[0]+"が受付、担当を指名");
+        route("structure","組織図","社長と4人の役割・承認権限");
         route("cases","案件と承認","進捗と依頼主のDMを開く");
         route("palette","配色","パステルなど5つのテーマ");
         route("settings","設定と共有","背景、ブラウザ、資料の共有");
@@ -100,5 +101,22 @@ function companyPages({content, put, make, show, items, c, team, canDraft, inser
             ["開発タスク一覧","blob/develop/docs/tasks.md"],["未完了のIssue","issues"],["マイルストーン","milestones"],
             ["検証の記録","blob/develop/docs/verification.md"]]) link(list,title+" ↗",path);
     }
-    return {home, skills:library, settings, development};
+    function structure() {
+        heading("組織図","社長が仕事を決め、4人のAIが分担します。");
+        const chart=put(content,"ol","","gc-org");
+        for (const [title,text] of [
+            ["社長（人間）","指示、開発と検査それぞれの実行承認、修正案の採否を決めます。"],
+            [team[0]+"（受付）","依頼を振り分け、社長のDMに承認依頼と結果を届けます。"],
+            [team[1]+"（調査）","登録した資料から根拠を集め、開発に渡します。"],
+            [team[2]+"（開発）","専用の作業場所で修正案を作り、検査する版を固定します。"],
+            [team[3]+"（検査）","提出版を別の環境で検査します。問題があれば開発に差し戻します。"]
+        ]) {
+            const row=put(chart,"li");
+            put(row,"strong",title);
+            put(row,"span",text);
+        }
+        put(content,"p","同席者は部屋で進捗を確認できます。実行を承認できるのは登録された依頼主だけです。採用の記録で元ファイルは変わりません。","gc-note");
+        make(content,"担当を選ぶ",()=>show("assign"),"gc-primary");
+    }
+    return {home, skills:library, settings, development, structure};
 }

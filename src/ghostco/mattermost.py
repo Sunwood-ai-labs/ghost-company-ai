@@ -375,8 +375,22 @@ class Mattermost:
         *,
         approval: bool = False,
         origin: tuple[str, str] | None = None,
+        report: str | None = None,
     ) -> None:
         props = {}
+        if report is not None:
+            header = re.match(r"^DONE　J-[a-f0-9]{32}\nDev　", text)
+            if (
+                approval
+                or origin is not None
+                or not report.strip()
+                or len(report) > 3000
+                or header is None
+                or text != header[0] + report
+                or re.search(r"!(?:approve|reject)\b", report, re.IGNORECASE)
+            ):
+                raise ValueError("通常の回答だけを整形できます。")
+            props = {"ghostco_reader": self._owner, "ghostco_report": report}
         if origin is not None:
             room, parent = origin
             if room not in self._rooms or not _id(parent) or (channel, root) not in self._topics:

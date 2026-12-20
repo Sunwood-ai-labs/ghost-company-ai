@@ -173,6 +173,7 @@ def parser():
         "plugin", help="Mattermost Web 全体に背景と案内を追加するプラグインを書き出す"
     )
     plugin.add_argument("--output", required=True, type=Path, help="新しい .tar.gz ファイル")
+    plugin.add_argument("--brand-dir", type=Path, help="system.png と channel.png を含むフォルダ")
     theme = cmd.add_parser(
         "theme", help="Mattermost Web 用の背景を Chromium 拡張機能として書き出す"
     )
@@ -256,7 +257,7 @@ def main():
         elif args.command == "plugin":
             from .plugin import export
 
-            export(args.output)
+            export(args.output, brand_dir=args.brand_dir)
             print("プラグインを書き出しました", args.output)
         elif args.command == "theme":
             from .theme import create

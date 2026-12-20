@@ -181,12 +181,14 @@ class Lab:
                 await asyncio.sleep(1)
             else:
                 raise RuntimeError("Mattermost startup timeout")
-        self.owner, self.admin = await self.user("labowner")
+        self.owner, self.admin = await self.user("ceo")
         check("system_admin" in (await self.api("/users/me"))["roles"].split(), "admin missing")
-        self.third, self.other = await self.user("labguest")
-        team = (await self.api("/teams", {"name": "labteam", "display_name": "Lab", "type": "O"}))[
-            "id"
-        ]
+        self.third, self.other = await self.user("observer")
+        team = (
+            await self.api(
+                "/teams", {"name": "labteam", "display_name": "Ghost Company", "type": "O"}
+            )
+        )["id"]
         self.bot = (await self.api("/bots", {"username": "rin", "display_name": "リン"}))["user_id"]
         self.token = (await self.api(f"/users/{self.bot}/tokens", {"description": "lab only"}))[
             "token"
@@ -196,7 +198,7 @@ class Lab:
         self.public = (
             await self.api(
                 "/channels",
-                {"team_id": team, "name": "labpublic", "display_name": "Lab Public", "type": "O"},
+                {"team_id": team, "name": "labpublic", "display_name": "全体連絡", "type": "O"},
             )
         )["id"]
         await self.api(f"/channels/{self.public}/members", {"user_id": self.bot})

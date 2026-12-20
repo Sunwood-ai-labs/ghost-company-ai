@@ -1,0 +1,28 @@
+/* Keep the official system glyph in place for forced colors. Never cover people's avatars. */
+@media screen and (forced-colors:none) {
+    .gc-enabled .post--system .post__img .icon:has(>svg[viewBox="0 0 500 500"]) {
+        display:block; width:32px; height:32px;
+        background:var(--gc-system) center / contain no-repeat;
+    }
+    .gc-enabled .post--system .post__img .icon > svg[viewBox="0 0 500 500"] { visibility:hidden; }
+    .gc-enabled.gc-channel-art #channelIntro.channel-intro > svg,
+    .gc-enabled.gc-channel-art #channelIntro .channel-intro > svg {display:none;}
+    .gc-enabled.gc-channel-art #channelIntro::before {
+        display:block; content:""; pointer-events:none; flex:none;
+        margin:0 auto 14px; width:min(94%, 560px); aspect-ratio:3 / 1;
+        background:var(--gc-cover) no-repeat center / contain;
+    }
+    .gc-channel-art #channel-header .channel-header__title::before {
+        content:""; display:inline-block; pointer-events:none; flex:none;
+        width:84px; height:28px; margin-inline-end:8px;
+        background:var(--gc-cover) no-repeat center / contain;
+    }
+    @media(min-width:1150px) {
+        .gc-channel-art #channel-header .channel-header__title::before {
+            width:108px; height:36px;
+        }
+    }
+    @media(max-width:767px) {
+        .gc-enabled.gc-channel-art #channelIntro::before {width:100%; margin-bottom:10px;}
+    }
+}
