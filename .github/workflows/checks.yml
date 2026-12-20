@@ -58,7 +58,7 @@ jobs:
   published:
     if: github.event_name == 'release' && !github.event.release.prerelease
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -92,15 +92,43 @@ jobs:
           clean/bin/python -m pip check
           test "$(clean/bin/ghostco --version)" = "Ghost Company ${TAG#v}"
           clean/bin/ghostco demo --output demo
-          clean/bin/ghostco plugin --output generated.tar.gz
+          version=${TAG#v}
+          args=()
+          if [[ "$(printf '%s\n' 0.4.0 "$version" | sort -V | head -1)" == 0.4.0 ]]; then
+            # Select the exact compiler via the runner's Go launcher.
+            (
+              cd server
+              export GOTOOLCHAIN=go1.27.5 GOWORK=off GOFLAGS='' GOENV=off
+              export CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOAMD64=v1
+              test "$(go env GOVERSION)" = go1.27.5
+              timeout 220s go build -mod=readonly -trimpath -buildvcs=false -ldflags='-s -w -buildid=' -o "$RUNNER_TEMP/ghost-drive" .
+            )
+            args=(--server "$RUNNER_TEMP/ghost-drive")
+          fi
+          clean/bin/ghostco plugin "${args[@]}" --output generated.tar.gz
           python - "$plugin" "$TAG" <<'PY'
           import json, sys, tarfile
+          plugin, tag = sys.argv[1:]
+          root = "ai.sunwood.ghost-company"
+          target = "server/dist/ghost-drive"
+          server = f"{root}/{target}"
+          full = tuple(map(int, tag[1:].split("."))) >= (0, 4, 0)
+
           def contents(path):
               with tarfile.open(path, "r:gz") as archive:
-                  names = archive.getnames()
-                  assert len(set(names)) == len(names) == 3
-                  return {name: archive.extractfile(name).read() for name in names}
-          product = contents(sys.argv[1])
+                  members = archive.getmembers()
+                  assert len({m.name for m in members}) == len(members) == 3 + full
+                  for m in members:
+                      assert m.isfile() and m.mode == (0o755 if m.name == server else 0o644)
+                  return {m.name: archive.extractfile(m).read() for m in members}
+
+          product = contents(plugin)
           assert product == contents("generated.tar.gz")
-          assert json.loads(product["ai.sunwood.ghost-company/plugin.json"])["version"] == sys.argv[2][1:]
+          manifest = json.loads(product[f"{root}/plugin.json"])
+          assert manifest["id"] == root and manifest["version"] == tag[1:]
+          if full:
+              assert manifest["server"] == {"executables": {"linux-amd64": target}}
+              assert server in product
+          else:
+              assert "server" not in manifest and server not in product
           PY
