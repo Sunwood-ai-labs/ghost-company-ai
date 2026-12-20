@@ -405,6 +405,19 @@ async def command(mm, page, case, text, expected, *, copy_from=None):
         return await open_record(page, reply, body)
     require(reply["props"].get("ghostco_kind") == kind)
     require(expected in body and not reply["edit_at"] and not reply["delete_at"])
+    if kind in ("review", "decision"):
+        caption = reply["message"]
+        require(
+            case.ticket in caption
+            and "提出版 " + case.refs[-2][:9] in caption
+            and "未反映" in caption
+        )
+        body_node = page.locator(
+            f'#threadViewerScrollContainer [id$="{reply["id"]}"].post-message__text:visible'
+        )
+        title = body_node.locator("strong:not(.gc-chat-command)").first
+        await title.wait_for()
+        require(await title.inner_text() == caption.partition("\n")[0])
     if kind == "review":
         require(reply["message"].startswith(expected) and reply["props"]["ghostco_drive"])
     if kind == "status" or expected == "採用を記録":

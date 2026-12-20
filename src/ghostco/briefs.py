@@ -197,3 +197,20 @@ def fault(error, name, role, alias):
         "Check settings with `!models`. Changes apply to new requests.",
         "warning",
     )
+
+
+HELP = Brief(
+    "**新しい依頼**\nこのDMに依頼を書きます。続きは同じ投稿の「返信」から送ってください。\n\n"
+    "- `!members`　担当と名前\n- `!models`　モデルの設定\n- `!desk`　本人用メニュー\n\n"
+    "**作業中の確認**\n- `!status`　進み具合\n- `!stop`　作業を停止\n- `!review`　修正案と検査結果を確認\n\n"
+    "実行の許可は原文と条件を確認した後、該当する依頼の返信欄で行います。採否は別に記録します。\n\n"
+    "**資料を読む**\n新規DMで `!profile public`、`!profile work`、`!profile personal` のどれかを送ります。"
+    "同じ返信欄で `!check` で登録先を照合し、`!ask` に続けて質問を書きます。",
+    "**Start a request**\nWrite to me in this DM. Reply in the same thread to follow up.\n\n"
+    "- `!members`　Employee names and roles\n- `!models`　Model settings\n- `!desk`　Owner tools\n\n"
+    "**Work in progress**\n- `!status`　Check progress\n- `!stop`　Stop work\n- `!review`　Review changes and QA\n\n"
+    "Read the source and terms before authorizing one run in its thread. Record adoption separately.\n\n"
+    "**Read documents**\nStart a DM with `!profile public`, `!profile work` or `!profile personal`. "
+    "In that thread, verify the account with `!check`, then type `!ask` followed by your question.",
+    "help",
+)

@@ -100,12 +100,33 @@ function postCommands(post, store) {
     return [{start:0,value:rich ? prefix : post.message.trimEnd()}];
 }
 
+// On private receipt posts, emphasize only an exact service heading. No file
+// content, model response, user-supplied text or approval number goes here.
+function receiptTitle(post, store) {
+    const meta = post?.props;
+    if (!meta?.ghostco_drive || !post.root_id || post.type || post.edit_at || post.delete_at ||
+        meta.from_webhook || meta.ghostco_brief || typeof post.message !== "string") return "";
+    const e=store?.getState().entities, uid=e?.users?.currentUserId;
+    const dm=e?.channels?.channels?.[post.channel_id];
+    if (!uid || uid!==meta.ghostco_reader || dm?.type!=="D" || dm.delete_at ||
+        !e.users.profiles[post.user_id]?.is_bot || dm.name!==[uid,post.user_id].sort().join("__")) return "";
+    const title=post.message.split("\n",1)[0];
+    const heads = {
+        approval:/^承認待ち　(?:Dev|QA) · [ぁ-ゖァ-ヶー]{1,10}　(?:提出版の検査|修正案を作成|作業先で実行)（第[1-9][0-9]{0,2}版）$/,
+        review:/^変更と検査　[1-9]\d?\/[1-9]\d?　QA 合格・未反映$/,
+        decision:/^(?:採用|見送り|再修正)を記録しました。元の作業先には未反映です。$/,
+        result:/^(?:作業が完了しました|作業を完了できませんでした|期限が切れました|作業を停止しました)。$/,
+    };
+    return Object.hasOwn(heads,meta.ghostco_kind) && heads[meta.ghostco_kind].test(title) ? title : "";
+}
+
 function formatGhostCommand(post, message, store) {
     if (message !== post?.message) return message;
     const parts=postCommands(post,store);
-    if (!parts.length) return message;
-    const output=[];
-    let start=0;
+    const title=receiptTitle(post,store);
+    if (!title && !parts.length) return message;
+    const output=title ? ["**", title, "**"] : [];
+    let start=title.length;
     for (const part of parts) {
         output.push(message.slice(start,part.start),"**",part.value,"**");
         start=part.start+part.value.length;

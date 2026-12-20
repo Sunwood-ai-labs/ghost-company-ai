@@ -143,6 +143,52 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("qwen2.5:3b", detail)
         self.model.propose.assert_not_awaited()
 
+    async def test_pages_and_decision_have_same_case_and_patch_hint(self):
+        patch = "P" + "d4" * 31 + "0"
+        for page in (1, 2):
+            text = f"変更と検査　{page}/2　QA 合格・未反映\n│ abc\n"
+            self.assertTrue(
+                await self.router.reply(self.scope, text, kind="review", revision=patch)
+            )
+            caption = self.dm.sent[-1][2]
+            self.assertIn("全ページ", caption)
+            self.assertIn(patch[:9], caption)
+            self.assertNotIn(patch, caption)
+            self.assertIn("!review 2" if page == 1 else "変更できません", caption)
+            case = re.search(r"案件 G-[0-9A-F]{4}-[0-9A-F]{4}", caption)[0]
+        text = f"再修正を記録しました。元の作業先には未反映です。\n提出版 {patch}\n変更点を添えて、新しい依頼を送ってください。"
+        self.assertTrue(await self.router.reply(self.scope, text, kind="decision", revision=patch))
+        caption = self.dm.sent[-1][2]
+        for hint in (case, "新しい依頼", patch[:9], "未反映"):
+            self.assertIn(hint, caption)
+        self.assertNotIn(patch, caption)
+        self.assertFalse(
+            await self.router.reply(self.scope, text, kind="decision", revision="!approve abcdef12")
+        )
+        self.assertEqual(len(self.dm.sent), 3)
+        self.model.propose.assert_not_awaited()
+
+    async def test_help_leads_to_a_task_and_never_offers_a_vote(self):
+        await self.router.handle(Post(ROOT, CHANNEL, ROOT, "!help"))
+        [(_, _, body, props)] = self.dm.sent
+        self.assertEqual(props["ghostco_brief"], "help")
+        self.assertIn("**新しい依頼**", body)
+        for value in (body, props["ghostco_alt"]):
+            for cmd in (
+                "!status",
+                "!stop",
+                "!members",
+                "!models",
+                "!review",
+                "!desk",
+                "!profile",
+                "!check",
+                "!ask",
+            ):
+                self.assertIn("`" + cmd, value)
+            self.assertNotIn("!approve", value)
+        self.assertIsNone(self.ledger.latest(self.scope))
+
     async def test_ordinary_brief_stays_inline_with_no_job(self):
         await self.router.handle(Post(ROOT, CHANNEL, ROOT, "!desk"))
         [(_, _, body, props)] = self.dm.sent

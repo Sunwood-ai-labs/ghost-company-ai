@@ -174,3 +174,18 @@ test('indented code is left alone by the format hook, including hints in bot ins
     assert.equal(format('See !review 2'), 'See **!review 2**');
     assert.equal(format('!ask\t動作を確認'), '**!ask\t動作を確認**');
 });
+
+test("emphasize the verified original summary and preserve exact vote lines", () => {
+    const props = {ghostco_kind:"approval",ghostco_reader:"me",ghostco_drive:"refs"};
+    const head="承認待ち　Dev · タクミ　修正案を作成（第1版）";
+    const rest="\n案件 G-A1B2-C3D4　作業コピーだけを変更します。\n!approve aabbccdd\n!reject aabbccdd";
+    assert.equal(hint(head+rest,{props}),"**"+head+"**"+rest.replaceAll(/![a-z]+ [a-f0-9]{8}/g,"**$&**"));
+    const outcome="採用を記録しました。元の作業先には未反映です。";
+    const details="\n案件 G-A1B2-C3D4　提出版 Pabc12345…";
+    assert.equal(hint(outcome+details,{props:{...props,ghostco_kind:"decision"}}),
+        "**"+outcome+"**"+details);
+    for (const change of [{edit_at:1},{user_id:"me"},{root_id:""},
+            {props:{...props,ghostco_reader:"other"}},{props:{...props,from_webhook:"true"}}]) {
+        assert.equal(hint(head+rest,{props,...change}),head+rest);
+    }
+});

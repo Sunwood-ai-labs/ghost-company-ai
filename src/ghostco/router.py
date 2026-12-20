@@ -27,12 +27,6 @@ from .records import save_approval, save_document
 from .speakers import Speakers
 from .team import Roster, RosterError, progress
 
-HELP = """新規 DM に依頼を書き、返信で追記できます。
-!approve 番号 / !reject 番号　原文と実行条件を確認して1回だけ許可 / 拒否
-!status　直近の状態を確認　!stop　作業を停止
-!desk　本人用メニューと連携設定 / Owner tools\n!review　本人用の資料で差分を確認して採否を記録
-!profile work|personal|public　新規DMで閲覧専用に設定
-!check　登録先を照合　!ask 質問　許可済みの本文を要約"""
 _NAMES_ONLY = re.compile(
     r"(?:ファイル(?:の)?(?:名(?:前)?|パス)|相対パス)\s*(?:だけ|のみ)|\b(?:only|just) (?:the )?(?:file ?names?|paths?)\b",
     re.IGNORECASE,
@@ -149,21 +143,29 @@ _DOCUMENT = re.compile(
 )
 
 
-def _file_note(kind, text):
+def _file_note(kind, text, scope, revision):
     first = text.partition("\n")[0]
+    if kind in {"review", "decision"}:
+        if not re.fullmatch(r"P[0-9a-f]{63}", revision):
+            raise DriveError("提出版を確認できません。")
+        # A visual hint only. Decisions still use the full sealed reference or a bound ticket.
+        context = f"案件 {_ticket(scope)}　提出版 {revision[:9]}…"
     if kind == "review":
         match = re.match(r"変更と検査　([0-9]+)/([0-9]+)", first)
         if not match:
             raise DriveError("提出版を確認できません。")
         page, total = map(int, match.groups())
         action = (
-            f"次のページは !review {page + 1}"
+            f"次のページは !review {page + 1}。判断方法は最終ページにあります。"
             if page < total
-            else "資料の末尾で採否の記録方法を確認できます。"
+            else "判断は資料の末尾で確認できます。確定後は変更できません。"
         )
-        return f"変更と検査-{page}.txt", f"{first}\n{action}"
+        return (
+            f"変更と検査-{page}.txt",
+            f"{first}\n{context}\n全ページの差分と検査範囲を確認してください。\n{action}",
+        )
     if kind == "decision":
-        return "採否の記録.txt", first
+        return "採否の記録.txt", f"{first}\n{context}\n{text.rsplit(chr(10), 1)[-1]}"
     if kind == "usage":
         return "利用量と費用.txt", "担当ごとの利用量と費用をまとめました。"
     if kind == "status":
@@ -890,6 +892,7 @@ class Router:
         kind="",
         files=(),
         job_id="",
+        revision="",
     ) -> bool:
         try:
             target, origin = self._private(scope)
@@ -933,7 +936,7 @@ class Router:
                 job = self.ledger.latest(scope)
                 if not job_id:
                     job_id = job.job_id if job else scope.root
-                filename, caption = _file_note(kind, text)
+                filename, caption = _file_note(kind, text, scope, revision)
                 if brief:
                     caption = brief
                 elif kind == "result" and failure is not None:
@@ -1142,7 +1145,7 @@ class Router:
                 scope, "依頼元を再確認できないため、差分の表示と採否の記録を保留します。"
             )
         args = self.ledger, self.settings.home, scope
-        kind = ""
+        kind = patch = ""
         try:
             if match := _REVIEW.fullmatch(text):
                 patch, report, ticket = await asyncio.to_thread(decisions.review_ticket, *args)
@@ -1170,7 +1173,7 @@ class Router:
                 )
         except ValueError as error:
             message = str(error) + " この依頼の返信欄で !review を確認してください。"
-        return await self.reply(scope, message, kind=kind)
+        return await self.reply(scope, message, kind=kind, revision=patch)
 
     async def handle(self, post: Post):
         scope = Scope(self.settings.site, self.settings.owner, post.channel, post.root)
@@ -1288,7 +1291,7 @@ class Router:
                 )
             if text == "!members":
                 return await self.reply(scope, self.names.members(single=not self.team))
-            return await self.reply(scope, HELP + "\n!members　担当の呼び名を確認")
+            return await self.reply(scope, briefs.HELP)
         if self.active:
             if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                 await self.reply(scope, "処理中です。完了後に再送してください。")

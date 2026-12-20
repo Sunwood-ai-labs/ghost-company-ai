@@ -21,6 +21,7 @@ from ghostco.drive import Drive
 from ghostco.mattermost import format_message
 from ghostco.model import ModelConfig
 from tools.acceptance import require
+from tools.journey_ui import enter_site, walkthrough
 from tools.lab_dialogue import FORBIDDEN
 from tools.lab_inference import DIALOGUE_MODEL as MODEL
 from tools.lab_inference import completions, ollama
@@ -254,9 +255,32 @@ async def capture(mm, posts, output):
             await _shot(page, mm, output / "office-meeting.png")
             await mm.api(f"/users/{mm.owner}/patch", {"locale": "en"}, method="PUT")
             try:
-                await page.set_viewport_size({"width": 820, "height": 1180})
-                await page.reload(wait_until="domcontentloaded", timeout=15000)
-                await thread.wait_for()
+                require((await mm.api("/users/me"))["locale"] == "en")
+                # Mattermost replaces a permalink with the channel URL. A reload
+                # can lose the thread. Open the same reply on a fresh touch client.
+                tablet = await browser.new_context(
+                    viewport={"width": 820, "height": 1180},
+                    device_scale_factor=2,
+                    has_touch=True,
+                    locale="en-US",
+                    service_workers="block",
+                )
+                await lab_session(mm, tablet)
+                page = await tablet.new_page()
+                page.set_default_timeout(10000)
+                await page.goto(
+                    f"{mm.site}/labteam/pl/{posts[-1]['id']}",
+                    wait_until="domcontentloaded",
+                    timeout=15000,
+                )
+                thread = page.locator("#threadViewerScrollContainer")
+                await enter_site(page, thread)
+                await walkthrough(page, touch=True)
+                require(
+                    await page.evaluate(
+                        "innerWidth===820 && innerHeight===1180 && navigator.maxTouchPoints>0"
+                    )
+                )
                 await page.evaluate("document.fonts.ready.then(() => true)")
                 await check_discussion(thread, posts, english=True)
                 await _shot(page, mm, output / "office-meeting-tablet-en.png")
