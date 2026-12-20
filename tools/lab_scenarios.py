@@ -7,6 +7,7 @@ execution, result delivery and browser controls are exercised by the lab.
 import asyncio
 import csv
 import json
+import math
 import os
 import sqlite3
 import sys
@@ -258,10 +259,41 @@ async def run_case(mm, ui, folder, case, prompt):
             await asyncio.wait_for(task, 8)
 
 
+def summary(rows):
+    """Export aggregate evidence without any user input, chat IDs or approval data."""
+    require([name for name, _ in rows] == [f"P-{n:02d}" for n in range(1, 21)])
+    lines = [
+        "## 20 of 20 controlled tasks passed",
+        "",
+        (
+            "Chrome with touch input at 390 × 844 on disposable Mattermost accounts. "
+            "Fixed proposals and synthetic pages. No inference or participant scores."
+        ),
+        "",
+        "| Task | Check | Docker executions | Seconds |",
+        "| --- | --- | ---: | ---: |",
+    ]
+    for name, elapsed in rows:
+        require(math.isfinite(elapsed) and elapsed > 0)
+        check = "pytest" if name < "P-09" else "Repair" if name < "P-15" else "Notification summary"
+        lines.append(f"| {name} | {check} | {int(name < 'P-15')} | {elapsed:.2f} |")
+    lines.extend(
+        [
+            "",
+            (
+                "Times include each isolated workspace, connection, browser interaction and verification. "
+                "The shared service startup and image builds are excluded."
+            ),
+        ]
+    )
+    return "\n".join(lines) + "\n"
+
+
 async def main():
     from tools.lab_touch import phone
 
     require(sys.platform == "linux" and os.geteuid() != 0)
+    rows = []
     prompts = cases()
     require(len(prompts) == 20)
     print("STEP start isolated Mattermost and touch client", flush=True)
@@ -273,10 +305,18 @@ async def main():
                 async with asyncio.timeout(140):
                     await run_case(mm, ui, Path(folder).resolve(), case, prompt)
                 elapsed = monotonic() - start
+            rows.append((case, elapsed))
             mode = "docker" if case < "P-15" else "profile"
             print(
                 f"PASS scenario {case} touch=390x844 mode={mode} seconds={elapsed:.2f}", flush=True
             )
+    return summary(rows)
+
+
+def publish_summary(report):
+    if path := os.getenv("GITHUB_STEP_SUMMARY"):
+        with Path(path).open("a", encoding="utf-8") as output:
+            output.write(report)
     print(
         "PASS scenarios=20 tests=8 fixes=6 notices=6 proposals=fixed model_calls=0 cleanup=true",
         flush=True,
@@ -285,7 +325,7 @@ async def main():
 
 if __name__ == "__main__":
     try:
-        asyncio.run(main())
+        publish_summary(asyncio.run(main()))
     except Exception as error:  # noqa: BLE001 - redact all laboratory content
         lines = [
             (Path(frame.filename).name, frame.lineno)

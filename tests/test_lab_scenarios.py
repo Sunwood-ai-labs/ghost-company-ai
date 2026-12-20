@@ -24,6 +24,25 @@ class Cases(IsolatedAsyncioTestCase):
         self.work = Path(directory.name) / "workspace"
         self.prompts = cases()
 
+    def test_summary_requires_every_case_in_order_and_has_no_chat_content(self):
+        from tools.lab_scenarios import summary
+
+        rows = [(name, 3.1) for name in self.prompts]
+        report = summary(rows)
+        self.assertIn("20 of 20", report)
+        self.assertIn("Fixed proposals", report)
+        self.assertEqual(report.count("| P-"), 20)
+        self.assertNotIn(self.prompts["P-16"], report)
+        for invalid in (
+            rows[:-1],
+            rows + [rows[0]],
+            rows[::-1],
+            rows[1:] + [rows[-1]],
+            [("P-01", float("nan")), *rows[1:]],
+        ):
+            with self.assertRaises(ValueError):
+                summary(invalid)
+
     async def test_all_prompts_and_exact_sources(self):
         self.assertEqual(list(self.prompts), [f"P-{i:02d}" for i in range(1, 21)])
         for name, prompt in self.prompts.items():
