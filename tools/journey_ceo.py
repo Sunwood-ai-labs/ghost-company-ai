@@ -98,7 +98,10 @@ async def _journey(mm, cfg, channel, speakers, output, docs, ui):
         body = await record(mm, post)
         require(body and body != message)
         if kind == "result":
-            require(message == "作業が完了しました。")
+            caption = "作業が完了しました。"
+            if "本人の判断" in body:
+                caption += "修正案は未反映です。!review で差分を確認できます。"
+            require(message == caption and body.startswith("DONE　J-"))
         return body
 
     async def reply(root, word, *, room=False, topic=None, kind=None):

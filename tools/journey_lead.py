@@ -392,8 +392,18 @@ async def command(mm, page, case, text, expected, *, copy_from=None):
         and reply["props"]["ghostco_room"] == case.scope.channel
     )
     kind = {"!review": "review", "!status": "status"}.get(text.split()[0], "decision")
-    require(reply["props"]["ghostco_kind"] == kind and reply["channel_id"] == mm.dm)
+    require(reply["channel_id"] == mm.dm)
     body = await record(mm, reply)
+    if expected in ("最新の提出版を指定してください", "記録済みの判断は変更できません"):
+        # A rejection creates no decision file. The user must be able to try again from this reply.
+        require(
+            kind == "decision"
+            and not reply["props"].get("ghostco_kind")
+            and "ghostco_drive" not in reply["props"]
+        )
+        require(body == reply["message"] and body.startswith(expected) and "!review" in body)
+        return await open_record(page, reply, body)
+    require(reply["props"].get("ghostco_kind") == kind)
     require(expected in body and not reply["edit_at"] and not reply["delete_at"])
     if kind == "review":
         require(reply["message"].startswith(expected) and reply["props"]["ghostco_drive"])
