@@ -4,7 +4,9 @@
 
 **人間は、社長ひとり。社員は全員AI。**
 
-Mattermost の本人 DM や登録した非公開の部屋から、自分のマシンに調査や開発を頼めます。Bot が実行予定の Python を全文で返すので、対象ファイルと処理を読んでから、その場で承認・拒否できます。進捗と結果も元のスレッドに届きます。
+Mattermost で社長が `@all` と依頼を送ると、Research が調査し、Dev が修正案を作り、QA がその版を検査します。グループには進捗が届き、実行する Python の全文と結果は社長の DM に届きます。変更を実行するか、検査を通った修正案を採用するかは、社長が決めます。
+
+専用 Bot が1つあれば、本人 DM だけで使い始められます。社員ごとに Bot を用意すれば、3人がそれぞれの名前とアイコンで同じスレッドに進捗を返します。
 
 **v0.1.2**　[変更点](docs/releases/v0.1.2.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [検証記録](docs/verification.md)
 
@@ -17,6 +19,7 @@ Mattermost の本人 DM や登録した非公開の部屋から、自分のマ�
 | 登録したページを質問する | [ブラウザの分離と共有設定](docs/browser.md) | Chromium、個人用ページには別の OS ユーザーも必要 |
 | 調査、修正、検査を順に頼む | [3人構成](#3人で修正案を作る) | 専用 Git リポジトリ、名簿、検査の定義 |
 | グループで社員を呼ぶ | [CEO の指示と部屋の登録](#グループで社員に依頼する) | 3人構成、グループ DM または非公開チャンネル |
+| 3人を実ユーザー名で指名する | [社員ごとのアカウント](#社員ごとのアカウントを使う) | 受付 Bot と社員 Bot 3つ、各 Bot のトークン |
 | Ghost Bot の人格や記憶を確認する | [手元での管理](#ghost-bot-を管理する) | The Harness の専用環境 |
 | 他のツールとの違いを知る | [Ghost Bot 65項目](docs/ghost-bot-audit.md) · [M3 Code 74項目](docs/m3-code-audit.md) · [追加機能](docs/coverage.md) | 比較開始時点と各版の差を併記 |
 
@@ -162,6 +165,17 @@ ghostco serve --roster /srv/ghost-config/roster.json \
 
 参加者の変更、部屋ごとの停止・再開、指示の別名、応答がないときの調べ方は [グループの運用ガイド](docs/office.md) にまとめています。
 
+## 社員ごとのアカウントを使う
+
+1. 同じ招待制の部屋に、本人・受付 Bot・Research・Dev・QA を参加させます。既存の1アカウント構成も引き続き使えます。
+2. `ghostco room` で参加者を取得し、[4アカウントの例](examples/office-speakers.example.json) に沿って `speakers` を追加します。役割と**ユーザー ID** を対応させます。ID はトークンと別の値です。
+3. 受付用の `MM_BOT_TOKEN` に加え、サービスの秘密管理から `GHOSTCO_RESEARCH_BOT_TOKEN`、`GHOSTCO_DEV_BOT_TOKEN`、`GHOSTCO_QA_BOT_TOKEN` を渡します。起動コマンドは上の `ghostco serve` と同じです。
+4. 部屋で `!members` を送り、表示された実ユーザー名を文頭に指定します。たとえば `@research_lab 待機時間の根拠を確認して` で調査だけを依頼できます。
+
+`ghostco avatars ./ghost-avatars` は、受付と社員のアイコン4点を新しいフォルダーに保存します。Playwright と Chromium が必要です。[導入、画像の設定、投稿者の確認](docs/office.md#社員ごとに投稿者を分ける) を参照してください。
+
+**社員 Bot が部屋に送るのは担当別の定型文です。** 実際の調査・修正・検査はひとつの受信プロセスが順に管理します。社員同士が自由に会話したり、互いの処理を承認したりすることはありません。
+
 ## Ghost Bot を管理する
 
 [専用環境の導入手順](docs/upstream.md) に従い、`GHOSTCO_HARNESS_VENV` を設定します。The Harness 0.93.0 と agent 0.7.0 を使います。通常の DM やデモには不要です。
@@ -179,6 +193,7 @@ ghostco agent about --identity sora
 | 症状 | まず確認すること |
 | --- | --- |
 | 依頼に反応しない | 1対1の DM で `!help`、登録した部屋で `!members` を試し、`MM_OWNER_ID` と参加者の一致を確認。編集や再配送では開始しない |
+| 社員 Bot の起動に失敗する | 全員のユーザー ID、各トークンの組み合わせ、Bot の重複・改名、全員の参加を確認。[担当を分ける手順](docs/office.md#社員ごとに投稿者を分ける) |
 | 承認できない | 本人の同じスレッドで、最新の8桁の番号と期限を確認。過去の番号、他の依頼、別工程では無効 |
 | `UNKNOWN` のまま | 同じスレッドで `!status`。ホスト記録と照合できるまで実行を保留。[中断時の照合](docs/isolation.md#中断後の照合) |
 | Docker で書けない | イメージ、専用ディレクトリの ACL、UID 65534 の権限を確認。QA のコピーは読み取り専用 |

@@ -1,0 +1,69 @@
+"""Render the distributed logo and its three existing symbols to local PNG files."""
+
+import asyncio
+import os
+import sys
+from importlib.resources import files
+from pathlib import Path
+from xml.etree import ElementTree
+
+
+def _symbols():
+    svg = files("ghostco.browser").joinpath("ghost-company.svg").read_text(encoding="utf-8")
+    # Reuse the shipped symbol and fills so the roster matches the management panel.
+    root = ElementTree.fromstring(svg)
+    colors = [shape.attrib["color"] for shape in root.findall("{*}use")]
+    defs = svg[svg.index("<defs>") : svg.index("</defs>") + len("</defs>")]
+    mark = svg[svg.index("<use ") : svg.index("</svg>")]
+    yield "coordinator", "-6 -22 160 160", defs + mark
+    for role, color in zip(
+        ("research", "dev", "qa"), (colors[0], colors[1], colors[3]), strict=True
+    ):
+        yield role, "-22 -23 144 144", defs + f'<use href="#body" color="{color}"/>'
+
+
+async def render() -> dict[str, bytes]:
+    try:
+        from playwright.async_api import Error, async_playwright
+    except ImportError:
+        raise RuntimeError("画像の出力には Playwright と Chromium を導入してください。") from None
+    channel = os.getenv("GHOSTCO_BROWSER_CHANNEL") or None
+    if channel not in (None, "chrome", "chromium"):
+        raise ValueError("ブラウザ名を確認してください。")
+    try:
+        async with asyncio.timeout(40), async_playwright() as pw:
+            browser = await pw.chromium.launch(
+                channel=channel, chromium_sandbox=sys.platform == "linux", timeout=15000
+            )
+            try:
+                page = await browser.new_page(
+                    viewport={"width": 256, "height": 256}, offline=True, service_workers="block"
+                )
+                images = {}
+                for role, view, content in _symbols():
+                    await page.set_content(
+                        "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">"
+                        '<body style="margin:0;background:#161630">'
+                        f'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="{view}">{content}</svg>',
+                        timeout=3000,
+                    )
+                    images[role] = await page.screenshot(type="png", timeout=3000)
+                if len(set(images.values())) != 4:
+                    raise RuntimeError("アイコンの描画を確認できませんでした。")
+                return images
+            finally:
+                await browser.close()
+    except (TimeoutError, Error):
+        raise RuntimeError(
+            "アイコンの描画に失敗しました。Chromium の導入を確認してください。"
+        ) from None
+
+
+async def export(output: Path):
+    if output.exists() or output.is_symlink():
+        raise ValueError("既存のファイルを保護するため、新しいディレクトリを指定してください。")
+    images = await render()
+    output.mkdir(mode=0o700)
+    for role, data in images.items():
+        with (output / (role + ".png")).open("xb") as stream:
+            stream.write(data)

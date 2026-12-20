@@ -5,7 +5,7 @@ on:
       suite:
         description: "Select isolated checks"
         type: choice
-        options: [all, runtime, transport, inference, team, natural, office]
+        options: [all, runtime, transport, inference, team, natural, office, speakers, crew]
         default: all
       capture_cert:
         description: "Optional base64 DER X.509 public certificate for encrypted synthetic office screenshots"
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suite == 'all' && '["runtime","transport","inference","team","natural","office"]' || format('["{0}"]', inputs.suite)) }}
+        suite: ${{ fromJSON(inputs.suite == 'all' && '["runtime","transport","inference","team","natural","office","speakers","crew"]' || format('["{0}"]', inputs.suite)) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,9 +51,10 @@ jobs:
         run: GHOSTCO_BROWSER_CHANNEL=chrome python -B -m tools.lab_team
       - if: matrix.suite == 'natural'
         run: python -B -m tools.lab_natural
-      - if: matrix.suite == 'office'
-        name: Run real CEO assignment with private approvals
+      - if: matrix.suite == 'office' || matrix.suite == 'speakers' || matrix.suite == 'crew'
+        name: Check real Mattermost authors, private approvals and rendering
         env:
+          SUITE: ${{ matrix.suite }}
           GHOSTCO_BROWSER_CHANNEL: chrome
           GHOSTCO_SCREEN_DIR: ${{ runner.temp }}/office
         run: |
@@ -62,8 +63,14 @@ jobs:
             sudo -n apt-get -q install -y fonts-noto-cjk
           fi
           fc-match :lang=ja
-          python -B -m tools.lab_office
-      - if: always() && matrix.suite == 'office' && inputs.capture_cert != ''
+          if [ "$SUITE" = "crew" ]; then
+            python -B -m tools.lab_crew
+          elif [ "$SUITE" = "speakers" ]; then
+            python -B -m tools.lab_speakers
+          else
+            python -B -m tools.lab_office
+          fi
+      - if: always() && (matrix.suite == 'crew' || (matrix.suite == 'speakers' && inputs.suite == 'speakers') || (matrix.suite == 'office' && inputs.suite == 'office')) && inputs.capture_cert != ''
         name: Seal only synthetic screenshots for the requesting operator
         env:
           PUBLIC_CERT: ${{ inputs.capture_cert }}
@@ -75,7 +82,7 @@ jobs:
           find . -maxdepth 1 -type f \( -name 'office-*.png' -o -name 'office-layout.json' \) -print0 \
             | tar --null --files-from=- -czf - \
             | openssl cms -encrypt -binary -aes-256-gcm -outform DER -out ../office.cms ../recipient.pem
-      - if: always() && matrix.suite == 'office' && inputs.capture_cert != ''
+      - if: always() && (matrix.suite == 'crew' || (matrix.suite == 'speakers' && inputs.suite == 'speakers') || (matrix.suite == 'office' && inputs.suite == 'office')) && inputs.capture_cert != ''
         uses: actions/upload-artifact@v4
         with:
           name: office-encrypted

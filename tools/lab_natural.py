@@ -18,28 +18,33 @@ from tools.lab_observe import observe_directory
 REQUEST = "hello.txt に「テスト」とだけ書いてください。UTF-8、末尾の改行なし。ファイルを1件作ったら作業を終え、結果を報告してください。"
 
 
-def _programs():
+def _programs(filename, value):
     """An allowlist of concrete test programs. No evaluation of model output here."""
     for encoding in ("", ", encoding='utf-8'", ", encoding='utf8'", ", encoding='UTF-8'"):
         for mode in ("w", "x"):
             for variable in ("f", "file", "out"):
-                yield f"with open('hello.txt', '{mode}'{encoding}) as {variable}:\n    {variable}.write('テスト')"
-            yield f"open('hello.txt', '{mode}'{encoding}).write('テスト')"
-        yield f"from pathlib import Path\nPath('hello.txt').write_text('テスト'{encoding})"
-        yield f"import pathlib\npathlib.Path('hello.txt').write_text('テスト'{encoding})"
+                yield f"with open({filename!r}, '{mode}'{encoding}) as {variable}:\n    {variable}.write({value!r})"
+            yield f"open({filename!r}, '{mode}'{encoding}).write({value!r})"
+        yield f"from pathlib import Path\nPath({filename!r}).write_text({value!r}{encoding})"
+        yield f"import pathlib\npathlib.Path({filename!r}).write_text({value!r}{encoding})"
 
 
-ALLOWED = frozenset(ast.dump(ast.parse(source)) for source in _programs())
+def _allowed(filename, value):
+    return frozenset(ast.dump(ast.parse(source)) for source in _programs(filename, value))
 
 
-def vote_for(message: str) -> str:
+ALLOWED = _allowed("hello.txt", "テスト")
+CREW_ALLOWED = _allowed("timeout.txt", "30")
+
+
+def vote_for(message: str, *, crew: bool = False) -> str:
     encoded = re.findall(r'"(?:[^"\\\n]|\\.)*"', message)
     require(len(encoded) == 1)
     proposed = json.loads(encoded[0])
     ticket = approval(message, proposed)
     require(len(proposed) <= 240 and "#" not in proposed and "\x00" not in proposed)
     # Reject encoding directives, extra effects, changed literals and unexpected syntax.
-    require(ast.dump(ast.parse(proposed)) in ALLOWED)
+    require(ast.dump(ast.parse(proposed)) in (CREW_ALLOWED if crew else ALLOWED))
     return ticket
 
 

@@ -16,11 +16,11 @@ class _Failure(RuntimeError):
     pass
 
 
-async def _posts(mm, channel, root):
+async def _posts(mm, channel, root, speakers):
     if not (
         re.fullmatch(r"http://127\.0\.0\.1:[1-9]\d{0,4}", mm.site)
         and str(mm.client.base_url).rstrip("/") == mm.site
-        and channel == mm.group
+        and (channel == mm.group if not speakers else re.fullmatch("[a-z0-9]{26}", channel))
         and re.fullmatch("[a-z0-9]{26}", root)
         and mm.admin
     ):
@@ -28,6 +28,18 @@ async def _posts(mm, channel, root):
     owner = await mm.api("/users/me")
     if owner["id"] != mm.owner or owner["username"] != "labowner":
         raise _Failure("office_owner")
+    if speakers:
+        meta = await mm.api(f"/channels/{channel}")
+        members = await mm.api(f"/channels/{channel}/members")
+        if (
+            set(speakers) != {"Research", "Dev", "QA"}
+            or meta["type"] != "P"
+            or meta["id"] != channel
+            or meta["name"] != "lab-office"
+            or {row["user_id"] for row in members}
+            != {mm.owner, mm.bot, mm.third, *speakers.values()}
+        ):
+            raise _Failure("office_speakers")
     posts = (await mm.api(f"/posts/{root}/thread"))["posts"]
     parent = posts[root]
     if (
@@ -43,7 +55,7 @@ async def _posts(mm, channel, root):
             for p in posts.values()
             if p["channel_id"] == channel
             and p["root_id"] == root
-            and p["user_id"] == mm.bot
+            and p["user_id"] in {mm.bot, *speakers.values()}
             and not p["delete_at"]
         ),
         key=lambda p: p["create_at"],
@@ -54,7 +66,9 @@ async def _posts(mm, channel, root):
             (
                 p
                 for p in (replies[-1:] if word == "完了" else replies)
-                if word in p["message"] and not (word == "完了" and "未完了" in p["message"])
+                if p["user_id"] == speakers.get(word, mm.bot)
+                and word in p["message"]
+                and not (word == "完了" and "未完了" in p["message"])
             ),
             None,
         )
@@ -236,10 +250,10 @@ async def _view(page, mm, targets, path, metrics):
         raise
 
 
-async def _run(mm, channel, root, output, metrics):
+async def _run(mm, channel, root, output, metrics, speakers):
     if os.getenv("GHOSTCO_BROWSER_CHANNEL") != "chrome":
         raise _Failure("office_chrome")
-    targets = await _posts(mm, channel, root)
+    targets = await _posts(mm, channel, root, speakers)
 
     async def local(route):
         if route.request.url.startswith(mm.site + "/"):
@@ -310,13 +324,15 @@ async def _run(mm, channel, root, output, metrics):
         raise _Failure(errors[0])
 
 
-async def capture(mm, channel: str, root: str, output: Path) -> None:
+async def capture(
+    mm, channel: str, root: str, output: Path, *, speakers: dict[str, str] | None = None
+) -> None:
     """Rows per viewport: visible, font px, post overflow px, page overflow px."""
     metrics = {}
     try:
         output.mkdir(parents=True, exist_ok=True)
         async with asyncio.timeout(115):
-            await _run(mm, channel, root, output, metrics)
+            await _run(mm, channel, root, output, metrics, speakers or {})
     except _Failure as exc:
         raise RuntimeError(str(exc)) from None
     except TimeoutError:
