@@ -192,7 +192,7 @@ def _safe_name(name: str) -> bool:
     return True
 
 
-def _head(repo: Path) -> dict[str, bytes]:
+def _head(repo: Path) -> tuple[str, dict[str, bytes]]:
     def git(*args: str, data: bytes = b"") -> bytes:
         return subprocess.run(
             ["git", "--no-replace-objects", *args],
@@ -207,7 +207,8 @@ def _head(repo: Path) -> dict[str, bytes]:
     files = {}
     size = 0
     blobs = []
-    for entry in git("ls-tree", "-rlz", "HEAD").split(b"\0"):
+    commit = git("rev-parse", "--verify", "HEAD^{commit}").decode("ascii").strip()
+    for entry in git("ls-tree", "-rlz", commit).split(b"\0"):
         if not entry:
             continue
         info, raw_name = entry.split(b"\t", 1)
@@ -227,7 +228,7 @@ def _head(repo: Path) -> dict[str, bytes]:
         _require(batch.read(1) == b"\n")
         if not _SECRET.search(content):
             files[name] = content
-    return files
+    return commit, files
 
 
 def _read(root: Path) -> dict[str, bytes]:
@@ -281,13 +282,13 @@ class TeamCase:
         )
         _require(len(set(checks)) == len(checks))
         self.checks = tuple(checks)
-        self._base = _head(Path(workspace))
+        commit, self._base = _head(Path(workspace))
         home = Path(home).resolve()
         home.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.directory = Path(tempfile.mkdtemp(prefix="case-", dir=home))
         self._records: dict[str, bytes] = {}
         self._step = 0
-        self._base_ref = self._seal("B", {"files": _encoded(self._base)})
+        self._base_ref = self._seal("B", {"commit": commit, "files": _encoded(self._base)})
         self._artifact = self._base_ref
         self._candidate = self._base
         self._work: Path | None = None
