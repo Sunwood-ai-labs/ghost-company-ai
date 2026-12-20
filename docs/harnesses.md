@@ -40,6 +40,18 @@ The first command refreshes the OpenCode catalog in an empty profile. Check that
 
 The earlier optional `data/consult.json` selects model names at a single endpoint. Back it up outside the home before adopting the new registry. Having both settings would make the destination ambiguous, so the receiver rejects that combination. To update connections, stop the receiver and use `ghostco harness install --replace path/to/updated.json`. Keep a backup first. To return to single-provider mode, stop the receiver, move the registry outside the home and check the old model settings.
 
+### Use a local GLM model for development
+
+In a fresh receiver home, a local OpenAI-compatible endpoint can supply the `setup` entry. This example assumes that [GLM 4.7 Flash](https://ollama.com/library/glm-4.7-flash/tags) is already available on the receiver at port 11434. Review the external destinations first and replace any free model name missing from `ghostco harness free`.
+
+```sh
+ghostco setup --base-url http://127.0.0.1:11434/v1 --model glm-4.7-flash:q4_K_M
+ghostco harness install examples/harnesses-local-dev.json
+ghostco harness check dev
+```
+
+Only the last command asks the model for a reply. The supplied file routes development to local GLM and uses the named OpenCode entry for the other roles. Check the route shown by `!models` in the owner's DM before sharing any work.
+
 ## Switch without sending a prompt
 
 Send these commands as separate messages to the coordinator. Replace `engineering` with an alias from your own list.
@@ -67,7 +79,8 @@ For the native transport checks, install the test dependencies and the desired C
 | [Disposable Mattermost service](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50617037492/job/156186041710) | Owner DM switches, existing conversation routing, three parallel roles and guest rejection passed with scripted model replies. |
 | OpenCode CLI 1.18.3 and Claude Code on Windows | Both native clients sent one text request each to local fixtures with no tools. The OpenCode fixture also returned HTTP 429. The receiver stopped after one request. |
 | OpenCode live catalog and research request | Ten entries passed the current price checks. The live `opencode/mimo-v2.6-flash-free` request reported the free usage limit after 3.55 seconds. There was no live answer. Earlier probes of three other models timed out before the event check was added. |
-| GLM | The GLM 5.4 route was enrolled. The receiver had no GLM credential. The local CLI test confirms message handling only. |
+| GLM 4.7 Flash on the receiver | On Windows, `ghostco harness check dev` selected the `engineering` entry and received the exact word `LANTERN` from a local Ollama server. Model digest prefix `4475827791a2`. This check used a synthetic prompt and no tools. |
+| GLM 5.4 through Z.AI | The GLM 5.4 route was enrolled. The receiver had no GLM credential. The local CLI test confirms message handling only. |
 
 These observations apply to the tested environment. Never assume the same models or prices remain available.
 

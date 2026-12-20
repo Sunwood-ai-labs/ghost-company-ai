@@ -1,0 +1,55 @@
+#SidebarContainer .SidebarLink > .gc-channel-icon[data-kind] {
+    display: none;
+    pointer-events: none;
+}
+@media screen and (forced-colors: none) {
+    html:not([data-gc-palette=native]) #SidebarContainer .SidebarChannel:not(.unread)
+    a.SidebarLink:not(.muted, .unread-title) > i.icon-globe:has(+ .gc-channel-icon[data-kind]) {
+        display: none !important;
+    }
+    html:not([data-gc-palette=native]) #SidebarContainer .SidebarChannel:not(.unread)
+    a.SidebarLink:not(.muted, .unread-title) > :is(i.icon-globe, i.icon-lock-outline) + .gc-channel-icon[data-kind] {
+        display: block;
+        flex: 0 0 18px;
+        width: 18px;
+        height: 18px;
+        align-self: center;
+        margin-inline-end: 7px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.35;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    /* Reserve the native options button even when the title is much longer
+       than the drawer. Only the title may shrink past its content width. */
+    #SidebarContainer .SidebarChannel > span:has(.gc-channel-icon),
+    #SidebarContainer .SidebarChannel .SidebarLink:has(> .gc-channel-icon) {
+        min-width: 0;
+        max-width: 100%;
+    }
+    #SidebarContainer .SidebarLink > .gc-channel-icon + .SidebarChannelLinkLabel_wrapper {
+        width: 0;
+        min-width: 0;
+        flex: 1 1 0%;
+    }
+    #SidebarContainer .SidebarLink > .gc-channel-icon ~ .SidebarMenu {
+        flex: 0 0 auto;
+    }
+    html[data-gc-palette=mint] #SidebarContainer { --gc-channel-edge: #13443e; }
+    html[data-gc-palette=apricot] #SidebarContainer { --gc-channel-edge: #653435; }
+    html:is([data-gc-palette=mint], [data-gc-palette=violet], [data-gc-palette=apricot])
+    #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind] {
+        filter: drop-shadow(0 0 1px #fff9);
+    }
+    #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind=chat] { --gc-symbol: #99e3ce; }
+    #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind=town] { --gc-symbol: #ffdaa1; }
+    #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind=dev] { --gc-symbol: #b9d8ff; }
+    #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind=news] { --gc-symbol: #ffbda7; }
+    #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind] > path:first-child:not(:only-child) {
+        fill: var(--gc-symbol);
+        stroke: var(--gc-channel-edge, #393a69);
+        paint-order: stroke fill;
+    }
+    #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind] > path + path { stroke: var(--gc-channel-edge, #393a69); }
+}

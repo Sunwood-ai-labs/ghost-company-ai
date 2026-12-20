@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "instances": {
+    "engineering": "setup",
+    "sources": "opencode/hy4-flash-free"
+  },
+  "default": "sources",
+  "roles": {
+    "dev": "engineering"
+  }
+}

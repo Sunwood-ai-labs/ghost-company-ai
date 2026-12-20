@@ -95,6 +95,53 @@ def delivery_cli(cfg, job_id, revision, *, adopted):
     require(not (cfg.workspace / "timeout.txt").exists())
 
 
+async def check_command(ui, post_id, original):
+    """Inspect only the owner's persisted reply, never the bot's instructions."""
+    require(re.fullmatch("[a-z0-9]{26}", post_id))
+    body = ui.page.locator(
+        f'#threadViewerScrollContainer [id$="{post_id}"] .post-message__text:visible'
+    )
+    mark = body.locator("strong.gc-chat-command")
+    await mark.wait_for()
+    await body.scroll_into_view_if_needed()
+    require(
+        await body.evaluate(
+            """(body, original) => {
+                const marks = body.querySelectorAll('.gc-chat-command');
+                const mark = marks[0];
+                const action = 'a,button,[role="button"],[role="link"],[onclick]';
+                if (marks.length !== 1 || !mark.matches('strong.gc-chat-command') ||
+                    mark.closest(action) || mark.querySelector(action) ||
+                    body.textContent !== original || body.innerText !== original ||
+                    mark.textContent !== original.split(' ')[0]) return false;
+                const css = getComputedStyle(mark);
+                if (!css.display.startsWith('inline') || !(Number(css.fontWeight) >= 600) ||
+                    css.backgroundColor === 'rgba(0, 0, 0, 0)' ||
+                    mark.getClientRects().length !== 1 ||
+                    document.documentElement.scrollWidth > innerWidth + 1) return false;
+                const range = document.createRange();
+                range.selectNodeContents(body);
+                const rects = [mark.getBoundingClientRect(), ...range.getClientRects()];
+                return rects.every(r => {
+                    if (r.left < 0 || r.right > innerWidth ||
+                        r.top < 0 || r.bottom > innerHeight) return false;
+                    for (let el = body; el; el = el.parentElement) {
+                        const box = el.getBoundingClientRect();
+                        const style = getComputedStyle(el);
+                        if (style.overflowX !== 'visible' &&
+                            (r.left < box.left - 1 || r.right > box.right + 1)) return false;
+                        if (style.overflowY !== 'visible' &&
+                            (r.top < box.top - 1 || r.bottom > box.bottom + 1)) return false;
+                    }
+                    return true;
+                });
+            }""",
+            original,
+        )
+    )
+    phase("390px inline command verified " + original.split()[0])
+
+
 async def exercise(mm, cfg, channel, speakers, ui):
     ledger = Ledger(cfg.ledger)
     seen = {p["id"] for p in await mm.posts()}
@@ -154,7 +201,8 @@ async def exercise(mm, cfg, channel, speakers, ui):
     await ui.private(root, dev_prompt["id"])
     await ui.visible(dev_prompt, "承認待ち　Dev ")
     await ui.visible(dev_prompt, "資料を開く")
-    await ui.vote(topic, dev_prompt, dev)
+    vote_id = await ui.vote(topic, dev_prompt, dev)
+    await check_command(ui, vote_id, "!approve " + dev)
     prompt, _ = await receive("承認待ち　QA ")
     qa = await checked_vote(mm, prompt, QA)
     _, terms = await approval_files(mm, prompt)
@@ -166,7 +214,8 @@ async def exercise(mm, cfg, channel, speakers, ui):
     phase("sealed patch verified before separate QA vote")
     await ui.visible(prompt, "承認待ち　QA ")
     await ui.visible(prompt, "資料を開く")
-    await ui.vote(topic, prompt, qa)
+    vote_id = await ui.vote(topic, prompt, qa)
+    await check_command(ui, vote_id, "!approve " + qa)
     outcome, result = await receive("DONE　J-" + job.job_id)
     await ui.visible(outcome, "作業が完了しました。")
     await ui.visible(outcome, "資料を開く")
@@ -222,7 +271,7 @@ async def exercise(mm, cfg, channel, speakers, ui):
         from tools.lab_office_screen import capture
 
         await capture(mm, channel, root, Path(dest), speakers=speakers)
-    await ui.send("!usage", topic)
+    usage_id = await ui.send("!usage", topic)
     receipt, usage = await receive("モデル呼び出し")
     await ui.visible(receipt, "利用量と費用")
     require(receipt["props"].get("ghostco_drive"))
@@ -244,6 +293,9 @@ async def exercise(mm, cfg, channel, speakers, ui):
     require(
         receipt["props"]["ghostco_root"] == root and receipt["props"]["ghostco_room"] == channel
     )
+    await check_command(ui, usage_id, "!usage")
+    await ui.capture("command-usage")
+    await ui.visible(receipt, "利用量と費用")
     await ui.capture("usage")
     phase("matched three-role usage in the original owner thread")
     await ui.page.goto(

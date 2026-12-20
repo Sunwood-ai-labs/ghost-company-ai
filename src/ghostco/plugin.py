@@ -128,6 +128,8 @@ def bundle(*, brand_dir: Path | None = None, server: Path | None = None) -> byte
             "calendar.js",
             "drive-api.js",
             "drive.js",
+            "commands.js",
+            "sidebar.js",
             "vendor/ghost-client.js",
         )
     )
@@ -141,6 +143,7 @@ def bundle(*, brand_dir: Path | None = None, server: Path | None = None) -> byte
     )
     skin += "\n" + root.joinpath("diagrams.css").read_text("utf-8")
     skin += "\n" + root.joinpath("brand.css").read_text("utf-8")
+    skin += "\n" + root.joinpath("sidebar.css").read_text("utf-8")
     logo = base64.b64encode(root.joinpath("ghost-company.svg").read_bytes()).decode("ascii")
     frame = diagram_frame()
     frame_name = "diagram-" + hashlib.sha256(frame).hexdigest()[:24] + ".html"

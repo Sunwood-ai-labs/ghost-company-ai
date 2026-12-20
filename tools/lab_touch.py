@@ -293,8 +293,9 @@ class Phone:
         async with self.preview(current, source):
             phase("opened the posted source revision and checked the full preview")
         await current_prompt()
-        await self.send("!approve " + ticket, root)
+        sent = await self.send("!approve " + ticket, root)
         phase("matching bot prompt visible and vote confirmed in its DM thread")
+        return sent
 
     async def capture(self, name):
         if out := os.getenv("GHOSTCO_SCREEN_DIR"):
@@ -308,8 +309,11 @@ class Phone:
                 for (let i=0;i<50000 && walker.nextNode();i++){
                     const n=walker.currentNode;
                     const s=n.data;
-                    const masked=s.replace(/(!(?:approve|reject) )[\da-f]{8}\b/gi,"$1XXXXXXXX")
-                        .replace(/(!(?:adopt|revise|decline) )R-[A-F0-9]{4}-[A-F0-9]{4}\b/g,"$1R-XXXX-XXXX");
+                    const prev=n.previousSibling;
+                    const prefix=prev?.matches?.("strong.gc-chat-command") ? prev.textContent : "";
+                    const masked=(prefix+s).replace(/(!(?:approve|reject) )[\da-f]{8}\b/gi,"$1XXXXXXXX")
+                        .replace(/(!(?:adopt|revise|decline) )R-[A-F0-9]{4}-[A-F0-9]{4}\b/g,"$1R-XXXX-XXXX")
+                        .slice(prefix.length);
                     if (s!==masked) { saved.push([n,s]); n.data=masked; }
                 }
                 return ()=>{for (const [n,s] of saved) n.data=s;};
