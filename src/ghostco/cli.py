@@ -157,7 +157,7 @@ def parser():
     service.add_argument(
         "--office", type=Path, metavar="ROOMS", help="CEO が依頼できる部屋の設定。3人構成でのみ有効"
     )
-    avatars = cmd.add_parser("avatars", help="受付と社員3人のアイコンを端末に保存")
+    avatars = cmd.add_parser("avatars", help="社長、受付、社員3人のアイコンを端末に保存")
     avatars.add_argument("output", type=Path, help="新規ディレクトリ")
     room = cmd.add_parser("room", help="投稿せずに部屋の設定候補を取得")
     room.add_argument("channel_id")
@@ -242,7 +242,7 @@ def main():
 
             with transport_tokens():
                 asyncio.run(export(args.output))
-            print("受付と社員のアイコン4点を保存しました。アップロードはしていません。")
+            print("社長、受付、社員のアイコン5点を保存しました。アップロードはしていません。")
         elif args.command == "room":
             asyncio.run(room_template(Settings.environment(), args.channel_id, args.output))
         elif args.command == "review":
