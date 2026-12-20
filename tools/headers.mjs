@@ -27,8 +27,10 @@ const versions = new Map([
   ["v0.3.0", ["Team safeguards", mint, "chat"]],
   ["v0.3.1", ["Agent runtimes", coral, "chat"]],
   ["v0.3.2", ["Case lookup", lavender, "tick"]],
+  ["v0.4.0", ["Shared drive", mint, "folder"]],
 ]);
 const symbols = {
+  folder: '<path d="M-22-11q0-5 5-5h11l6 6h17q5 0 5 5v16q0 5-5 5h-34q-5 0-5-5zM-22-3h44"/>',
   tick: '<path d="m-19 0 13 13 25-28"/>',
   send: '<path d="m-21-4 41-16-16 41-7-18zM-3 3 20-20"/>',
   room: '<path d="m-5-20-6 40M12-20 6 20M-19-7h39M-20 7h39"/>',

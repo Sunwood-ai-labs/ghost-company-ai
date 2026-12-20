@@ -6,19 +6,37 @@
 
 # Ghost Company
 
-**Ask for a fix in a Mattermost thread. Review the code in a private DM.**
+**Ask four AI teammates for help in Mattermost. Keep the conversation short and the work in shared folders.**
 
-Ghost Company is a self-hosted coding assistant for one human decision-maker and four AI teammates. A request in a registered room starts a sequence of research, development and independent QA. Teammates can follow progress in the room. Only the configured owner can authorize execution.
+The human owner sets priorities and approves each run. Rin handles requests, Shiori looks things up, Takumi proposes changes and Mio checks the submitted revision. In a private room, ask for opinions on a specific document or send the team a task. Execution decisions stay in the owner’s direct messages.
 
-[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.3.2](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.3.2) · [What changed](docs/releases/v0.3.2.md) · [Employee runtimes](docs/harnesses.md) · [15 browser tests across five roles](docs/journey-results.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
+[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.4.0](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.4.0) · [What changed](docs/releases/v0.4.0.md) · [Employee runtimes](docs/harnesses.md) · [15 browser tests across five roles](docs/journey-results.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
 
 <p align="center">
-  <a href="assets/screens/en/room.png"><img src="assets/screens/en/room.png" alt="Mint workspace with the CEO's login-timeout request and six replies on the right"></a>
+  <a href="assets/screens/v0.4.0/meeting.png"><img src="assets/screens/v0.4.0/meeting.png" alt="Three teammates discuss the room capacity, projector and remote sound in a Japanese Mattermost thread"></a>
 </p>
 
-*The CEO asks why logins time out. The team replies in one thread, and Rin opens a private route to the proposed change. This screenshot uses Mint. The default is Pastel.*
+*The team is preparing a meeting for twelve. The owner asks Shiori to repeat just the venue. Her reply gives the room name, and nothing else.* [Read the test record](docs/drive-results.md).
 
-Select any screenshot to open it at full size. The [Web App trial](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50591245797) used Mattermost Team Edition 10.11.0, disposable accounts, scripted model replies and Chrome at desktop and 390 px widths. We test [live model inference](docs/inference-lab.md) separately.
+## Work from the same revision
+
+Choose **Drive** beside search or **Ghost → Drive** on a narrow screen. Open a folder, search by filename and pick the revision to discuss. Use **Discuss this version** to prepare a draft in the current private room. Add your question and send it when ready. The three speakers can read the selected text. They cannot see files in your separate bot DM through that reference.
+
+<p align="center">
+  <a href="assets/screens/v0.4.0/drive-en.png"><img src="assets/screens/v0.4.0/drive-en.png" alt="English drive with search results, author and revision numbers for a project document"></a>
+</p>
+
+The selected version stays explicit even if someone saves a newer one. The [setup and access guide](docs/drive.md) covers room membership, file limits and backups. Install the **Linux amd64 server plugin and matching receiver** together when upgrading from v0.3.
+
+<p align="center">
+  <a href="assets/screens/v0.4.0/sidebar.png"><img src="assets/screens/v0.4.0/sidebar.png" alt="Narrow Mattermost sidebar with icons for chat, town square, engineering and announcements and a lock on private rooms" width="266"></a>
+  <a href="assets/screens/v0.4.0/dialogue.png"><img src="assets/screens/v0.4.0/dialogue.png" alt="Rin answers a follow-up with just the requested date in a Japanese DM" width="266"></a>
+  <a href="assets/screens/v0.4.0/commands.png"><img src="assets/screens/v0.4.0/commands.png" alt="Owner commands stand out from the masked confirmation number and links to private records" width="266"></a>
+</p>
+
+**From left to right** · The lock still marks a private room. Rin remembers the thread’s date. Command names stand apart from their arguments. The highlight is a reading aid. It does not approve a request.
+
+Select any screenshot for its full resolution. We used disposable Mattermost accounts and Chrome on desktop and at narrow widths. [The release notes](docs/releases/v0.4.0.md) identify which examples used real model replies. The [earlier workspace tour](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50591245797) below uses scripted replies.
 
 ## Meet the team
 
@@ -41,9 +59,9 @@ Use **Skills** to search nine request templates by keyword or role. You can read
 
 ## Get a second opinion
 
-Select **Company → Owner tools** or message Rin with `!desk`. To compare independent answers, start a new DM thread with `!consult Which tests cover the login timeout?`. Each assigned role receives only your question. No files are opened or changed.
+Select **Company → Owner tools** or message Rin with `!desk`. To compare independent answers, start a new DM thread with `!consult Which tests cover the login timeout?`. Each assigned role receives only your question. Open the private report from Rin’s reply. No files are opened or changed.
 
-Use **Open latest case in DM** to return to the matching ticket. Reply `!usage` there to see calls and tokens by role. Prices are estimates when configured. Missing prices stay unknown.
+Use **Open latest case in DM** to return to the matching ticket. Reply `!usage` there and open the linked usage record to see calls and tokens by role. Prices are estimates when configured. Missing prices stay unknown.
 
 <p align="center">
   <a href="assets/screens/en/owner-tools.png"><img src="assets/screens/en/owner-tools.png" alt="Owner tools in the room, showing the private case shortcut and the instructions for asking independent advisers" width="320"></a>
@@ -60,12 +78,12 @@ Use `@team` in a registered group DM or private channel. The alias `@all` may al
 <p align="center">
   <a href="assets/screens/en/thread.png"><img src="assets/screens/en/thread.png" alt="The room thread shows separate Dev and QA approval requests and a shortcut to the DM" width="266"></a>
   <a href="assets/screens/en/cases.png"><img src="assets/screens/en/cases.png" alt="A completed case with separate links to the room and the private thread" width="266"></a>
-  <a href="assets/screens/en/review.png"><img src="assets/screens/en/review.png" alt="A private test report showing the proposed timeout change from 1 to 30 and a passing QA result" width="266"></a>
+  <a href="assets/screens/v0.4.0/decision.png"><img src="assets/screens/v0.4.0/decision.png" alt="Rin records adoption of a reviewed revision and leaves the working tree untouched" width="266"></a>
 </p>
 
 1. **Locate the case.** Select **Open this case in DM** or use **Cases → Open private thread**. People in the room can see progress. The private shortcut is for the requester.
-2. **Check each proposed run.** Read the full Python program and runtime details. In the matching DM thread, reply with `!approve <code>` or `!reject <code>`. Development and QA require separate approvals. Use `!status` to check progress or `!stop` to request a stop.
-3. **Read the diff.** Send `!review` in the same DM after QA passes. In this example, the proposed timeout changes from 1 to 30 seconds. Use `!adopt`, `!decline` or `!revise` with the displayed revision to record one decision. The original repository stays untouched. A maintainer applies accepted changes separately.
+2. **Check each proposed run.** Open both the Python source and the conditions named in the owner DM. Read the exact versions before replying `!approve <code>` or `!reject <code>` in that thread. Development and QA each need a separate approval. Check progress with `!status` or request a stop with `!stop`.
+3. **Read the diff.** After QA passes, reply `!review` and open the private record. Use `!review 2` for the next page. The final page gives you a short reference. Send the listed `!adopt`, `!decline` or `!revise` command to record one decision. A maintainer can [apply the accepted patch in a new worktree](docs/delivery.md).
 
 You can start with one dedicated bot in a DM. Add a [roster and checks](docs/getting-started.md#3-prepare-research-dev-and-qa) for the three-stage flow. Separate [speaker accounts](examples/office-speakers.example.json) let each teammate post under their own name.
 
@@ -78,7 +96,7 @@ Reply with `!status` in the original DM. Check the job state, the delivery statu
 Install Git and Python 3.11 or newer. Choose a new output directory. Installation downloads dependencies. The demo itself runs offline.
 
 ```sh
-git clone --branch v0.3.2 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.4.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -89,7 +107,7 @@ cat ../ghostco-demo/hello.txt
 
 The demo simulates the DM, model and approval with a fixed local script. It checks that the folder is empty before approval, that `hello.txt` contains `テスト` (“test”) afterward, and that redelivery creates no additional run. See the [PowerShell commands](docs/getting-started.md#1-try-the-offline-demo) for Windows.
 
-For real use, follow the [Mattermost and Docker setup](docs/getting-started.md#2-connect-the-owners-dm). You need a dedicated Linux execution host, Docker, a model endpoint and a Mattermost bot. For the workspace shown here, verify the [Web App plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.3.2/ghost-company-v0.3.2.tar.gz) against `SHA256SUMS.txt` in the release. Ask your Mattermost administrator to upload and enable it in the System Console, then reload the Web App. The native mobile apps keep their own interface.
+Follow the [Mattermost and Docker setup](docs/getting-started.md#2-install-the-required-mattermost-plugin). Download the [Linux amd64 plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.4.0/ghost-company-v0.4.0.tar.gz) and compare its SHA-256 with `SHA256SUMS.txt` from the release. A Mattermost administrator can upload and enable the plugin in the System Console. Reload the Web App. The native mobile apps keep their own interface.
 
 To export the five optional 256 px avatars, run `ghostco avatars ./ghost-avatars` with a new destination. The human owner's avatar is `ceo.png`.
 
@@ -128,7 +146,7 @@ Sign-in and sharing are separate. Work and personal profiles require OS user iso
 
 - **One active job.** A request gets up to 900 seconds and 24 primary model calls. Approval expires after five minutes or when the job deadline arrives, whichever comes first. A stopped job may already have written files.
 - **Uncertain results.** When the status is `UNKNOWN`, further runs on that workspace pause. Check `!status` in the original thread before taking action. See [recovery steps](docs/getting-started.md#when-something-stops).
-- **Data handling.** Mattermost may retain DMs. The configured model can receive requests, tool output and authorized page text. Keep secrets, personal profiles and unrelated files out of the workspace.
+- **Data handling.** Mattermost may retain DMs. The configured model can receive requests, selected document text, tool output and authorized page text. Keep secrets, personal profiles and unrelated files out of the workspace.
 - **Scope.** The workflow uses fixed roles. Compare [82 Ghost Bot features and 94 M3 Code features](docs/comparison.md), with source links and a separate inventory of command and tool definitions. [Upstream Ghost commands](docs/upstream.md) use an isolated local environment.
 
 ## Contribute and verify
@@ -139,7 +157,7 @@ Sign-in and sharing are separate. Work and personal profiles require OS user iso
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.3.2
+python -m tools.check_docs --tag v0.4.0
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools
