@@ -1162,7 +1162,7 @@ async def _switch_language(dialog, src, dest):
         raise _Failure("office_language_width")
 
 
-async def _english_gallery(page, mm, path, control):
+async def _english_gallery(page, mm, path, control, target):
     dialog = page.locator("#gc-workspace[open]")
     phone = path.stem == "office-mobile"
 
@@ -1179,9 +1179,28 @@ async def _english_gallery(page, mm, path, control):
     # The earlier explicit Japanese choice takes priority over the host locale.
     await _switch_language(dialog, "ja", "en")
     await page.keyboard.press("Escape")
+    # A post permalink can be replaced with the channel URL by Mattermost.
+    # Verify the language independently of whether the host reopens its sidebar.
+    await mm.api(f"/users/{mm.owner}/patch", {"locale": "ja"}, method="PUT")
     await page.reload(wait_until="domcontentloaded", timeout=14000)
+    workspace = page.locator("#gc-workspace")
+    await workspace.wait_for(state="attached", timeout=12000)
+    if await workspace.get_attribute("lang") != "en":
+        raise _Failure("office_en_after_reload")
+    print(
+        f"PASS {path.stem} English preference over Japanese host on reload",
+        "reply open" if await page.locator("#reply_textbox:visible").count() else "channel only",
+        flush=True,
+    )
+    await mm.api(f"/users/{mm.owner}/patch", {"locale": "en"}, method="PUT")
+    await page.goto(f"{mm.site}/labteam/pl/{target}", wait_until="domcontentloaded", timeout=14000)
     await control.wait_for(timeout=12000)
     await page.locator("#reply_textbox:visible").first.wait_for(timeout=9000)
+    await page.wait_for_function(
+        "document.documentElement.lang.startsWith('en') || document.querySelector('#reply_textbox')?.placeholder.toLowerCase().includes('reply')",
+        timeout=4500,
+    )
+    await page.locator(".gc-private-open:visible").first.wait_for(timeout=9000)
     await page.evaluate("document.fonts.ready.then(()=>true)")
     if not phone and "Company" not in await control.inner_text():
         raise _Failure("office_en_header")
@@ -1274,7 +1293,7 @@ async def _english_room(page, mm, targets, path):
         await page.evaluate("document.fonts.ready.then(()=>true)")
         await page.mouse.move(1, 1)
         await _header_clear(page, path)
-        await _english_gallery(page, mm, path, control)
+        await _english_gallery(page, mm, path, control, targets[-1][0])
         print(f"PASS {path.stem} English room with no setup banner", flush=True)
     finally:
         await mm.api(f"/users/{mm.owner}/patch", {"locale": "ja"}, method="PUT")
