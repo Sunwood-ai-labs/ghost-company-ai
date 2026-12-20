@@ -316,6 +316,28 @@ class ObservedTransport(Mattermost):
         raise RuntimeError(f"missing {len(expected - self.frames)} WebSocket events")
 
 
+async def reject_sources(mm, transport, seed, hook, request):
+    """Deliver every rejected source and observe the corresponding WebSocket event."""
+    foreign = await mm.post(request, channel=mm.foreign, token=mm.other)
+    group = await mm.post(request, channel=mm.group)
+    public = await mm.post(request, channel=mm.public)
+    result = await mm.client.post("/hooks/" + hook["id"], json={"channel": "@rin", "text": request})
+    check(result.is_success and result.text.strip() == "ok", "incoming hook failed")
+    hooks = [
+        p
+        for p in await mm.posts()
+        if p["message"] == request and p["props"].get("from_webhook") in ("true", True)
+    ]
+    check(len(hooks) == 1 and hooks[0]["user_id"] == mm.owner, "missing owner DM hook")
+    edited = await mm.api("/posts/" + seed["id"] + "/patch", {"message": request}, method="PUT")
+    check(edited["edit_at"] > 0 and edited["message"] == request, "edit failed")
+    invalid = await mm.post(request, root=seed["id"])
+    expected = {("posted", p["id"]) for p in (foreign, group, public, hooks[0], invalid)}
+    expected.add(("post_edited", seed["id"]))
+    await transport.wait_for(expected)
+    return foreign, group, public
+
+
 async def exercise(mm: Lab) -> None:
     seed = await mm.post("edit seed")
     hook = await mm.api(
@@ -329,27 +351,7 @@ async def exercise(mm: Lab) -> None:
             root = (await mm.post("owner request"))["id"]
             await transport.wait_for({("posted", root)})
             request = "create lab file"
-            foreign = await mm.post(request, channel=mm.foreign, token=mm.other)
-            group = await mm.post(request, channel=mm.group)
-            public = await mm.post(request, channel=mm.public)
-            result = await mm.client.post(
-                "/hooks/" + hook["id"], json={"channel": "@rin", "text": request}
-            )
-            check(result.is_success and result.text.strip() == "ok", "incoming hook failed")
-            hooks = [
-                p
-                for p in await mm.posts()
-                if p["message"] == request and p["props"].get("from_webhook") in ("true", True)
-            ]
-            check(len(hooks) == 1 and hooks[0]["user_id"] == mm.owner, "missing owner DM hook")
-            edited = await mm.api(
-                "/posts/" + seed["id"] + "/patch", {"message": request}, method="PUT"
-            )
-            check(edited["edit_at"] > 0 and edited["message"] == request, "edit failed")
-            invalid = await mm.post(request, root=seed["id"])
-            expected = {("posted", p["id"]) for p in (foreign, group, public, hooks[0], invalid)}
-            expected.add(("post_edited", seed["id"]))
-            await transport.wait_for(expected)
+            foreign, group, public = await reject_sources(mm, transport, seed, hook, request)
             follow = (await mm.post("follow up", root=root))["id"]
             await transport.send(mm.dm, root, "lab reply")
             replies = [p for p in await mm.posts() if p["user_id"] == mm.bot and not p["type"]]

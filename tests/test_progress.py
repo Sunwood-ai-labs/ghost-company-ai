@@ -19,9 +19,9 @@ def test_shared_issue_and_exclusions():
 
 def test_unfinished_never_rounds_to_full():
     assert plan_table.meter(0, 0) == "—"
-    assert plan_table.meter(0, 4).count("■") == 0
-    assert plan_table.meter(99, 100).count("■") < 10
-    assert plan_table.meter(3, 3).count("■") == 10
+    assert plan_table.meter(0, 4).count("█") == 0
+    assert plan_table.meter(99, 100).count("█") < 10
+    assert plan_table.meter(3, 3).count("█") == 10
 
 
 def test_version_order_and_unknowns():
@@ -36,3 +36,12 @@ def test_version_order_and_unknowns():
     )
     assert out.index("v0.1.9") < out.index("v0.1.10") < out.index("未定")
     assert "検証待ち 1" in out and "計画 1" in out and "進行中 1" in out
+
+
+def test_each_completed_task_changes_the_current_meter():
+    values = [plan_table.meter(i, 39) for i in range(40)]
+    assert len({v.split()[0] for v in values}) == 40
+    assert values[0].endswith("0%")
+    assert values[35].endswith("89.7%")
+    assert values[-1].endswith("100%")
+    assert not plan_table.meter(99999, 100000).endswith("100%")
