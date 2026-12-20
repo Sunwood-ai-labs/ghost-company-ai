@@ -12,6 +12,8 @@ from playwright.async_api import Error as BrowserError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
+from ghostco.avatars import badges
+
 
 class _Failure(RuntimeError):
     pass
@@ -27,7 +29,7 @@ async def _posts(mm, channel, root, speakers):
     ):
         raise _Failure("office_target")
     owner = await mm.api("/users/me")
-    if owner["id"] != mm.owner or owner["username"] != "labowner":
+    if owner["id"] != mm.owner or owner["username"] != "ceo":
         raise _Failure("office_owner")
     meta = await mm.api(f"/channels/{channel}")
     if not speakers and (meta["id"] != channel or meta["type"] != "G"):
@@ -170,6 +172,13 @@ async def _shot(page, mm, path):
         r"\S+@\S+\.\w+|Bearer\s+\S+", body, re.IGNORECASE
     ):
         raise _Failure("office_sensitive")
+    if re.search(
+        r"(?:プレビューモード|preview\s+mode)\s*[:：]\s*(?:電子メール|email)"
+        r"|システムコンソールでサイト\s*URL|site\s*URL.{0,50}system console",
+        body,
+        re.IGNORECASE,
+    ):
+        raise _Failure("office_setup_notice")
     await page.screenshot(path=path, timeout=7000, scale="device")
 
 
@@ -377,6 +386,69 @@ async def _brand(page, mm, path, *, private_channel):
             raise _Failure("office_soft_colors")
 
 
+async def _choose_skill(dialog):
+    await dialog.locator('[data-go="skills"]').click()
+    await dialog.locator(".gc-filters select").select_option("dev")
+    if await dialog.locator(".gc-skill").count() != 3:
+        raise _Failure("office_skill_role")
+    await dialog.locator(".gc-filters input").fill("入力チェック")
+    if await dialog.locator(".gc-skill").count() != 1:
+        raise _Failure("office_skill_search")
+    await dialog.locator(".gc-skill summary").click()
+    ref = await dialog.locator(".gc-skill a").get_attribute("href")
+    if not ref or not ref.startswith("https://github.com/Sunwood-ai-labs/ghost-company-ai/blob/"):
+        raise _Failure("office_skill_source")
+
+
+async def _company(page, mm, path, dialog, guest):
+    if await dialog.locator("[data-go]").count() < 6:
+        raise _Failure("office_directory")
+    if not guest:
+        await _shot(page, mm, path.with_stem(path.stem + "-home"))
+    await dialog.locator('[data-go="structure"]').click()
+    if (
+        await dialog.locator(".gc-org li").count() != 5
+        or "社長（人間）" not in await dialog.inner_text()
+    ):
+        raise _Failure("office_roles")
+    pictures = await dialog.locator(".gc-org img.gc-portrait").evaluate_all("""async icons => {
+        await Promise.all(icons.map(im => im.decode()));
+        return [icons.length,new Set(icons.map(im=>im.src)).size,
+            icons.every(im=>im.naturalWidth === 128 && im.getBoundingClientRect().width >= 35)];
+    }""")
+    ceo = dialog.locator('.gc-org li[data-role="ceo"] img.gc-portrait')
+    if (
+        pictures != [5, 5, True]
+        or await ceo.count() != 1
+        or await ceo.get_attribute("src") != badges()["ceo"]
+    ):
+        raise _Failure("office_teammate_portraits")
+    if not guest:
+        await _shot(page, mm, path.with_stem(path.stem + "-roles"))
+    await dialog.locator('[data-tab="home"]').click()
+    await _choose_skill(dialog)
+    if guest and await dialog.locator("[data-insert]").count():
+        raise _Failure("office_guest_skill")
+    if await dialog.evaluate("e=>e.scrollWidth>e.clientWidth+1"):
+        raise _Failure("office_skill_clipped")
+    if not guest:
+        await _shot(page, mm, path.with_stem(path.stem + "-skills"))
+    for key, marker in (
+        ("settings", "ghostco panel"),
+        ("development", "マイルストーン"),
+        ("assign", "チームに依頼"),
+        ("palette", "パステル"),
+    ):
+        await dialog.locator('[data-tab="home"]').click()
+        await dialog.locator(f'[data-go="{key}"]').click()
+        if marker not in await dialog.inner_text():
+            raise _Failure("office_directory_link_" + key)
+    await dialog.locator('[data-tab="home"]').click()
+    print(
+        f"PASS {path.stem} directory, settings, roadmap, participant access and skills", flush=True
+    )
+
+
 async def _workspace(page, mm, targets, path):
     phone = path.stem == "office-mobile"
     guest = path.stem == "office-guest"
@@ -398,7 +470,7 @@ async def _workspace(page, mm, targets, path):
         await action.tap(timeout=3000)
     else:
         geometry = await page.evaluate("""() => {
-            const els = ['.gc-wordmark', '#searchFormContainer', '.gc-bar .gc-assign',
+            const els = ['.gc-wordmark', '#searchFormContainer', '.gc-bar .gc-home', '.gc-bar .gc-assign',
                 '.gc-bar .gc-cases', '.gc-bar .gc-help', '#RightControlsContainer > button:last-child']
                 .map(s=>document.querySelector('#global-header ' + s));
             return els.map(el => {
@@ -422,8 +494,11 @@ async def _workspace(page, mm, targets, path):
             != "rgb(254, 247, 237)"
         ):
             raise _Failure("office_header")
-        await nav.locator(".gc-cases").click()
+        await nav.locator(".gc-home").click()
     await dialog.wait_for()
+    await _header_clear(page, path)
+    await _company(page, mm, path, dialog, guest)
+    await dialog.locator('[data-go="cases"]').click()
     case = dialog.locator(".gc-case").filter(has_text="待機時間").first
     await case.wait_for(timeout=3000)
     if (
@@ -455,6 +530,25 @@ async def _workspace(page, mm, targets, path):
     draft = "待機時間を確認して"
     channel = (await mm.api(f"/posts/{targets[0][0]}"))["channel_id"]
     before = {p["id"] for p in await mm.posts(channel)}
+    await box.fill(draft)
+    await nav.locator(".gc-home").click()
+    await _choose_skill(dialog)
+    await dialog.locator('[data-insert="validation"]').click()
+    if (
+        await box.input_value() != draft
+        or "入力済み" not in await dialog.locator(".gc-feedback").inner_text()
+    ):
+        raise _Failure("office_overwritten_draft")
+    await dialog.locator(".gc-dismiss").click()
+    await box.fill("")
+    await nav.locator(".gc-home").click()
+    await _choose_skill(dialog)
+    await dialog.locator('[data-insert="validation"]').click()
+    await dialog.wait_for(state="hidden")
+    value = await box.input_value()
+    if not value.startswith("@タクミ 【入力欄】") or "QA" not in value:
+        raise _Failure("office_wrong_skill_draft")
+    await _shot(page, mm, path.with_stem(path.stem + "-skill-draft"))
     await box.fill(draft)
     await nav.locator(".gc-assign").click()
     await dialog.locator('button[data-role="research"]').click()
@@ -740,6 +834,22 @@ async def _channel_start(page, mm, targets, path):
     }"""):
         raise _Failure("office_mobile_channel_obscured")
     print("PASS phone room header, palette and illustration visible together", flush=True)
+    before = {p["id"] for p in await mm.posts(channel)}
+    box = page.locator("#create_post #post_textbox")
+    if await box.input_value():
+        raise _Failure("office_phone_draft_not_empty")
+    await page.locator("#navbar .gc-pocket").tap()
+    await _choose_skill(dialog)
+    await _shot(page, mm, path.with_stem(path.stem + "-ready"))
+    await dialog.locator('[data-insert="validation"]').tap()
+    await dialog.wait_for(state="hidden")
+    if not (await box.input_value()).startswith("@タクミ 【入力欄】"):
+        raise _Failure("office_phone_template")
+    await _shot(page, mm, path.with_stem(path.stem + "-skill-draft"))
+    await box.fill("")
+    if before != {p["id"] for p in await mm.posts(channel)}:
+        raise _Failure("office_phone_template_sent")
+    print("PASS phone template in the main composer, no post sent", flush=True)
 
 
 async def _view(page, mm, targets, path, metrics, *, private_channel):
@@ -895,6 +1005,43 @@ async def _view(page, mm, targets, path, metrics, *, private_channel):
         raise
 
 
+async def _header_clear(page, path):
+    # Check the actual position, so a different setup prompt cannot silently
+    # replace the one we just removed from this controlled test environment.
+    selector = "#sbrSearchFormContainer .gc-pocket" if "mobile" in path.stem else "#global-header"
+    top = await page.locator(selector).evaluate("n=>n.getBoundingClientRect().top")
+    permission = await page.evaluate("Notification.permission")
+    print(f"Header {path.stem} top={top} permission={permission}", flush=True)
+    if not -1 <= top <= 20 or permission != "denied":
+        raise _Failure("office_displaced_header")
+
+
+async def _english_room(page, mm, targets, path):
+    """Reopen the conversation in the English Mattermost client at this width."""
+    await mm.api(f"/users/{mm.owner}/patch", {"locale": "en"}, method="PUT")
+    try:
+        await page.goto(
+            f"{mm.site}/labteam/pl/{targets[-1][0]}", wait_until="domcontentloaded", timeout=15000
+        )
+        phone = path.stem == "office-mobile"
+        control = page.locator(
+            "#sbrSearchFormContainer .gc-pocket" if phone else "#global-header .gc-home"
+        )
+        await control.wait_for(timeout=12000)
+        await page.locator("#reply_textbox:visible").first.wait_for(timeout=9000)
+        await page.wait_for_function(
+            "document.documentElement.lang.startsWith('en') || document.querySelector('#reply_textbox')?.placeholder.toLowerCase().includes('reply')",
+            timeout=4500,
+        )
+        await page.evaluate("document.fonts.ready.then(()=>true)")
+        await page.mouse.move(1, 1)
+        await _header_clear(page, path)
+        await _shot(page, mm, path.with_stem(path.stem + "-en"))
+        print(f"PASS {path.stem} English room with no setup banner", flush=True)
+    finally:
+        await mm.api(f"/users/{mm.owner}/patch", {"locale": "ja"}, method="PUT")
+
+
 async def _run(mm, channel, root, output, metrics, speakers):
     if os.getenv("GHOSTCO_BROWSER_CHANNEL") != "chrome":
         raise _Failure("office_chrome")
@@ -942,6 +1089,9 @@ async def _run(mm, channel, root, output, metrics, speakers):
                     service_workers="block",
                 )
                 try:
+                    # A new isolated Chrome profile defaults to asking about
+                    # notifications. Deny them for this disposable origin only.
+                    await context.grant_permissions([], origin=mm.site)
                     await context.route("**/*", local)
                     await context.route_web_socket("**/*", socket)
                     await context.add_cookies(
@@ -971,6 +1121,9 @@ async def _run(mm, channel, root, output, metrics, speakers):
                     if sample:
                         async with asyncio.timeout(40):
                             await _figures(page, mm, sample, output / f"office-{name}.png")
+                    if speakers:
+                        async with asyncio.timeout(35):
+                            await _english_room(page, mm, targets, output / f"office-{name}.png")
                     print(
                         f"PASS {name} {width}x{height} targets={len(rows)} min_font={min(row[1] for row in rows)} max_overflow={max(max(row[2:]) for row in rows)}",
                         flush=True,

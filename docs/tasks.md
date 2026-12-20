@@ -12,7 +12,13 @@
 | [#3](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/3) | DIAGRAM | Web | v0.1.8 | 確認済み | 会話で表と図を読み原文に戻せる。承認本文は変えない | [資料](../docs/diagrams.md) |
 | [#21](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/21) | BRAND | Web | v0.1.8 | 確認済み | 専用のシステムアイコンと透過イラストが表示され通知が残る | [資料](../docs/chat-design.md) |
 | [#22](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/22) | PASTEL | Web | v0.1.8 | 確認済み | 初回はパステルを表示し5つの配色を選べる。前の選択を守る | [資料](../docs/chat-design.md) |
-| [#4](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/4) | LIBRARY | Web | v0.1.9 | 進行中 | 担当別に手順と出典を確認し空の下書きにだけ反映する | [資料](../docs/ghost-pages.md) |
+| [#4](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/4) | LIBRARY | Web | v0.1.9 | 確認済み | 担当別に手順と出典を確認し空の下書きにだけ反映する | [資料](../docs/skills.md) |
+| [#25](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/25) | ROLES | Web | v0.1.9 | 確認済み | 意思決定と担当の境界を組織図に示しプロフィールの取り違えを検出する | [資料](../tests/test_lab_profiles.py) |
+| [#28](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/28) | CEO | Web | v0.1.9 | 検証待ち | 組織図と本人役のチャットで同じ王冠のGhostを表示し本人だけの承認を維持する | [資料](../tests/test_avatars.py) |
+| [#27](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/27) | NOTICE | Web | v0.1.9 | 確認済み | 送信を無効のままメール未設定の帯だけを消し日英両方の撮影を検査する | [資料](../tests/test_lab_workspace.py) |
+| [#26](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/26) | CHECKS | 運用 | v0.1.9 | 検証待ち | pushと公開時に別々に試験し配布物の再導入を確認する | [資料](../.github/workflows/checks.yml) |
+| [#23](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/23) | LOCALE | Web | v0.1.11 | 進行中 | 英語と日本語を切り替えられる。投稿と承認対象は書き換えない | [資料](../docs/roadmap.md) |
+| [#24](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/24) | GALLERY | 文書 | v0.1.11 | 進行中 | 英語のREADMEと日本語版に公開用の実画面を掲載し相互に移動できる | [資料](../docs/roadmap.md) |
 | [#5](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/5) | CAL | Web | v0.1.10 | 進行中 | 日付と一覧から本人の予定を作成・編集・移動・取消・復元できる | [資料](../docs/ghost-pages.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | SOLO | 受入担当 | v0.2.0 | 検証待ち | AT-01〜16 全件合格かつ本人のスマホで20件中17件以上成功 | [資料](../docs/acceptance.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | CORE | 実行基盤 | v0.2.0 | 一部 | 停止・再起動・承認競合を実運用条件で再現し二重実行を防ぐ | [資料](../docs/verification.md) |

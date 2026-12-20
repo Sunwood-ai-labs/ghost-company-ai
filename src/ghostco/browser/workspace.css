@@ -209,13 +209,10 @@ button.gc-pocket { display: none; }
     border-radius: 13px; padding: 11px 14px; line-height: 1.5; color: var(--gc-text);
 }
 #gc-workspace button.gc-person:hover { border-color: var(--gc-ink); background: #f7f7ff; }
-#gc-workspace .gc-initial {
-    height: 42px; width: 42px; flex: none; display: grid; place-items: center; border-radius: 50%;
-    font-size: 18px; font-weight: 700; background: var(--gc-honey);
+#gc-workspace .gc-portrait {
+    height: 40px; width: 40px; flex: none; display: grid; place-items: center; border-radius: 50%;
+    background: #161630; object-fit: contain;
 }
-#gc-workspace [data-role=research] .gc-initial { background: var(--gc-lilac); }
-#gc-workspace [data-role=dev] .gc-initial { background: var(--gc-peach); }
-#gc-workspace [data-role=qa] .gc-initial { background: var(--gc-mint); }
 #gc-workspace .gc-person strong { display: block; font-size: 16px; }
 #gc-workspace small { display: block; color: #51516e; font-size: 14px; font-weight: 400; }
 #gc-workspace .gc-add { margin-left: auto; font-size: 20px; color: var(--gc-ink); }

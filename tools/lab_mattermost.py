@@ -105,6 +105,10 @@ def containers() -> Iterator[str]:
             "-e",
             "MM_EMAILSETTINGS_REQUIREEMAILVERIFICATION=false",
             "-e",
+            "MM_EMAILSETTINGS_SENDEMAILNOTIFICATIONS=false",
+            "-e",
+            "MM_EMAILSETTINGS_ENABLEPREVIEWMODEBANNER=false",
+            "-e",
             "MM_LOGSETTINGS_ENABLEDIAGNOSTICS=false",
             "-e",
             f"MM_PLUGINSETTINGS_ENABLE={str(bool(os.getenv('GHOSTCO_SCREEN_DIR'))).lower()}",
@@ -169,6 +173,18 @@ class Lab:
         self.client.cookies.clear()
         return user["id"], login.headers["Token"]
 
+    async def configure_site(self) -> dict:
+        # Docker chooses the host port only after the container starts.
+        address = local_site(self.site.removeprefix("http://"))
+        check(
+            address == self.site == str(self.client.base_url).rstrip("/") and self.admin,
+            "only configure the local disposable server",
+        )
+        await self.api("/config/patch", {"ServiceSettings": {"SiteURL": address}}, method="PUT")
+        config = await self.api("/config")
+        check(config["ServiceSettings"].get("SiteURL") == address, "unexpected SiteURL")
+        return config["EmailSettings"]
+
     async def setup(self) -> None:
         async with asyncio.timeout(120):
             for _ in range(90):
@@ -181,12 +197,17 @@ class Lab:
                 await asyncio.sleep(1)
             else:
                 raise RuntimeError("Mattermost startup timeout")
-        self.owner, self.admin = await self.user("labowner")
+        self.owner, self.admin = await self.user("ceo")
         check("system_admin" in (await self.api("/users/me"))["roles"].split(), "admin missing")
-        self.third, self.other = await self.user("labguest")
-        team = (await self.api("/teams", {"name": "labteam", "display_name": "Lab", "type": "O"}))[
-            "id"
-        ]
+        email = await self.configure_site()
+        check(email.get("SendEmailNotifications") is False, "lab mail must stay disabled")
+        check(email.get("EnablePreviewModeBanner") is False, "email preview notice enabled")
+        self.third, self.other = await self.user("observer")
+        team = (
+            await self.api(
+                "/teams", {"name": "labteam", "display_name": "Ghost Company", "type": "O"}
+            )
+        )["id"]
         self.bot = (await self.api("/bots", {"username": "rin", "display_name": "リン"}))["user_id"]
         self.token = (await self.api(f"/users/{self.bot}/tokens", {"description": "lab only"}))[
             "token"
@@ -196,7 +217,7 @@ class Lab:
         self.public = (
             await self.api(
                 "/channels",
-                {"team_id": team, "name": "labpublic", "display_name": "Lab Public", "type": "O"},
+                {"team_id": team, "name": "labpublic", "display_name": "全体連絡", "type": "O"},
             )
         )["id"]
         await self.api(f"/channels/{self.public}/members", {"user_id": self.bot})
