@@ -38,7 +38,11 @@ class Panel:
         isolated = self.engine.isolated()
         if not isolated:
             parts.append(
-                '<p class="restriction">OSの権限分離が必要です。この環境で共有できるのは公開ページだけです。</p>'
+                '<p class="restriction">OSの権限分離が必要です。この環境で共有できるのは公開ページだけです。'
+                "仕事用・個人用を使うには、管理者にLinuxでブラウザ担当と調査担当の"
+                "別々のユーザーを用意してもらってください。"
+                '<a href="https://github.com/Sunwood-ai-labs/ghost-company-ai/blob/develop/docs/browser.md" '
+                'target="_blank" rel="noopener noreferrer">管理者向けの設定手順（GitHub）</a></p>'
             )
         descriptions = {
             "work": "仕事用・専用プロファイル",
@@ -78,10 +82,15 @@ class Panel:
                 parts.append('<button name="op" value="revoke">共有を撤回</button>')
             parts.append("</div></div></form>")
         parts.append(
-            "</section><footer>設定を変えた後は新規 DM でプロファイルを選び直してください。"
-            "公開ページなら <code>!profile public</code> を送ります。"
-            + (" 手動ログイン後はタブを閉じてください。" if isolated else "")
-            + "</footer></main></html>"
+            "</section><footer><strong>共有を撤回しても、送信済みの本文は取り消せません。</strong>"
+            + ("<p>手動ログイン後はタブを閉じてください。</p>" if isolated else "")
+            + "<p>再共有するには「本文をモデルに共有」にチェックを入れて保存します。</p>"
+            "<ol><li>設定を変えた後は新規 DM でプロファイルを選び直してください。"
+            '<div class="commands"><code>!profile public</code><code>!profile work</code>'
+            "<code>!profile personal</code></div></li>"
+            "<li>同じスレッドで <code>!check</code> を送ると、登録URLを確認します。"
+            "仕事用・個人用では、ログイン中のGitHub IDも登録内容と照合します。</li></ol>"
+            "</footer></main></html>"
         )
         return "".join(parts)
 
@@ -153,7 +162,7 @@ class Panel:
                 (
                     f"HTTP/1.1 {status}\r\n{extra}Connection: close\r\n"
                     f"Content-Type: {mime}\r\nContent-Length: {len(payload)}\r\n"
-                    "X-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\n"
+                    "X-DNS-Prefetch-Control: off\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\n"
                     f"Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'nonce-{self.nonce}'; form-action 'self'; frame-ancestors 'none'\r\n"
                     "\r\n"
                 ).encode()

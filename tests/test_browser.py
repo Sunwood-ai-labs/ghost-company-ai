@@ -94,6 +94,28 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("共有不可", form)
             self.assertNotIn("OSの権限分離", form)
 
+    async def test_panel_guides_setup_and_resharing(self):
+        panel = Panel(self.engine, 8765)
+        guide = "https://github.com/Sunwood-ai-labs/ghost-company-ai/blob/develop/docs/browser.md"
+        for isolated in (False, True):
+            with patch.object(self.engine, "isolated", return_value=isolated):
+                page = panel.form()
+            if isolated:
+                self.assertNotIn(guide, page)
+            else:
+                self.assertIn("管理者", page)
+                self.assertIn("Linux", page)
+                self.assertIn("別々のユーザー", page)
+                self.assertEqual(page.count(guide), 1)
+                self.assertIn(f'<a href="{guide}" target="_blank" rel="noopener noreferrer">', page)
+            self.assertIn("送信済みの本文は取り消せません", page)
+            self.assertIn("新規 DM", page)
+            for key in ("public", "work", "personal"):
+                self.assertIn(f"<code>!profile {key}</code>", page)
+            self.assertIn("同じスレッドで <code>!check</code>", page)
+            self.assertIn("登録URL", page)
+            self.assertIn("ログイン中のGitHub ID", page)
+
     async def test_pattern_is_local_authenticated_and_optional(self):
         from importlib.resources import files
 
@@ -114,6 +136,7 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
                 client.auth = ("admin", panel.password)
                 html = await client.get("/")
                 self.assertEqual(html.status_code, 200)
+                self.assertEqual(html.headers.get("x-dns-prefetch-control"), "off")
                 self.assertIn("img-src 'self'", html.headers["content-security-policy"])
                 self.assertEqual('lang="ja" data-plain' in html.text, plain)
                 image = await client.get(url)
