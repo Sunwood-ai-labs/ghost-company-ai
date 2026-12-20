@@ -2,7 +2,7 @@
 
 [README に戻る](../README.md) · [公開した版](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases) · [開発履歴](https://github.com/Sunwood-ai-labs/ghost-company-ai/commits/develop/)
 
-ひとつの版で、利用者が最後まで試せる作業をひとつ増やします。Ghost Company の通常版を `v0.1.x` から配布し、本人が実際に使って判定する節目を `v0.2.0` と `v0.3.0` に残します。旧 NekoShift の同じ番号のバイナリとの互換性は別途検証します。
+小さな変更ごとに通常版を公開します。公開前に使い捨ての Mattermost と Chrome を起動し、依頼から承認、結果の表示まで開発側で検証します。端末の提供も、利用者によるテストも不要です。
 
 ## Mattermost から作業を始める
 
@@ -26,10 +26,11 @@
 | v0.1.9 | 社員ごとのスキルを探し、説明と出典を確認して依頼の下書きに使う | 担当・検索・既存の下書き保護・同席者の権限 | [変更点](releases/v0.1.9.md) |
 | v0.1.10 | 本人のカレンダーと予定一覧から依頼の準備へ進む | 繰り返し・移動・取消・復元・別人との分離・各画面からの復帰 | [変更点](releases/v0.1.10.md) |
 | v0.1.11 | 日英を切り替えて画面を操作し、READMEの実例から導入する | 言語の保持、日英READMEと各版の[画面付きリリースノート](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/30)を実画面と照合 | [変更点](releases/v0.1.11.md) |
-| v0.2.0 | ひとりの担当へスマホだけで安全に依頼する | AT-01〜16 全件、固定20課題で17件以上成功。旧版データ移行と本人アカウントの運用を含む | 実測待ち |
-| v0.3.0 | 調査から独立 QA までの3担当を実運用で受け入れる | 単独構成を再試験し、AT-01〜24 全件と同じスマホ試行の基準を満たす | 実測待ち |
+| v0.1.12 | 個人の端末を使わず、DMと開発室から依頼を完了できるか調べる | 実モデル2経路、固定20課題の結果、承認前の変更、宛先、実行回数を照合 | [検査内容](guides/v0.1.12.md) |
+| v0.2.0 | 単独担当の安定性を検査する | 同一版で AT-01〜16 の再現可能な条件を検査し、対応する移行形式を明記 | 計画 |
+| v0.3.0 | 調査から独立 QA までの3担当を検査する | 同一版で単独構成を再検査し、AT-17〜24 の引き継ぎ、予算、中断、版の対応を検査 | 計画 |
 
-`v0.1.x` にも先の節目で試験する機能の実装を含みます。機能が入った時点と、本人がスマホだけで遂行できた時点を区別します。テスト用アカウントやブラウザの幅を変えた結果は本人の試行数に加えません。
+[元のキットの調査票](acceptance.md)は当初の評価方法を保存する資料です。自動検査は人の評価件数に含めません。対応を実証していない旧バイナリ、端末固有の通知、操作感については、公開時の検証範囲に含めません。
 
 ### 追跡する Issue
 
@@ -38,7 +39,8 @@
 - [#4 スキル](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/4)、[#25 組織図](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/25)、[#26 配布物とCI](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/26)、[#27 メール未設定の帯](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/27)、[#28 社長の Ghost アイコン](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/28) は v0.1.9 で確認しました。
 - [#5 予定](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/5) と [#8 各画面への入口](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/8) に加え、[#29 配布ファイルの照合](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/29) を v0.1.10 で検査しました。
 - [#23 日英切り替え](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/23) と [#24 READMEの実画面](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/24) を v0.1.11 で確認しました。UI を変更した版には [#30](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/30) の手順で、実際の画面、変更内容、原寸リンク、検証環境を記載します。
-- [#6 単独構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) と [#7 3担当の構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/7) はそれぞれ本人の受入記録が必要です。
+- [#31 タッチ操作](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/31) と [#32 固定20課題](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/32) は、使い捨て環境で完結し、開発側で再現できます。
+- [#6 単独構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) と [#7 3担当の構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/7) は任意の利用者調査です。通常版の公開条件から分けて管理します。
 
 ## 次に調べる機能
 
@@ -59,4 +61,4 @@
 1. Issue に操作の入口と終了条件を記録し、`feature/*` で仕様とテストを作り、`develop` に統合します。機能の変更は公開ブランチで追えます。
 2. `release/*` で版番号、README、変更点、試し方をそろえます。`python -m tools.check_docs --tag v0.1.0` の版を読み替え、リンクと配布物を確認します。
 3. 検証した内容を `main` に統合し、そこでタグを作成します。GitHub Releases に通常版を公開し、配布物と本文を読み戻します。変更は `develop` にも戻します。
-4. [受入記録](acceptance.md) は試験対象の版・コミット別に管理します。無断実行、重複実行、別アカウントへの開示などの問題を観測した場合は、公開を止めて原因と影響を確認します。
+4. [検証結果](verification.md) は試験対象の版・コミット別に管理します。無断実行、重複実行、別アカウントへの開示などを観測した場合は、公開を止めて原因と影響を確認します。
