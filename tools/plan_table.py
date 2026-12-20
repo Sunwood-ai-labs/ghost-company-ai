@@ -41,6 +41,7 @@ def table(root: Path) -> str:
             raise ValueError(f"{r['id']} の試行先・課題・準備手順が不正です")
         for key in ("first", "repeat"):
             refs[r[key]].append(r["id"])
+    refs["SCENARIOS"].extend(r["id"] for r in pilot)
     lines = [
         "# 開発タスクと受入条件",
         "",
@@ -86,8 +87,8 @@ def table(root: Path) -> str:
             ),
             (
                 "- [スマホ試行20件](templates/pilot.csv)には課題 ID がないため[対応表](tracking/pilot-links.csv)を作成しました。"
-                "実行と修正は GC-04、通知の照会は GC-05 を主な検証先にした開発側の分類です。SOLO と CREW の双方で試します。"
-                "課題の準備は[本人による試行](acceptance.md)の成功数に含めません。"
+                "実行と修正は GC-04、通知の照会は GC-05 を主な検証先にした開発側の分類です。SOLO と CREW は任意調査です。"
+                "[自動検査](self-checks.md)の結果を[本人による試行](acceptance.md)には含めません。"
             ),
             "",
             "## 作業ごとの確認範囲",

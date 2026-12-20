@@ -160,7 +160,7 @@ async def set_lab_avatars(mm, speakers):
     print("PASS six distinct avatars on four disposable bots, CEO and observer", flush=True)
 
 
-async def request_review(mm, channel, root, topic, refs, diff):
+async def request_review(mm, channel, root, topic, refs, diff, *, ui=None):
     """Verify the same public case number and private sealed version, not just any DM."""
     room = [p for p in await mm.posts(channel) if p["root_id"] == root and p["user_id"] == mm.bot]
     latest = room[0]
@@ -170,7 +170,10 @@ async def request_review(mm, channel, root, topic, refs, diff):
     require(latest["props"]["ghostco_owner"] == mm.owner)
     for item in room:
         require(not any(key in json.dumps(item["props"]) for key in (topic, mm.dm, *refs)))
-    await mm.post("!review", topic)
+    if ui:
+        await ui.send("!review", topic)
+    else:
+        await mm.post("!review", topic)
 
     async def reviewed():
         for p in await mm.posts():
@@ -186,6 +189,7 @@ async def request_review(mm, channel, root, topic, refs, diff):
     require(reply["props"]["ghostco_room"] == channel and reply["props"]["ghostco_root"] == root)
     require(all(s in reply["message"] for s in (diff, "QA 合格 " + refs[2], "!adopt " + refs[1])))
     print("PASS case number + private review of sealed diff and QA", flush=True)
+    return reply
 
 
 async def provision(mm):

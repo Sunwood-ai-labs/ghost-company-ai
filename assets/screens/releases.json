@@ -81,5 +81,8 @@
       "assets/screens/v0.1.11/workspace.png": "dcf1995596aa874a9aae60e28eb25cd16b8dc2426806654f8595e032962e5ade",
       "assets/screens/v0.1.11/source.png": "dff8fd5b54e5f4188e2a76dde17003968d87a7ba958c34be220ff1c7317a5435"
     }
+  },
+  "v0.1.12": {
+    "no_ui": "Only the disposable test client, workflows, verification tools and documentation changed. The product interface is unchanged."
   }
 }

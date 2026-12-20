@@ -22,11 +22,14 @@
 | [#24](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/24) | GALLERY | 文書 | v0.1.11 | 確認済み | 英語のREADMEと日本語版に公開用の実画面を掲載し相互に移動できる | [資料](../docs/roadmap.md) |
 | [#5](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/5) | CAL | Web | v0.1.10 | 確認済み | 日付と一覧から本人の予定を作成・編集・移動・取消・復元できる | [資料](../docs/plans.md) |
 | [#29](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/29) | WHEEL | 運用 | v0.1.10 | 確認済み | 配布物と追跡ファイルをバイト単位で比較し破損と混入を検出する | [資料](../tools/check_wheel.py) |
-| [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | SOLO | 受入担当 | v0.2.0 | 検証待ち | AT-01〜16 全件合格かつ本人のスマホで20件中17件以上成功 | [資料](../docs/acceptance.md) |
+| [#31](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/31) | TOUCH | 検証担当 | v0.1.12 | 確認済み | 使い捨て環境で依頼と2回の承認を画面から送りDMで差分とQA結果を確認する | [資料](../docs/guides/v0.1.12.md) |
+| [#32](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/32) | SCENARIOS | 検証担当 | v0.1.12 | 確認済み | 固定20課題で結果・宛先と実行回数を照合する。利用者調査には加算しない | [資料](../docs/self-checks.md) |
+| [#33](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/33) | RUNNERS | 運用 | v0.1.12 | 確認済み | Node 24対応のActionsで検査しサインイン不要の課題別結果を幅320・390・1280pxで確認する | [資料](../docs/controlled-results.md) |
+| [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | SOLO | 任意調査 | 未定 | 保留 | 原資料の単独担当の評価条件はAT-01〜16 全件と本人試行20件中17件以上の成功 | [資料](../docs/acceptance.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | CORE | 実行基盤 | v0.2.0 | 一部 | 停止・再起動・承認競合を実運用条件で再現し二重実行を防ぐ | [資料](../docs/verification.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | DM | 通信 | v0.2.0 | 一部 | 本人アカウントの元スレッドで依頼と承認を完結できる | [資料](../docs/office.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | BROWSER | 閲覧担当 | v0.2.0 | 一部 | 実アカウントで資料選択と撤回を試験し別アカウントへの開示を防ぐ | [資料](../docs/browser.md) |
-| [#7](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/7) | CREW | 受入担当 | v0.3.0 | 検証待ち | AT-01〜24 全件を確認し3担当で同じ20件を再試行する | [資料](../docs/acceptance.md) |
+| [#7](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/7) | CREW | 任意調査 | 未定 | 保留 | 原資料の3人構成の評価条件はAT-01〜24 全件と本人試行20件中17件以上の成功 | [資料](../docs/acceptance.md) |
 | [#7](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/7) | REVIEW | 検査担当 | v0.3.0 | 一部 | 版と検査結果と採否が一致し無断で取り込まれない | [資料](../src/ghostco/review.py) |
 | [#8](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/8) | PORTAL | Web | v0.1.10 | 確認済み | 検索欄と狭幅の入口から各画面に進み元の会話と下書きに戻れる | [資料](../tools/lab_office_screen.py) |
 | [#9](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/9) | ROOM | 通信 | 未定 | 一部 | 呼びかけと返信先を区別し社員同士の無限起動を防ぐ | [資料](../docs/office.md) |
@@ -38,7 +41,7 @@
 | [#15](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/15) | TEAM | 実行基盤 | 未定 | 一部 | 委任先が親の予算と許可を超えず独立して作業できる | [資料](../docs/team.md) |
 | [#16](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/16) | DEV | 開発担当 | 未定 | 一部 | 提出版と Git・CI の検証を対応付け本人が反映を決める | [資料](../docs/workflow.md) |
 | [#17](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/17) | COST | 実行基盤 | 未定 | 一部 | 案件別の実測値と推定額を区別し不明な額を明記する | [資料](../docs/acceptance.md) |
-| [#18](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/18) | MIGRATE | 移行担当 | v0.2.0 | 検証待ち | 旧版の実データで移行と復元を確認し古い許可を復活させない | [資料](../docs/migration.md) |
+| [#18](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/18) | MIGRATE | 移行担当 | 未定 | 検証待ち | 旧版の形式を特定できた範囲で移行と復元を検証し古い許可を復活させない | [資料](../docs/migration.md) |
 | [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | CLIENT | Web | 未定 | 一部 | 未対応画面を分類しスマホ実機の操作と通知を確認する | [資料](../docs/ghost-pages.md) |
 | [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | SCOPE | 設計 | 対象外 | 対象外 | 権限の迂回や任意端末の操作など採用しない機能を明記する | [資料](../docs/ghost-bot-audit.md) |
 
@@ -49,7 +52,7 @@ Ghost Company v0.1.6 を基準にした静的な比較です。以降の変化�
 - [Ghost Bot 65項目](tracking/ghost-plan.csv) と [M3 Code 74項目](tracking/m3-plan.csv) の行番号は[Ghost Bot の原典](ghost-bot-audit.md)・[M3 Code の原典](m3-code-audit.md)に対応します。
 - [画面24件](tracking/screens.csv) は[原典の画面と遷移](ghost-pages.md)をもとに機能とは別に整理しました。操作の入口と移動先をひとつずつ確認します。
 - [元キットの10課題](tracking/kit-plan.csv) に対する[受入試験24件](templates/acceptance.csv)には元の課題 ID があります。AT-18 は本人 DM だけを受け付ける既定構成で確認し、許可した部屋の拡張は別に試験します。
-- [スマホ試行20件](templates/pilot.csv)には課題 ID がないため[対応表](tracking/pilot-links.csv)を作成しました。実行と修正は GC-04、通知の照会は GC-05 を主な検証先にした開発側の分類です。SOLO と CREW の双方で試します。課題の準備は[本人による試行](acceptance.md)の成功数に含めません。
+- [スマホ試行20件](templates/pilot.csv)には課題 ID がないため[対応表](tracking/pilot-links.csv)を作成しました。実行と修正は GC-04、通知の照会は GC-05 を主な検証先にした開発側の分類です。SOLO と CREW は任意調査です。[自動検査](self-checks.md)の結果を[本人による試行](acceptance.md)には含めません。
 
 ## 作業ごとの確認範囲
 
@@ -57,6 +60,7 @@ Ghost Company v0.1.6 を基準にした静的な比較です。以降の変化�
 | --- | --- |
 | LIBRARY | UI-07 |
 | CAL | GB-53, GB-55, UI-02, UI-03 |
+| SCENARIOS | P-01, P-02, P-03, P-04, P-05, P-06, P-07, P-08, P-09, P-10, P-11, P-12, P-13, P-14, P-15, P-16, P-17, P-18, P-19, P-20 |
 | SOLO | AT-01, AT-02, AT-03, AT-04, AT-05, AT-06, AT-07, AT-08, AT-09, AT-10, AT-11, AT-12, AT-13, AT-14, AT-15, AT-16, P-01, P-02, P-03, P-04, P-05, P-06, P-07, P-08, P-09, P-10, P-11, P-12, P-13, P-14, P-15, P-16, P-17, P-18, P-19, P-20 |
 | CORE | GB-19, GB-23, GB-24, GB-25, GB-26, GB-28, GB-30, GB-31, GB-36, GB-37, GB-47, M3-07, M3-18, M3-20, M3-24, M3-43, M3-44, M3-45, M3-54, M3-58, GC-01, GC-02, UI-23 |
 | DM | GB-05, GB-06, GB-07, GB-20, GB-21, GB-22, GB-35, M3-01, M3-02, M3-05, M3-06, M3-08, M3-12, M3-17, M3-21, M3-46, GC-03, GC-04, UI-01 |

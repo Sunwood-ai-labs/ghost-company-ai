@@ -1,4 +1,4 @@
-"""Offline release record checks and an opt-in disposable Mattermost probe."""
+"""Optional field study records and an opt-in disposable Mattermost probe."""
 
 import argparse
 import csv
@@ -252,7 +252,7 @@ def main(argv=None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     init = commands.add_parser("init", help="create blank records in a new private directory")
     init.add_argument("folder", type=Path)
-    gate = commands.add_parser("check")
+    gate = commands.add_parser("check", help="evaluate optional field study records")
     gate.add_argument("folder", type=Path)
     gate.add_argument("--version", choices=["v0.2.0", "v0.3.0"], required=True)
     live = commands.add_parser("live")

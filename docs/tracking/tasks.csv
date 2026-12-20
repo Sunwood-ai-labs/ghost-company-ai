@@ -15,11 +15,14 @@ RELEASEUI,30,文書,v0.1.11,確認済み,画面変更のある版に対応する
 GALLERY,24,文書,v0.1.11,確認済み,英語のREADMEと日本語版に公開用の実画面を掲載し相互に移動できる,docs/roadmap.md
 CAL,5,Web,v0.1.10,確認済み,日付と一覧から本人の予定を作成・編集・移動・取消・復元できる,docs/plans.md
 WHEEL,29,運用,v0.1.10,確認済み,配布物と追跡ファイルをバイト単位で比較し破損と混入を検出する,tools/check_wheel.py
-SOLO,6,受入担当,v0.2.0,検証待ち,AT-01〜16 全件合格かつ本人のスマホで20件中17件以上成功,docs/acceptance.md
+TOUCH,31,検証担当,v0.1.12,確認済み,使い捨て環境で依頼と2回の承認を画面から送りDMで差分とQA結果を確認する,docs/guides/v0.1.12.md
+SCENARIOS,32,検証担当,v0.1.12,確認済み,固定20課題で結果・宛先と実行回数を照合する。利用者調査には加算しない,docs/self-checks.md
+RUNNERS,33,運用,v0.1.12,確認済み,Node 24対応のActionsで検査しサインイン不要の課題別結果を幅320・390・1280pxで確認する,docs/controlled-results.md
+SOLO,6,任意調査,未定,保留,原資料の単独担当の評価条件はAT-01〜16 全件と本人試行20件中17件以上の成功,docs/acceptance.md
 CORE,6,実行基盤,v0.2.0,一部,停止・再起動・承認競合を実運用条件で再現し二重実行を防ぐ,docs/verification.md
 DM,6,通信,v0.2.0,一部,本人アカウントの元スレッドで依頼と承認を完結できる,docs/office.md
 BROWSER,6,閲覧担当,v0.2.0,一部,実アカウントで資料選択と撤回を試験し別アカウントへの開示を防ぐ,docs/browser.md
-CREW,7,受入担当,v0.3.0,検証待ち,AT-01〜24 全件を確認し3担当で同じ20件を再試行する,docs/acceptance.md
+CREW,7,任意調査,未定,保留,原資料の3人構成の評価条件はAT-01〜24 全件と本人試行20件中17件以上の成功,docs/acceptance.md
 REVIEW,7,検査担当,v0.3.0,一部,版と検査結果と採否が一致し無断で取り込まれない,src/ghostco/review.py
 PORTAL,8,Web,v0.1.10,確認済み,検索欄と狭幅の入口から各画面に進み元の会話と下書きに戻れる,tools/lab_office_screen.py
 ROOM,9,通信,未定,一部,呼びかけと返信先を区別し社員同士の無限起動を防ぐ,docs/office.md
@@ -31,6 +34,6 @@ BRIDGE,14,連携担当,未定,計画,接続先と権限を確認し撤回でき�
 TEAM,15,実行基盤,未定,一部,委任先が親の予算と許可を超えず独立して作業できる,docs/team.md
 DEV,16,開発担当,未定,一部,提出版と Git・CI の検証を対応付け本人が反映を決める,docs/workflow.md
 COST,17,実行基盤,未定,一部,案件別の実測値と推定額を区別し不明な額を明記する,docs/acceptance.md
-MIGRATE,18,移行担当,v0.2.0,検証待ち,旧版の実データで移行と復元を確認し古い許可を復活させない,docs/migration.md
+MIGRATE,18,移行担当,未定,検証待ち,旧版の形式を特定できた範囲で移行と復元を検証し古い許可を復活させない,docs/migration.md
 CLIENT,19,Web,未定,一部,未対応画面を分類しスマホ実機の操作と通知を確認する,docs/ghost-pages.md
 SCOPE,19,設計,対象外,対象外,権限の迂回や任意端末の操作など採用しない機能を明記する,docs/ghost-bot-audit.md
