@@ -72,8 +72,12 @@ class Chat:
         if approval:
             self.tickets.put_nowait(re.search(r"!approve ([a-f0-9]{8})", text)[1])
 
-    async def announce(self, channel, root, text, *, owner_entry=False):
+    async def announce(
+        self, channel, root, text, *, owner_entry=False, role=None, names=None, state=None
+    ):
         self.owner_entry = owner_entry
+        self.room_state = state
+        self.people = names
         assert channel == C
         if not self.valid:
             raise RuntimeError("membership changed")
@@ -245,6 +249,8 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("リン（受付）", note)
             self.assertIn("依頼主", note)
             self.assertTrue(self.chat.owner_entry)
+            self.assertEqual(self.chat.room_state, "WAITING")
+            self.assertEqual(self.chat.people.Coordinator, "リン")
             self.assertNotIn(P, note)
             self.assertNotIn(D, note)
         await self.dm("!approve " + token, "wrong-place", M)

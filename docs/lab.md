@@ -43,6 +43,7 @@ Keep the CLI inside the context and stop it before teardown.
 ```python
 from tools.lab_mattermost import lab
 
+
 async def scenario():
     async with lab() as mm:
         env = mm.cli_env()  # merge into the isolated CLI environment, never log

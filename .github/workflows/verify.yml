@@ -37,6 +37,8 @@ jobs:
           google-chrome --version
           GHOSTCO_BROWSER_CHANNEL=chrome timeout -k 10s 180s python -B -m tools.lab_browser
           sudo -n env -i PATH=/usr/bin:/bin timeout -k 3s 35s "$(command -v python)" -B -m tools.lab_broker --disposable-ubuntu
+          python -m tools.check_plan
+          python -m tools.plan_table --check
           python -m tools.check_docs
           python -m tools.check_release_art
           ruff check src tests tools
