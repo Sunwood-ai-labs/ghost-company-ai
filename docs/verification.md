@@ -2,11 +2,17 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.1.3 の社員別アカウント
+
+[個別投稿の試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50558019865) では、招待制の非公開チャンネルに本人役、ゲスト、受付、社員3人を登録しました。3人の発言順とユーザー ID、ゲストの指示の無視、実ユーザー名での単独指名、本人 DM での2回の承認、Docker で変更・検査した版、元の作業先の不変性を照合しました。4アイコンの登録と読み戻し後、PC幅1440px、スマホ幅390pxとも7か所の対象文字が14pxで、横はみ出しは0pxでした。[試験コード](../tools/lab_speakers.py) の調査結果とモデル応答は固定です。
+
+[実推論を使う別の試験](../tools/lab_crew.py) は、コードを貼らずに、日本語で `timeout.txt` に `30` の2文字だけを書いて QA に渡すよう依頼します。モデルの提案が [限定した書き込み](../tools/lab_natural.py) に一致しない限り試験用アカウントは許可しません。[初回](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50558252269) は変更後も Dev が承認を求めました。[再現検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50558640144) では追加実行を防げましたが QA に進まず停止しました。このため、グループでは最初の変更後に要約だけを受け付け、その版を検査対象として提出するようにしました。
+
 ## v0.1.2 での表示と登録の確認
 
 専用ホームを使った Windows の実 Chromium で、管理画面の幅を1200pxと390pxに切り替え、共有の有効化と撤回を確認しました。どちらもページの横はみ出しは0pxでした。権限分離の説明を1か所にまとめ、保存済みと誤解される文言を変更しました。非公開サービスにログインした試験は含みません。
 
-グループの検査では [v0.1.1 の公開前検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50556298918) の5か所に加え、Dev と QA の承認待ちを別々の投稿として検査します。[設定候補の取得](office.md) は実際の参加者との一致、投稿の増減がないこと、公開チャンネルの拒否を検査対象にしています。
+[v0.1.2 の公開前検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50557162368) では Ubuntu で214件が成功しました。グループの検査では [v0.1.1 の公開前検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50556298918) の5か所に加え、Dev と QA の承認待ちを別々の投稿として検査します。[設定候補の取得](office.md) は実際の参加者との一致、投稿の増減がないこと、公開チャンネルの拒否を検査対象にしています。
 
 ## v0.1.1 のグループ依頼
 
