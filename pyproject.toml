@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ghost-company-ai"
-version = "0.1.8"
+version = "0.1.9"
 description = "Owner-approved AI work for Mattermost DMs and private groups"
 requires-python = ">=3.11"
 readme = "README.md"
@@ -37,6 +37,16 @@ nekoshift = "ghostco.cli:main"
     "menu.css",
     "workspace.js",
     "workspace.css",
+    "portal.css",
+    "portal.js",
+    "agenda.js",
+    "plans.js",
+    "periods.js",
+    "plan-fields.js",
+    "calendar.js",
+    "calendar.css",
+    "vendor/ghost-client.js",
+    "skills.js",
     "ghost-company.svg",
     "ghost-office.png",
     "rich.js",

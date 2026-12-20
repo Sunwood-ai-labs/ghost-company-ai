@@ -5,7 +5,7 @@ UI-03,CAL,未実装,Schedule の一覧・追加・移動・取消・復元をチ
 UI-04,ROOM,一部,Commons の Rooms は登録した非公開チャンネルで進捗を共有できる。社員の自由会話はない。,docs/office.md
 UI-05,CLIENT,未実装,Commons の Showcase に相当する公開作品一覧と詳細画面はない。,docs/ghost-pages.md
 UI-06,CLIENT,未実装,Commons の Feeds に相当する購読管理はない。,docs/ghost-pages.md
-UI-07,LIBRARY,未実装,Customizations の Skills を担当ごとに選んで内容を読む画面がない。,docs/ghost-pages.md
+UI-07,LIBRARY,一部,会社からスキルを検索し手順と出典を読んで依頼文を作れる。導入や版の承認は未対応。,docs/skills.md
 UI-08,TREE,未実装,Rules で行動条件を編集する画面がない。,docs/ghost-pages.md
 UI-09,MEMORY,一部,Memory の閲覧は管理用 CLI のみ。部屋や社員への同期はない。,docs/upstream.md
 UI-10,TREE,未実装,Behavior Tree のキャンバス・リスト・履歴・共有の操作がない。,docs/ghost-pages.md

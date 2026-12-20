@@ -133,7 +133,24 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
         await self.router.handle(Post(pid, D, root, command))
 
     async def ticket(self):
-        return await asyncio.wait_for(self.chat.tickets.get(), 4)
+        # An actual Git checkout and a child process run between Dev and QA.
+        # Surface an early exit immediately instead of reporting a queue timeout.
+        producer = self.router.active.task
+        reader = asyncio.create_task(self.chat.tickets.get())
+        try:
+            done, _ = await asyncio.wait(
+                {reader, producer}, timeout=15, return_when=asyncio.FIRST_COMPLETED
+            )
+            if reader in done:
+                return reader.result()
+            if producer in done:
+                await producer
+                self.fail(f"Job finished before approval ({self.db.latest(self.scope).state})")
+            self.fail(f"No ticket after 15 seconds ({self.db.latest(self.scope).state})")
+        finally:
+            if not reader.done():
+                reader.cancel()
+                await asyncio.gather(reader, return_exceptions=True)
 
     def clean_room(self):
         public = str(self.chat.notices)

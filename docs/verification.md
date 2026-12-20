@@ -2,6 +2,12 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.1.9 の会社メニューと下書き
+
+[実際のWeb画面](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50583674392)で、組織図、担当の検索、スキルの絞り込み、説明と出典、設定と公開 Issue の入口を確認しました。PC とスマホ幅で空の投稿欄に下書きが入ること、投稿が増えないこと、同席者が進捗だけ読めることも検査しました。使い捨て環境の社長役、同席者、4人の Bot は保存したプロフィールを各自の絵と照合しています。モデルは固定応答です。
+
+[通常の検査](../.github/workflows/checks.yml) は push とプルリクエストが対象です。公開時にはダウンロードした2つのファイルのハッシュを照合し、新しい環境にインストールしてデモとプラグイン出力を検査します。[結合試験](../.github/workflows/verify.yml) は引き続き明示的に起動します。
+
 ## v0.1.8 の配色とチャット内の図
 
 [配色の検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50580834007) では、使い捨ての Mattermost Team Edition 10.11.0 にプラグインを入れ、PC 幅と 390px 幅で5つの配色、再読み込み、システムアイコン、透明なチャンネル画像、DM への移動を確認しました。[図の検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50581231865) では長い投稿を展開し、表、フロー図、部品図、原文への切り替えと復帰を確認しました。どちらもチャットのモデル応答は固定です。

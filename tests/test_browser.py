@@ -3,7 +3,7 @@ import base64
 import os
 import tempfile
 import unittest
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -270,8 +270,15 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(self.engine, "isolated", return_value=True):
             for phase in ("seed", "restart"):
                 for key in ("work", "personal", "public"):
-                    async with self.engine.context(key) as ctx:
-                        page = ctx.pages[0]
+                    # Follow the same shutdown order as the operator login and
+                    # the HTTPS lab. Closing the last tab races profile storage.
+                    persist = phase == "seed" and key != "public"
+                    async with self.engine.context(key) as ctx, AsyncExitStack() as tabs:
+                        page = (
+                            await tabs.enter_async_context(self.engine.login_tab(ctx))
+                            if persist
+                            else ctx.pages[0]
+                        )
                         await ctx.route(
                             "**/*",
                             lambda route: route.fulfill(
@@ -280,17 +287,22 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
                         )
                         await page.goto("https://fixture.invalid/")
                         marker = await page.evaluate("localStorage.getItem('marker')")
-                        expected = key if phase == "restart" and key != "public" else None
-                        self.assertEqual(marker, expected)
+                        witness_marker = None
                         if phase == "seed":
                             await page.evaluate("key => localStorage.setItem('marker',key)", key)
                             witness = await ctx.new_page()
                             await witness.goto("https://fixture.invalid/")
-                            self.assertEqual(
-                                await witness.evaluate("localStorage.getItem('marker')"), key
+                            witness_marker = await witness.evaluate(
+                                "localStorage.getItem('marker')"
                             )
-                            await page.close()
+                            if persist:
+                                await page.close()
                             await witness.close()
+                    # Keep assertion failures outside the production error redactor.
+                    expected = key if phase == "restart" and key != "public" else None
+                    self.assertEqual(marker, expected, (phase, key))
+                    if phase == "seed":
+                        self.assertEqual(witness_marker, key, (phase, key))
 
     @unittest.skipUnless(os.getenv("GHOSTCO_TEST_CHROMIUM") == "1", "opt-in Chromium")
     async def test_real_chromium_registered_read(self):

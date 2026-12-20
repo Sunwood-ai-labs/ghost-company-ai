@@ -1,0 +1,76 @@
+#gc-workspace .gc-section {margin-bottom:16px;}
+#gc-workspace .gc-section .gc-note {margin-top:4px;}
+#gc-workspace .gc-directory, #gc-workspace .gc-settings {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:16px;
+}
+#gc-workspace .gc-directory .gc-destination, #gc-workspace .gc-settings > * {
+    text-align:left; color:var(--gc-text); background:#faf9ff; border:1px solid #dcd9ef;
+    padding:14px; border-radius:14px; line-height:1.5;
+}
+#gc-workspace .gc-destination strong {display:block; font-size:16px; margin-bottom:4px;}
+#gc-workspace .gc-destination span {display:block; color:#4d5072; font-size:13px; font-weight:500;}
+#gc-workspace .gc-destination:is([data-go=skills],[data-go=calendar]) {background:#fff1df; border-color:#f2d6bd;}
+#gc-workspace .gc-destination:is([data-go=assign],[data-go=palette]) {background:#e0f8ee; border-color:#b8e8d8;}
+#gc-workspace .gc-destination:hover,#gc-workspace .gc-settings > *:hover {border-color:var(--gc-ink);}
+#global-header .gc-home {font-weight:800;}
+.gc-command .gc-grid-icon {
+    box-shadow:inset 0 0 0 1px currentColor; border-radius:4px;
+    background:linear-gradient(currentColor,currentColor) center/1px 100% no-repeat,
+        linear-gradient(currentColor,currentColor) center/100% 1px no-repeat;
+}
+#gc-workspace .gc-filters {display:flex;gap:8px;}
+#gc-workspace .gc-filters input {flex:1;}
+#gc-workspace .gc-filters select {max-width:48%;}
+#gc-workspace :is(.gc-filters,.gc-plan-form) :is(input,select,textarea) {
+    font:inherit; font-size:16px; min-height:44px; min-width:0; line-height:1.25;
+    color:var(--gc-text); border:1px solid #b8b6d3; border-radius:9px; padding:8px; background:#fff;
+}
+#gc-workspace .gc-count {font-size:14px; margin:14px 0 6px; color:#4c5076;}
+#gc-workspace .gc-skill {border-bottom:1px solid var(--gc-border);}
+#gc-workspace .gc-skill summary {display:flex;gap:10px;align-items:center;cursor:pointer;min-height:56px;}
+#gc-workspace .gc-skill summary::-webkit-details-marker {display:none;}
+#gc-workspace .gc-skill summary::after {content:"＋";margin-left:auto;color:var(--gc-ink);font-size:17px;}
+#gc-workspace .gc-skill[open] summary::after {content:"−";}
+#gc-workspace .gc-member {
+    font-size:13px; font-weight:700; border-radius:9px; padding:4px 8px; background:#fff0bd; overflow-wrap:anywhere;
+    min-width:4.5em;text-align:center;max-width:38%;color:#343459;
+}
+#gc-workspace [data-role=research].gc-member {background:#ebe5ff;}
+#gc-workspace [data-role=dev].gc-member {background:#ffddc9;}
+#gc-workspace [data-role=qa].gc-member {background:#d4f4e4;}
+#gc-workspace .gc-skill-body {padding:0 0 14px;}
+#gc-workspace .gc-template {font-size:15px;padding:14px;border-radius:9px;background:#f7f7fb;}
+#gc-workspace .gc-skill-body a {padding-inline:0; margin-right:12px;}
+#gc-workspace .gc-skill-body .gc-primary {display:block; width:100%;}
+#gc-workspace :is(summary,input,select,textarea):focus-visible {outline:3px solid var(--gc-ink);outline-offset:1px;}
+#gc-workspace .gc-tabs {padding-inline:10px;gap:3px;}
+@media(max-width:520px) {
+    #gc-workspace .gc-directory {gap:7px;}
+    #gc-workspace .gc-directory .gc-destination {padding:10px;}
+    #gc-workspace .gc-filters select {font-size:14px; padding:6px; max-width:44%;}
+    #gc-workspace .gc-tab {font-size:14px;}
+}
+@media(max-width:367px) {
+    #gc-workspace .gc-tabs {padding-inline:4px;gap:0;}
+    #gc-workspace .gc-directory,#gc-workspace .gc-settings {grid-template-columns:1fr;}
+}
+
+/* The Web App also places its channel-header action next to search on mobile.
+   Keep the company menu as the single Ghost control, with Guide available inside. */
+@media(max-width:768px) {
+    #navbar:has(.gc-pocket) :is(button,a):has(#ghostco-guide-icon) { display:none !important; }
+}
+
+#gc-workspace .gc-org {list-style:none; display:grid;gap:8px;padding:0;}
+#gc-workspace .gc-org li {display:flex; align-items:center; gap:12px; background:#f1edff; border-radius:10px; padding:10px 14px; line-height:1.5;}
+#gc-workspace .gc-org li > div {flex:1;min-width:0;}
+#gc-workspace .gc-org li > div > span {font-size:14px;}
+@media(max-width:520px) {
+    #gc-workspace .gc-org li {padding:8px 10px; gap:9px;}
+    #gc-workspace .gc-org .gc-portrait {width:36px;height:36px;}
+}
+#gc-workspace .gc-org li:first-child {background:#fff2cd;}
+#gc-workspace .gc-org li:nth-child(2) {background:#f6f6fb;}
+#gc-workspace .gc-org li:nth-child(4) {background:#ffe5d6;}
+#gc-workspace .gc-org li:last-child {background:#d7f5e7;}
+#gc-workspace .gc-org strong {display:block;}
