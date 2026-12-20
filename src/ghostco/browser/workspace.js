@@ -82,13 +82,14 @@ function mountWorkspace(registry, store, openGuide, logo) {
     const fail = message => {feedback.textContent = message;};
 
     const palettes = [
+        ["pastel", "パステル", "壁紙のクリーム色に、淡い紫とピーチを添えて"],
         ["violet", "すみれ", "藍色の背景に、桃色のアクセント"],
         ["mint", "ミント", "深緑の背景に、明るいミント"],
         ["apricot", "あんず", "赤茶の背景に、淡い黄色"],
         ["native", "Mattermost標準", "元のテーマに戻す"],
     ];
     const paletteKey = pluginId + ".palette.v1";
-    let palette = "violet";
+    let palette = "pastel";
     function applyPalette(choice) {
         if (!palettes.some(p => p[0] === choice)) return;
         palette = choice;

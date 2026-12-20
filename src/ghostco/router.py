@@ -112,6 +112,7 @@ class Run:
         self.deadline = job.deadline
         self.pending: Pending | None = None
         self.changes = ""
+        self.answer: str | None = None
         self.stopping = False
         self.task: asyncio.Task | None = None
 
@@ -145,7 +146,12 @@ class Run:
                 await self.router.notice(self.scope, self.router.names.stage(role), role=role)
 
     async def say(self, text: str, kind="progress"):
-        ok = await self.router.reply(self.scope, text, approval=kind == "approval")
+        answer = (
+            self.answer
+            if kind == "result" and text == f"DONE　J-{self.job_id}\nDev　{self.answer}"
+            else None
+        )
+        ok = await self.router.reply(self.scope, text, approval=kind == "approval", report=answer)
         self.router.ledger.delivery(self.job_id, kind, ok)
         if self.assignment:
             if kind == "received" and not ok:
@@ -338,6 +344,12 @@ class Run:
             )
             if proposal.code is None:
                 del messages[:-32]
+                if (
+                    not turn
+                    and not failed
+                    and not re.search(r"!(?:approve|reject)\b", proposal.summary, re.IGNORECASE)
+                ):
+                    self.answer = proposal.summary
                 return ("FAILED" if failed else "DONE"), "Dev　" + proposal.summary
             conversation.changes = ""
             conversation.paths = ()
@@ -504,7 +516,9 @@ class Router:
             # Never redirect a failed group notice to another room.
             return
 
-    async def reply(self, scope: Scope, text: str, *, approval: bool = False) -> bool:
+    async def reply(
+        self, scope: Scope, text: str, *, approval: bool = False, report: str | None = None
+    ) -> bool:
         try:
             target = (scope.channel, scope.root)
             if self.office and scope.channel in self.office.rooms:
@@ -514,6 +528,8 @@ class Router:
                 await self.transport.send(
                     *target, text, approval=approval, origin=(scope.channel, scope.root)
                 )
+            elif report is not None and isinstance(self.transport, Mattermost):
+                await self.transport.send(*target, text, approval=approval, report=report)
             else:
                 await self.transport.send(*target, text, approval=approval)
             return True
