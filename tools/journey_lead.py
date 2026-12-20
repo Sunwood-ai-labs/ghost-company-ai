@@ -273,6 +273,7 @@ async def open_case(mm, browser, case, label, output, latest=None):
         await dialog.locator('[data-go="desk"]').click()
         await dialog.get_by_text("本人用ツール", exact=True).first.wait_for()
         button = dialog.locator('[data-private="case"]')
+        await dialog.locator('.gc-body[aria-busy="true"]').wait_for(state="hidden", timeout=8000)
         latest_ok = await button.is_visible() and latest.ticket in await button.inner_text()
         await evidence(page, mm, output, "01-desk")
         await dialog.locator(".gc-dismiss").click()
