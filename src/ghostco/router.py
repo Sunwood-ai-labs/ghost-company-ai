@@ -8,11 +8,11 @@ import json
 import re
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import decisions, desk, usage
+from . import decisions, delegation, desk, usage
 from .browser import Browser, BrowserError, Selection
 from .config import Settings
 from .host import PYTEST_IMAGE, Host, Request, Result
@@ -381,7 +381,44 @@ class Run:
             )
         raise BudgetExceeded("主モデルの呼び出し上限に達しました。")
 
+    async def consult(self, text: str) -> str:
+        parent = self.router.model
+        roster = delegation.roster(self.home, parent.config.model)
+        usage.preflight(self.home, tuple(roster))
+
+        async def opinion(role: str, name: str, prompt: str) -> str:
+            self.time_left()
+            model = parent
+            if name != parent.config.model:
+                model = Model(replace(parent.config, model=name), transport=parent.transport)
+            with self._meter(role, name):
+                answer = await model.propose(
+                    f"担当 {role}。{delegation.ROLES[role]}を中心に考えてください。"
+                    "相談への短い意見のみ。ツール、コード、操作、再委任は禁止です。",
+                    [{"role": "user", "content": prompt}],
+                    report=True,
+                )
+                if (
+                    not isinstance(answer, Proposal)
+                    or answer.code
+                    or len(answer.summary) > delegation.MAX_ANSWER
+                ):
+                    raise ModelError("相談への回答形式を確認できません。実行はありません。")
+                return answer.summary
+
+        return await delegation.consult(
+            text,
+            owner=self.scope.owner,
+            parent_id="J-" + self.job_id,
+            models=roster,
+            budget=min(len(roster), 24 - self.router.ledger.get(self.job_id).calls),
+            ask=opinion,
+            timeout=min(self.time_left(), 90),
+        )
+
     async def work(self, conversation: Conversation, text: str):
+        if conversation.role == "consult":
+            return "DONE", await self.consult(text)
         if conversation.selection:
             if text == "!check":
                 return "DONE", await self.router.browser.check(conversation.selection)
@@ -760,6 +797,17 @@ class Router:
             and conversation.selection
             and (text == "!check" or (text.startswith("!ask ") and text[5:].strip()))
         )
+        if verb == "!consult":
+            request = text[len(verb) :].strip()
+            if post.is_root and 0 < len(request) <= delegation.MAX_REQUEST and not run:
+                return await self.accept(
+                    scope, post, request, Conversation(), direct_role="consult"
+                )
+            if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                await self.reply(
+                    scope, "作業終了後、新しいDMに !consult と1〜6000文字の相談を送ってください。"
+                )
+            return
         if text.startswith("!") and not browser_job:
             if not self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                 return
@@ -819,6 +867,12 @@ class Router:
         if not post.is_root and not conversation:
             if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                 await self.reply(scope, "会話の対応がありません。新規DMから依頼してください。")
+            return
+        if conversation and conversation.role == "consult":
+            if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                await self.reply(
+                    scope, "相談は毎回独立しています。新しいDMで !consult を使ってください。"
+                )
             return
         if conversation and conversation.selection and not browser_job:
             if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):

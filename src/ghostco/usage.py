@@ -62,6 +62,13 @@ def _settings(home: Path | None) -> tuple[dict, dict]:
         raise BudgetExceeded("data/usage.json の形式と読み取り権限を確認してください。") from None
 
 
+def preflight(home: Path, roles: tuple[str, ...]) -> None:
+    """Reject a fresh consultation before sending anything to a disabled role."""
+    limits, _ = _settings(home)
+    if any(limits.get(role, 24) < count for role, count in Counter(roles).items()):
+        raise BudgetExceeded("担当別の相談回数を超えます。")
+
+
 @contextmanager
 def record(ledger: Ledger, job_id: str, role: str, model_name: str, *, home: Path | None = None):
     if role not in ROLES:

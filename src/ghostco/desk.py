@@ -17,6 +17,7 @@ GUIDE = """本人用メニュー / Owner tools
 !skill　指示の審査・差分・復元 / Skill history and review
 !rule　予定の判断を試す / Simulate a rule
 !usage　この案件の実測と費用 / Usage and estimates
+!consult 質問　新規DMで並列相談 / Consult several roles in a new DM
 部屋の案件はリンとの該当DMの返信で管理します。実行の承認は別に必要です。"""
 
 

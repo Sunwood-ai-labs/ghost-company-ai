@@ -1,15 +1,18 @@
 import asyncio
+import json
 import re
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
+import httpx
+
 from ghostco.config import Settings
 from ghostco.host import Host
 from ghostco.ledger import Ledger, Scope
 from ghostco.mattermost import Post
-from ghostco.model import NextStep, Proposal
+from ghostco.model import Model, ModelConfig, NextStep, Proposal
 from ghostco.router import Router
 
 
@@ -67,6 +70,100 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.ledger.latest(self.scope).calls, 2)
         await self.send("elsewhere", "!usage", "other")
         self.assertNotIn("single 2回", self.dm.sent[-1][1])
+
+    async def test_consult_role_models_and_real_accounting(self):
+        calls = []
+        together = asyncio.Event()
+
+        async def ask(request):
+            payload = json.loads(request.content)
+            calls.append(payload)
+            if len(calls) == 3:
+                together.set()
+            await asyncio.wait_for(together.wait(), 2)
+            reply = json.dumps({"summary": payload["model"]})
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"content": reply}}],
+                    "usage": {"prompt_tokens": 7, "completion_tokens": 3},
+                },
+            )
+
+        data = self.router.settings.home / "data"
+        data.mkdir(parents=True, exist_ok=True)
+        roles = {"research": "read-one", "dev": "make-two", "qa": "test-three"}
+        (data / "consult.json").write_text(json.dumps(roles))
+        self.router.model = Model(
+            ModelConfig("http://localhost/v1", "original"), transport=httpx.MockTransport(ask)
+        )
+        await self.send("root", "!consult 根拠は？")
+        self.assertIsNotNone(self.router.active)
+        await asyncio.wait_for(self.router.active.task, 4)
+        result = self.dm.sent[-1][1]
+        self.assertIn("DONE", result)
+        self.assertIn("食い違い", result)
+        self.assertEqual(result.count("出力参照="), 3)
+        self.assertEqual({p["model"] for p in calls}, set(roles.values()))
+        for p in calls:
+            self.assertEqual([m["role"] for m in p["messages"]], ["system", "user"])
+            self.assertIn("根拠は？", p["messages"][-1]["content"])
+            self.assertNotIn("tools", p)
+        await self.send("meter", "!usage")
+        self.assertIn("合計3回", self.dm.sent[-1][1])
+        self.assertEqual(self.dm.sent[-1][1].count("入力7 token / 出力3 token"), 3)
+        for role in roles:
+            self.assertIn(role + " 1回", self.dm.sent[-1][1])
+        await self.send("follow", "@all 変更してください")
+        await self.send("root", "!consult 根拠は？")
+        self.assertIsNone(self.router.active)
+        self.assertEqual(len(calls), 3)
+        self.assertTrue(self.dm.tickets.empty())
+
+    async def test_consult_cancellation_has_three_cancelled_rows(self):
+        seen = []
+        started = asyncio.Event()
+
+        async def answer(*args, **kwargs):
+            self.assertTrue(kwargs["report"])
+            seen.append(args[0])
+            if len(seen) == 3:
+                started.set()
+            await asyncio.Event().wait()
+
+        self.model.propose.side_effect = answer
+        self.model.config.model = "lab"
+        await self.send("root", "!consult 比較")
+        self.assertIsNotNone(self.router.active)
+        await asyncio.wait_for(started.wait(), 3)
+        await self.send("stop", "!stop")
+        self.assertIsNone(self.router.active)
+        await self.send("meter", "!usage")
+        self.assertEqual(self.dm.sent[-1][1].count("取消1"), 3)
+        self.assertEqual(self.ledger.latest(self.scope).state, "CANCELLED")
+
+    async def test_consult_role_limit_stops_all_calls(self):
+        data = self.router.settings.home / "data"
+        data.mkdir(parents=True, exist_ok=True)
+        (data / "usage.json").write_text('{"limits":{"qa":0}}')
+        self.model.config.model = "lab"
+        await self.send("root", "!consult まだ使える？")
+        await asyncio.wait_for(self.router.active.task, 3)
+        self.model.propose.assert_not_called()
+        self.assertEqual(self.ledger.latest(self.scope).calls, 0)
+        self.assertEqual(self.ledger.latest(self.scope).state, "EXPIRED")
+
+    async def test_consult_fails_closed(self):
+        await self.send("another", "!consult 許可せず相談")
+        self.assertIsNone(self.router.active)
+        self.model.config.model = "lab"
+        self.model.propose.side_effect = [self.proposal] * 3
+        await self.send("root", "!consult 不正なモデル応答")
+        self.assertIsNotNone(self.router.active)
+        await asyncio.wait_for(self.router.active.task, 3)
+        self.assertEqual(self.ledger.latest(self.scope).state, "FAILED")
+        self.assertTrue(self.dm.tickets.empty())
+        self.assertFalse(self.path.exists())
 
     async def test_approve_and_followup(self):
         await self.start()
