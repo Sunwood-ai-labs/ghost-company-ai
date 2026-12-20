@@ -58,7 +58,11 @@ def targeted(text: str, aliases: dict[str, str]) -> tuple[str, str] | None:
 
 
 def command(
-    text: str, bot_name: str, aliases: dict[str, str] | None = None
+    text: str,
+    bot_name: str,
+    aliases: dict[str, str] | None = None,
+    *,
+    single_target: bool = False,
 ) -> tuple[str, str] | None:
     text = text.strip()
     if text.startswith("!") and text[1:].lower() in _CONTROLS:
@@ -89,7 +93,9 @@ def command(
         return "help", ""
     if text.startswith("!"):
         return (text[1:], "") if text[1:] in _CONTROLS else None
-    if len(roles) > 1 and "team" not in roles and "dev" not in roles:
+    # A DM has one addressee. Only a registered room may combine
+    # several distinct mentions into a single team assignment.
+    if len(roles) > 1 and (single_target or not roles & {"team", "dev"}):
         return "help", ""
     role = "team" if roles & {"team", "dev"} else next(iter(roles))
     return role, text

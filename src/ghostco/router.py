@@ -22,7 +22,7 @@ from .model import Model, ModelError, NextStep, Proposal, exact_source
 from .names import DEFAULT_NAMES, Names
 from .office import LABEL, Office, command, help_text, targeted
 from .speakers import Speakers
-from .team import RosterError, progress
+from .team import Roster, RosterError, progress
 
 HELP = """新規 DM に依頼を書き、返信で追記できます。
 !approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
@@ -882,7 +882,10 @@ class Router:
         if not browser_job and text.startswith(("@", "＠")):
             handles = self.speakers.aliases if self.speakers else {}
             request = command(
-                text, getattr(self.transport, "bot_name", ""), {**self.names.aliases, **handles}
+                text,
+                getattr(self.transport, "bot_name", ""),
+                {**self.names.aliases, **handles},
+                single_target=True,
             )
             if (
                 not request
@@ -892,6 +895,15 @@ class Router:
                 if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                     await self.reply(scope, self.names.members(single=not self.team))
                 return
+            if self.team:
+                # Reject bad assignments before receive() allocates a job. The
+                # workflow still checks the live file when each role starts.
+                try:
+                    Roster.load(self.team[0])
+                except RosterError as error:
+                    if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                        await self.reply(scope, str(error))
+                    return
             direct_role, text = request
         return await self.accept(
             scope, post, text, conversation or Conversation(), direct_role=direct_role
