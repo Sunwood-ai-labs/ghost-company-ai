@@ -165,6 +165,14 @@ def parser():
     review_cmd = cmd.add_parser("review", help="提出された修正案とQA結果をローカルで確認")
     review_cmd.add_argument("job")
     review_cmd.add_argument("patch")
+    deliver = cmd.add_parser("prepare-delivery", help="採用済みの版と作業先を照合する")
+    deliver.add_argument("job")
+    deliver.add_argument("patch")
+    deliver.add_argument("--workspace", type=Path, required=True)
+    deliver.add_argument("--destination", type=Path, help="指定時のみ別の新規 Git worktree に反映")
+    verify_pr = cmd.add_parser("verify-pr", help="公開 PR と検査を手元の HEAD と照合する")
+    verify_pr.add_argument("workspace", type=Path)
+    verify_pr.add_argument("url")
     control = cmd.add_parser("panel", help="この端末でブラウザ共有設定を開く")
     control.add_argument("--port", type=int, default=8765)
     control.add_argument("--research-uid", type=int)
@@ -251,6 +259,22 @@ def main():
             home = home_dir()
             job = args.job.removeprefix("J-")
             print(review(home, job, args.patch, require_submitted=True))
+        elif args.command == "prepare-delivery":
+            from .delivery import prepare
+
+            print(
+                prepare(
+                    home_dir(),
+                    args.workspace,
+                    args.job.removeprefix("J-"),
+                    args.patch,
+                    args.destination,
+                )
+            )
+        elif args.command == "verify-pr":
+            from .pull_evidence import verify
+
+            print(verify(args.workspace, args.url))
         elif args.command == "panel":
             with transport_tokens():
                 panel(home_dir(), args.port, args.research_uid, plain=args.plain)
