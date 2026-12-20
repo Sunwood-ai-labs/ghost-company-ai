@@ -471,7 +471,10 @@ async def main():
     docker("pull", IMAGE, timeout=180)
     with tempfile.TemporaryDirectory(prefix="speakers-lab-") as folder:
         async with lab() as mm, asyncio.timeout(420):
+            from tools.lab_harnesses import exercise as exercise_harnesses
+
             await run(mm, Path(folder).resolve())
+            await exercise_harnesses(mm, Path(folder).resolve() / "harnesses")
     print(
         "PASS speakers scripted_model=true role_bots=3 private_votes=2 research_only=true kana_mention=true guest_ignored=true original_unchanged=true"
     )

@@ -409,11 +409,21 @@ async def _company(page, mm, path, dialog, guest):
     await dialog.locator('[data-go="desk"]').click()
     controls = dialog.locator("details[data-command]")
     if (
-        await controls.count() != 7
+        await controls.count() != 8
         or await dialog.locator('[data-private="case"]').count() != (0 if guest else 1)
         or "本人用ツール" not in await dialog.inner_text()
     ):
         raise _Failure("office_owner_menu_scope")
+    models = dialog.locator('details[data-command="!models"] summary')
+    await models.focus()
+    await page.keyboard.press("Enter")
+    if "!models set dev" not in await dialog.inner_text() or await dialog.evaluate(
+        "e=>e.scrollWidth>e.clientWidth+1"
+    ):
+        raise _Failure("office_runtimes_ja")
+    if not guest:
+        await _shot(page, mm, path.with_stem(path.stem + "-runtimes"))
+    await page.keyboard.press("Enter")
     usage = dialog.locator('details[data-command="!usage"] summary')
     await usage.focus()
     await page.keyboard.press("Enter")
@@ -1247,10 +1257,18 @@ async def _english_gallery(page, mm, path, control, target):
     await open_section("desk")
     if (
         await dialog.locator('[data-private="case"]').count() != 1
-        or await dialog.locator("details[data-command]").count() != 7
+        or await dialog.locator("details[data-command]").count() != 8
         or "Owner tools" not in await dialog.inner_text()
     ):
         raise _Failure("office_owner_menu_english")
+    models = dialog.locator('details[data-command="!models"] summary')
+    await models.click()
+    if "Existing conversations" not in await dialog.inner_text() or await dialog.evaluate(
+        "e=>e.scrollWidth>e.clientWidth+1"
+    ):
+        raise _Failure("office_runtimes_en")
+    await shot("runtimes")
+    await models.click()
     await dialog.locator('details[data-command="!consult"] summary').click()
     if "Start a new DM" not in await dialog.inner_text():
         raise _Failure("office_owner_menu_details")
