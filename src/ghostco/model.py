@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from .usage import capture_tokens
+
 
 class ModelError(RuntimeError):
     pass
@@ -229,7 +231,9 @@ JSON 以外は出力しない。"""
                     config.base_url.rstrip("/") + "/chat/completions", headers=headers, json=data
                 )
                 resp.raise_for_status()
-                choice = resp.json()["choices"][0]
+                payload = resp.json()
+                capture_tokens(payload.get("usage"))
+                choice = payload["choices"][0]
                 msg = choice["message"]
                 if (
                     choice.get("finish_reason") not in (None, "stop")

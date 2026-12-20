@@ -8,7 +8,7 @@
 
 検索欄とスマホ幅の入口を起点に、社員を選ぶ、案件や承認を探す、手順や予定を開く、設定を確認する、元の会話に戻る、という流れを[通しで検査します](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/8)。PC でしかできない設定は操作場所を明記します。
 
-[作業と根拠の一覧](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
+[タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
 ## 公開する単位
 
@@ -27,6 +27,7 @@
 | v0.1.10 | 本人のカレンダーと予定一覧から依頼の準備へ進む | 繰り返し・移動・取消・復元・別人との分離・各画面からの復帰 | [変更点](releases/v0.1.10.md) |
 | v0.1.11 | 日英を切り替えて画面を操作し、READMEの実例から導入する | 言語の保持、日英READMEと各版の[画面付きリリースノート](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/30)を実画面と照合 | [変更点](releases/v0.1.11.md) |
 | v0.1.12 | 個人の端末を使わず、DMと開発室から依頼を完了できるか調べる | 実モデル2経路、固定20課題の結果、承認前の変更、宛先、実行回数を照合 | [検査内容](guides/v0.1.12.md) |
+| v0.1.13 | 本人用ツールから複数担当に相談し、利用量、指示案、記憶や権限を確認する | [担当の指名から提出版の確認まで](owner-tools.md)、旧版からの移行、停止と重複排除 | [変更点](releases/v0.1.13.md) |
 | v0.2.0 | 単独担当の安定性を検査する | 同一版で AT-01〜16 の再現可能な条件を検査し、対応する移行形式を明記 | 計画 |
 | v0.3.0 | 調査から独立 QA までの3担当を検査する | 同一版で単独構成を再検査し、AT-17〜24 の引き継ぎ、予算、中断、版の対応を検査 | 計画 |
 
@@ -43,19 +44,19 @@
 - [#33 検査環境と結果の公開](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/33) で GitHub Actions の実行環境を更新し、[課題別の結果と所要時間](controlled-results.md)を掲載しました。
 - [#6 単独構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) と [#7 3担当の構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/7) は任意の利用者調査です。通常版の公開条件から分けて管理します。
 
-## 次に調べる機能
+## 確認できた操作と残る範囲
 
-[Ghost Bot 65項目](ghost-bot-audit.md) と [M3 Code 74項目](m3-code-audit.md) は、変更前のコードを固定した比較です。[追加した機能と残る差](coverage.md) を版ごとに更新します。
+[タスク表](tasks.md)の「確認済み」は各行に記載した条件だけを数えます。公開版の数、GitHub の Issue 件数、元の調査票の合格数とは集計単位が異なります。
 
-| 候補 | 初めに試すこと | 採用の判断材料 |
+| 入口 | 確認したこと | 残る範囲 |
 | --- | --- | --- |
-| 社員ごとの人格と記憶 | 本人が対象社員と用途を選んだときだけ、許可した文を参照する | 別案件や別の社員から読めず、本人が内容の確認と削除を行えること |
-| 社員同士の会話 | 担当別の進捗投稿を土台に、同じ部屋での明示的な返信、二重起動と無限の呼び合いの防止を試す | 他者への返信を拾わず、誰が行った作業か追跡できること |
-| M3 Code 型の委任 | 作業の前提、承認範囲、予算を子に渡す | 親の権限・予算を超えず、並列作業の成果と承認を混同しないこと |
-| Git の連携 | 提出版ごとにレビュー、差分、検査結果を並べる | 取り込みや外部公開を本人が別途判断できること |
-| 予定と学習 | 読み取りと提案から始め、過去の判断を本人が確認する | 自動実行を初期状態で無効にし、取り消しと監査を実証できること |
+| [開発室](targeted-replies.md) | 指名した1人が案内を返す。業務依頼とは別に扱う | 自由な Bot 同士の会話や外部フィードは扱わない |
+| [本人用ツール](owner-tools.md) | 個別の[人格と記憶](people.md)、[指示案](skillbook.md)、[行動条件](rules.md)、[連携権限](integrations.md)を確認する | 人格の自動同期や無人実行を行わない |
+| [並列相談](delegation.md) | 2〜3担当に同じ質問を渡し、[担当別の実測値](usage.md)を照合する | 相談先から別のモデルへの再委任やファイル操作は許可しない |
+| [修正案の受け取り](delivery.md) | 採用を記録した版だけ別の作業ツリーに展開し、[公開 PR の検査](pull-evidence.md)を照合する | 公開、マージ、本番反映は自動で行わない |
+| [端末と画面](clients.md) | Chrome の PC 幅、タッチ操作、言語切り替え、同席者への非表示 | 実端末での通知の到着と通知からの遷移は未検証 |
 
-これらは採用を検討する項目です。公開予定日は設けていません。
+[Ghost Bot の65項目](ghost-bot-audit.md)と[M3 Code の74項目](m3-code-audit.md)は比較時点の記録です。[版ごとの変更点](coverage.md)と[各項目の担当タスク](tasks.md)を併記しています。
 
 ## 公開前の確認
 

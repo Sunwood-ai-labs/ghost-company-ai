@@ -74,3 +74,10 @@
 #gc-workspace .gc-org li:nth-child(4) {background:#ffe5d6;}
 #gc-workspace .gc-org li:last-child {background:#d7f5e7;}
 #gc-workspace .gc-org strong {display:block;}
+#gc-workspace [data-command] code.gc-member {
+    min-width: 6.25rem;
+    background: #ebe5ff;
+    font: 600 14px/1.5 ui-monospace, monospace;
+}
+#gc-workspace [data-command] summary strong {min-width:0; overflow-wrap:anywhere;}
+#gc-workspace [data-private="case"] {white-space:normal; text-align:start;}

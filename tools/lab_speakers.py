@@ -25,6 +25,7 @@ from ghostco.review import review
 from tools.acceptance import approval, require
 from tools.lab_mattermost import docker, lab
 from tools.lab_office import until
+from tools.lab_owner_desk import exercise as exercise_owner_desk
 from tools.lab_team import DEV, INITIAL, fixture
 
 REQUEST = "@all ログインの待機時間が短くて失敗することがあります。原因を調べて、修正と検査までお願いします。"
@@ -454,6 +455,9 @@ async def run(mm, folder):
                     speakers,
                     json.loads(checks.read_bytes())["LOGIN_TIMEOUT"],
                     browser,
+                )
+                await exercise_owner_desk(
+                    mm, room["channel_id"], speakers, settings=settings, browser=browser
                 )
                 require(next(script, None) is None and not task.done())
             finally:

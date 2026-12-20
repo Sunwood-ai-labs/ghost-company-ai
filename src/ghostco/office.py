@@ -41,6 +41,22 @@ def help_text(names: Names) -> str:
 進捗は依頼の下の「返信」に表示します。\n依頼主は !members で担当を確認。!status で状況を確認、!stop で停止。\n承認と差分の確認は依頼主と{names.Coordinator}のDMで行います。"""
 
 
+def targeted(text: str, aliases: dict[str, str]) -> tuple[str, str] | None:
+    """Resolve an explicit room question without turning Dev into a team assignment."""
+    parts = text.strip().split(maxsplit=1)
+    if len(parts) != 2 or parts[0] != "!ask":
+        return None
+    token = _MENTION.match(parts[1])
+    if not token:
+        return None
+    name = reading(token[1].lower().replace("．", "."))
+    role = {"research": "Research", "dev": "Dev", "qa": "QA"}.get(aliases.get(name, ""))
+    question = parts[1][token.end() :].lstrip(" \n\t\r,、:：　")
+    if not role or name in _ALL or not question or re.search(r"[@＠]|![a-zA-Z]", question):
+        return None
+    return role, question
+
+
 def command(
     text: str, bot_name: str, aliases: dict[str, str] | None = None
 ) -> tuple[str, str] | None:

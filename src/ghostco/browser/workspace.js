@@ -295,7 +295,20 @@ function mountWorkspace(registry, store, openGuide, logo) {
             };
             const inThread = allowed(c) && (!items[0] || items[0].post.props.ghostco_owner === uid) &&
                 matchMedia("(max-width: 768px)").matches && !!doc.querySelector("#sidebar-right.is-open");
+            const latest = items.find(item => entry(entities(),item.post.id));
+            const ownerCase = latest ? {ticket:latest.ticket} : null;
+            const openOwner = async event => {
+                if (!latest || !scope() || !entry(entities(),latest.post.id)) return;
+                const btn = event.currentTarget;
+                btn.disabled = true;
+                try {
+                    if (await openPrivate(store,latest.post.id)) return;
+                } catch { /* Keep private post identifiers out of error messages. */ }
+                btn.disabled = false;
+                fail(tr("受付のDMで案件番号を探し、返信を開いてください。", "Find the case number in your coordinator DM and open the replies."));
+            };
             const options = {content, put, make, show, items, c, team:team.map(displayName), portrait, canDraft:writable(),
+                ownerCase, openOwner,
                 inThread, insert, project, guide:showGuide, work, fail, entities, current:scope, lang:work.lang};
             if (which === "calendar" || which === "schedule") openPlanner(options, which);
             else {

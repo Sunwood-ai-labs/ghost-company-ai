@@ -26,6 +26,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
@@ -55,7 +56,15 @@ jobs:
           ruff format --check src tests tools
           ghostco demo
           nekoshift --version
-          GHOSTCO_BROWSER_CHANNEL=chrome GHOSTCO_TEST_DOCKER=1 GHOSTCO_TEST_PYTEST=1 GHOSTCO_TEST_CHROMIUM=1 python -m pytest -q tests
+          python -B -m tools.lab_upgrade
+          GHOSTCO_BROWSER_CHANNEL=chrome GHOSTCO_TEST_DOCKER=1 GHOSTCO_TEST_PYTEST=1 GHOSTCO_TEST_CHROMIUM=1 python -m pytest -q tests --junitxml="$RUNNER_TEMP/acceptance.xml"
+          python -B -m tools.acceptance_map --junit "$RUNNER_TEMP/acceptance.xml" --output "$RUNNER_TEMP/development.json" --commit "$GITHUB_SHA"
+          python - "$RUNNER_TEMP/development.json" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              data = json.load(stream)
+          print("PASS development checks", data["development_passed_count"], "/ 24", data["commit"], "formal acceptance", data["formal_acceptance"])
+          PY
       - if: matrix.suite == 'scenarios'
         name: Submit the twenty controlled requests in Chrome
         env:
@@ -65,7 +74,9 @@ jobs:
           docker build -t ghostco-pytest:3.12 - < Dockerfile.pytest
           python -B -m tools.lab_scenarios
       - if: matrix.suite == 'transport'
-        run: python -m tools.lab_mattermost
+        run: |
+          python -m tools.lab_mattermost
+          GHOSTCO_BROWSER_CHANNEL=chrome timeout -k 5s 180s python -B -m tools.lab_accounts
       - if: matrix.suite == 'inference'
         run: python -m tools.lab_inference
       - if: matrix.suite == 'team'
