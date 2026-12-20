@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .browser import panel
 from .config import Settings, home_dir, instance_lock, legacy_ids, migrate, restore
+from .harnesses import Registry
 from .host import IMAGE, PYTEST_IMAGE, Host
 from .ledger import Ledger
 from .mattermost import Mattermost
@@ -57,7 +58,8 @@ async def serve(
                 # Keep recovery/status available. TeamCase rechecks before any assignment.
                 print(f"担当の割り当てを保留します。{error}", file=sys.stderr)
             _load_checks(team[1], settings.workspace)
-        model = Model(ModelConfig.load(settings.home))
+        harnesses = Registry.optional(settings.home)
+        model = harnesses.parent if harnesses else Model(ModelConfig.load(settings.home))
         received = legacy_ids(settings.home, settings.site, settings.owner)
         ledger = Ledger(settings.ledger)
         ledger.import_posts(settings.site, settings.owner, received)
@@ -95,6 +97,7 @@ async def serve(
                 model,
                 transport,
                 team=team,
+                harnesses=harnesses,
                 office=office,
                 speakers=speakers,
                 names=names,
@@ -140,6 +143,22 @@ def parser():
     setup.add_argument("--base-url", help="Chat Completions のベースURL（/v1 まで）")
     setup.add_argument("--model")
     setup.add_argument("--key-env", default="", help="APIキーを格納する環境変数の名前")
+    harness = cmd.add_parser("harness", help="社員ごとの実行先を管理 / Manage employee runtimes")
+    ops = harness.add_subparsers(dest="action", required=True)
+    register = ops.add_parser("install", help="Register named connections from a local JSON file")
+    register.add_argument("file", type=Path)
+    register.add_argument(
+        "--replace",
+        action="store_true",
+        help="Replace an existing configuration while the receiver is stopped",
+    )
+    ops.add_parser("show", help="Show assignments without making a request")
+    ops.add_parser("free", help="Refresh the OpenCode catalog and list zero-priced entries")
+    choose = ops.add_parser("set", help="Assign an enrolled connection to a role")
+    choose.add_argument("role", choices=("single", "research", "dev", "qa"))
+    choose.add_argument("alias")
+    probe = ops.add_parser("check", help="Send one synthetic question to the selected employee")
+    probe.add_argument("role", choices=("single", "research", "dev", "qa"))
     service = cmd.add_parser("serve", help="本人DMで依頼を受け付ける")
     service.add_argument(
         "--runtime",
@@ -215,6 +234,10 @@ def main():
             from .demo import demo
 
             asyncio.run(demo(args.output))
+        elif args.command == "harness":
+            from .harnesses import manage
+
+            asyncio.run(manage(args))
         elif args.command == "setup":
             endpoint = (
                 args.base_url
