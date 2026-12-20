@@ -139,9 +139,18 @@ async def exercise(mm, router, qa, repo):
                     if "!approve " in body or re.match(
                         r"^(?:FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-", body
                     ):
-                        phase(
-                            f"unexpected terminal={body.split('　')[0] in {'FAILED', 'CANCELLED', 'UNKNOWN', 'EXPIRED'}}"
-                        )
+                        category = "other"
+                        for marker, label in (
+                            ("引き継ぎ要約", "handoff-summary"),
+                            ("モデル", "model"),
+                            ("対象版", "revision-or-input"),
+                            ("未提出", "not-submitted"),
+                            ("上限", "budget"),
+                        ):
+                            if marker in body:
+                                category = label
+                                break
+                        phase(f"unexpected reply category={category}")
                         raise RuntimeError("unexpected state")
                 await asyncio.sleep(0.5)
         raise TimeoutError
