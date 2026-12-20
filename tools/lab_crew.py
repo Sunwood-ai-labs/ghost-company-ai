@@ -222,6 +222,21 @@ async def exercise(mm, cfg, channel, speakers, ui):
     )
     phase("generated Dev program matches isolated write allowlist")
     await ui.private(root, dev_prompt["id"])
+    require(re.fullmatch("[a-z0-9]{26}", topic))
+    header = ui.page.locator(
+        f'#threadViewerScrollContainer [id$="{topic}"] .post-message__text:visible'
+    )
+    hints = header.locator("strong.gc-chat-command")
+    await hints.nth(1).wait_for(timeout=6000)
+    require(await hints.all_text_contents() == ["!status", "!stop"])
+    require(
+        await hints.evaluate_all(
+            """marks => marks.every(mark =>
+                !mark.closest('a,button,[role=button],[role=link]') &&
+                getComputedStyle(mark).backgroundColor !== 'rgba(0, 0, 0, 0)')"""
+        )
+    )
+    phase("private case header shows status and stop")
     await ui.visible(dev_prompt, "承認待ち　Dev ")
     await ui.visible(dev_prompt, "資料を開く")
     await check_command(

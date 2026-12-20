@@ -75,8 +75,14 @@ function postCommands(post, store) {
         const instruction=props.ghostco_hints === "1" && !props.ghostco_kind;
         const documentHint=props.ghostco_reader === uid &&
             ["approval","review","decision","result","status","usage","details","progress"].includes(props.ghostco_kind);
-        if (!uid || !author?.is_bot || !post.root_id || channel?.type !== "D" || channel.delete_at ||
-            channel.name !== [uid,post.user_id].sort().join("__") || !(instruction || documentHint)) return [];
+        if (!uid || !author?.is_bot || channel?.type !== "D" || channel.delete_at ||
+            channel.name !== [uid,post.user_id].sort().join("__")) return [];
+        if (!post.root_id) {
+            // The private case header predates hint metadata. Recognize only
+            // the complete fixed template, never arbitrary top-level bot prose.
+            const topic=/^案件 G-[0-9A-F]{4}-[0-9A-F]{4}　(?:修正と検査|調査|基準版の検査)　[ぁ-ゖァ-ヶー]{2,10}（受付）\nこの投稿の「返信」を開き、承認・拒否を送ってください。\n!status で確認　!stop で停止$/;
+            if (props.ghostco_kind || props.ghostco_reader || !topic.test(post.message)) return [];
+        } else if (!(instruction || documentHint)) return [];
         return commandHints(post.message);
     }
     const prefix=ghostCommand(post.message,channel?.type === "P" || channel?.type === "G");

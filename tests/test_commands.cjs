@@ -148,3 +148,19 @@ test('an example shared by a colleague is styled without including the surroundi
     for (const text of ['> !members', '手順は `!usage`', 'explain\n!help', 'https://example.org/!help', 'a!usage', '```\n!models\n```'])
         assert.equal(format(text),text);
 });
+
+test('the fixed case header in the private thread shows both controls, even for earlier posts', () => {
+    const options={root_id:'',props:{}};
+    const header='案件 G-34A7-52FA　修正と検査　リン（受付）\nこの投稿の「返信」を開き、承認・拒否を送ってください。\n';
+    const tail='!status で確認　!stop で停止';
+    for (const title of [header, header.replace('修正と検査','調査'), header.replace('修正と検査　リン','基準版の検査　れいな')]) {
+        assert.equal(hint(title+tail,options),title+'**!status** で確認　**!stop** で停止');
+    }
+    for (const text of [tail,header+'!approve 12345678',header+tail+'\n!usage',header.replace('リン','!approve')+tail]) {
+        assert.equal(hint(text,options),text);
+    }
+    for (const extra of [{root_id:'thread'},{edit_at:1},{props:{from_webhook:'true'}},
+        {channel_id:'other'},{user_id:'other'},{props:{ghostco_kind:'answer',ghostco_reader:'me'}}]) {
+        assert.equal(hint(header+tail,{...options,...extra}),header+tail);
+    }
+});
