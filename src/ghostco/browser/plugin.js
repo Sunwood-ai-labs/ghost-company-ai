@@ -191,6 +191,7 @@
             };
             const logo = __GHOST_LOGO__;
             const removeWorkspace = mountWorkspace(registry, store, open, logo);
+            const removeIdentity = mountIdentity(store, logo, __GHOST_IDENTITY__);
             // Mattermost's global Escape handler can consume the dialog's native cancel.
             const onKey = (event) => {
                 if (!dialog.open || event.key !== "Escape" || event.isComposing) return;
@@ -224,6 +225,7 @@
             registry.registerChannelHeaderButtonAction(icon, open, label, label);
             registry.registerMainMenuAction(label, open, icon);
             this.cleanup = () => {
+                removeIdentity();
                 removeWorkspace();
                 observer.disconnect();
                 window.removeEventListener("keydown", onKey, true);

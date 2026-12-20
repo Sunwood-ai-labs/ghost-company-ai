@@ -295,6 +295,38 @@ async def _palettes(page, mm, path):
     print(f"PASS {path.stem} all four palettes {values}", flush=True)
 
 
+async def _brand(page, mm, path):
+    values = await page.evaluate("""async () => {
+        const active = document.documentElement.classList.contains("gc-channel-art");
+        const intro = document.querySelector("#channelIntro");
+        const header = document.querySelector("#channel-header .channel-header__title");
+        const icon = document.querySelector('.post--system .post__img .icon:has(svg[viewBox="0 0 500 500"])');
+        const icons = [...document.querySelectorAll('link[rel="icon"][sizes]')];
+        const painted = el => !!el && getComputedStyle(el,"::before").backgroundImage.includes("data:image/");
+        const badges = icons.map(el => el.dataset.gcBadge || (el.getAttribute("href")||"").slice(-28).replace(/[a-f0-9]{8,}/gi,"_"));
+        const svg = document.querySelector('.post--system svg');
+        const channelArt = intro && getComputedStyle(intro,"::before");
+        const title = document.querySelector("#channelHeaderTitle");
+        const area = title?.getBoundingClientRect();
+        return [active, !!intro, painted(intro), painted(header),
+            !!icon && getComputedStyle(icon).backgroundImage.includes("data:image/"),
+            badges, svg?.getAttribute("viewBox"),svg?.parentElement.className?.toString().slice(0,44),
+            channelArt?.width, channelArt?.height, area?.width || 0,
+            [...document.querySelectorAll("#channelIntro svg")].map(s => s.parentElement.className?.toString().slice(0,44)).slice(0,3)];
+    }""")
+    print(f"Brand {path.stem} {values}", flush=True)
+    if (
+        not values[0]
+        or not values[5]
+        or not all(b in ("default", "unread", "mentions") for b in values[5])
+    ):
+        raise _Failure("office_system_identity")
+    if path.stem == "office-desktop":
+        await _shot(page, mm, path.with_stem(path.stem + "-identity"))
+        if not values[2] or not values[3] or not values[4] or values[10] < 12:
+            raise _Failure("office_brand_layout")
+
+
 async def _workspace(page, mm, targets, path):
     phone = path.stem == "office-mobile"
     guest = path.stem == "office-guest"
@@ -616,12 +648,15 @@ async def _view(page, mm, targets, path, metrics):
         if failed:
             raise _Failure("office_layout")
         await _theme(page, mm, path)
+        await _brand(page, mm, path)
         await _workspace(page, mm, targets, path)
         await _palettes(page, mm, path)
         private = True
         await _private_link(page, mm, targets, path)
         if await page.locator("html").get_attribute("data-gc-palette") != "mint":
             raise _Failure("office_palette_persistence")
+        if await page.locator("html.gc-channel-art").count():
+            raise _Failure("office_room_banner_in_dm")
         print("PASS chosen palette survives private permalink reload", flush=True)
     except (Exception, asyncio.CancelledError):
         if private:
