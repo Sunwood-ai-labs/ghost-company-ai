@@ -146,6 +146,12 @@ async def exercise(mm, cfg, channel, speakers, ui):
     require("+30" in rendered and "QA 合格" in rendered)
     phase("touch review visible with +30 and independent QA")
     await ui.capture("review")
+    # The room opens the most recent eligible DM reply. Verify the diff first,
+    # then send !usage and verify that the same case now opens the usage report.
+    if dest := os.getenv("GHOSTCO_SCREEN_DIR"):
+        from tools.lab_office_screen import capture
+
+        await capture(mm, channel, root, Path(dest), speakers=speakers)
     await ui.send("!usage", topic)
     receipt = await receive("モデル呼び出し")
     tally = await ui.visible(receipt, "モデル呼び出し")
@@ -182,10 +188,6 @@ async def exercise(mm, cfg, channel, speakers, ui):
     await ui.page.locator("#reply_textbox:visible").wait_for(timeout=12000)
     await ui.visible(receipt, "モデル呼び出し")
     phase("tapped Owner tools and returned to the same private usage report")
-    if dest := os.getenv("GHOSTCO_SCREEN_DIR"):
-        from tools.lab_office_screen import capture
-
-        await capture(mm, channel, root, Path(dest), speakers=speakers)
 
 
 async def run(mm, folder, endpoint):
