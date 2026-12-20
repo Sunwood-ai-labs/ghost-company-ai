@@ -14,6 +14,17 @@ from tools.lab_mattermost import Lab, local_site
 from tools.lab_office_screen import _prepare_user, _shot, lab_chrome, lab_session
 
 
+def can_confirm(request, room, kind, message):
+    return (
+        room == "lab-office"
+        and kind == "P"
+        and request.startswith("@all ")
+        and "チャンネル全体へ通知を行う" in message
+        and "@all" in message
+        and "@channel" in message
+    )
+
+
 def matching_post(rows, seen, uid, channel, root, text):
     hits = [p for p in rows if p["id"] not in seen and p["user_id"] == uid and p["message"] == text]
     if not hits:
@@ -60,6 +71,16 @@ async def phone(mm):
                 yield Phone(mm, page)
             except Exception:
                 # Bounded diagnostics. Never log text, account IDs, URLs or the contents of a draft.
+                if not page.is_closed():
+                    print(
+                        "LAYOUT",
+                        await page.evaluate("""() => [innerWidth, innerHeight,
+                        document.documentElement.scrollWidth, navigator.maxTouchPoints,
+                        !!document.querySelector('#threadViewerScrollContainer'),
+                        !!document.querySelector('.post__body .post-message__text'),
+                        document.querySelectorAll('[role=dialog] button').length]"""),
+                        flush=True,
+                    )
                 for selector in (
                     "#post_textbox",
                     "#reply_textbox",
@@ -143,6 +164,18 @@ class Phone:
         button = parent.locator("button.SendMessageButton:visible")
         phase("tap thread send" if root else "tap main send")
         await button.tap()
+        if not root and channel != self.mm.dm and text.startswith("@all "):
+            # The six-member private room triggers the standard notification warning.
+            room = await self.mm.api(f"/channels/{channel}")
+            require(room["id"] == channel)
+            dialog = self.page.locator('[role="dialog"]:visible').filter(
+                has_text="チャンネル全体へ通知を行う"
+            )
+            await dialog.wait_for(timeout=6000)
+            require(can_confirm(text, room["name"], room["type"], await dialog.inner_text()))
+            await dialog.get_by_role("button", name="確認", exact=True).tap()
+            await dialog.wait_for(state="hidden")
+            phase("confirmed the channel notification in the six-member private room")
         async with asyncio.timeout(12):
             for _ in range(35):
                 post = matching_post(

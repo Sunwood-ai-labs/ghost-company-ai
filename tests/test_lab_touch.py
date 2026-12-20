@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 from unittest import TestCase
 
-from tools.lab_touch import check_prompt, matching_post
+from tools.lab_touch import can_confirm, check_prompt, matching_post
 
 MM = SimpleNamespace(owner="ceo", bot="rin", dm="dm")
 TEXT = "```\n承認待ち　Dev\n!approve synthetic\n!reject synthetic\n```"
@@ -22,6 +22,19 @@ TICKET = dict(SENT, user_id="rin", id="ticket", message=TEXT)
 
 
 class TouchGuard(TestCase):
+    def test_only_explicit_lab_channel_notification_can_be_confirmed(self):
+        text = "チャンネル全体へ通知を行う\n@allや@channelを利用すると 6人 へ通知を送信することになります。"
+        self.assertTrue(can_confirm("@all 依頼", "lab-office", "P", text))
+        for cols in (
+            ("依頼", "lab-office", "P", text),
+            ("@all 依頼", "lab-office", "D", text),
+            ("@all 依頼", "other", "P", text),
+            ("@all 依頼", "lab-office", "P", "別の確認"),
+            ("@all 依頼", "lab-office", "P", text.replace("@all", "@here")),
+        ):
+            with self.subTest(cols=cols):
+                self.assertFalse(can_confirm(*cols))
+
     def test_only_new_unedited_posts_in_the_expected_thread(self):
         def check(*rows):
             return matching_post(rows, {"old"}, "ceo", "dm", "topic", SENT["message"])
