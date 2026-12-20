@@ -39,7 +39,7 @@ COST,17,実行基盤,v0.1.13,確認済み,案件別の実測値と推定額を�
 MIGRATE,18,移行担当,v0.1.13,確認済み,旧版の形式を特定できた範囲で移行と復元を検証し古い許可を復活させない,docs/upgrade-lab.md
 CLIENT,19,Web,未定,一部,未対応画面を分類しスマホ実機の操作と通知を確認する,docs/clients.md
 SCOPE,19,設計,対象外,対象外,権限の迂回や任意端末の操作など採用しない機能を明記する,docs/clients.md
-MODELS,40,実行基盤,v0.3.1,一部,Mattermostから社員ごとにGLMとOpenCodeの接続先を切り替えて応答元と料金区分を照合する,docs/harnesses.md
+MODELS,40,実行基盤,v0.4.1,検証待ち,Mattermostから社員ごとにGLMとOpenCodeの接続先を切り替えて応答元と料金区分を照合する,docs/harnesses.md
 PARITY,49,検証担当,v0.3.1,確認済み,公開版の各機能と操作を列挙しMattermostから使える範囲と制約を原典と照合する,docs/comparison.md
 CE01,41,社長,v0.3.2,確認済み,CE-01　通勤中に開発を指名し本人DMで開発と検査を1回ずつ許可する,docs/journey-results.md
 CE02,41,社長,v0.3.2,確認済み,CE-02　2人宛ての曖昧な依頼を調査だけに絞り余計な作業を防ぐ,docs/journey-results.md
@@ -65,3 +65,4 @@ TALK,52,会話,v0.4.0,確認済み,実モデルが同じスレッドの文脈で
 MEETING,52,会話,v0.4.0,確認済み,社員が共有範囲だけを使って自分の名前で会議に参加する。本人DMとは分離する,docs/drive-results.md
 COMMAND,58,Web,v0.4.0,確認済み,投稿のコマンド名だけを強調し、本文のコピーと実際の投票が変わらないことをPCとスマホ幅で確認する,docs/drive-results.md
 SIDEBAR,60,Web,v0.4.0,確認済み,部屋の用途と非公開の鍵を見分ける。未読・移動・配色と標準表示への復帰を確認する,docs/drive-results.md
+COMMANDARGS,63,Web,v0.4.1,検証待ち,投稿の引数とBotが案内する操作全体を強調する。PCとスマホ幅で原文の選択と承認の動作を保つ,docs/office.md

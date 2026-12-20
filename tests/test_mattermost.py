@@ -90,6 +90,14 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
         await self.mm.send(CHANNEL, ROOT, "答え")
         self.assertEqual(self.sent, [{"channel_id": CHANNEL, "root_id": ROOT, "message": "答え"}])
 
+    async def test_command_hint_preserves_the_registered_model_reply(self):
+        text = "保存しました。\n!models で全員の設定を確認できます。"
+        await self.mm.send(CHANNEL, ROOT, text, kind="models")
+        self.assertEqual(self.sent[-1]["message"], text)
+        self.assertEqual(self.sent[-1]["props"], {"ghostco_hints": "1"})
+        await self.mm.send(CHANNEL, ROOT, "こんにちは！")
+        self.assertNotIn("props", self.sent[-1])
+
     async def test_rich_report_preserves_fallback_and_never_formats_votes(self):
         report = "# 観測\n**確認**\n```mermaid\ngraph LR\nA-->B\n```"
         text = "DONE　J-" + "1" * 32 + "\nDev　" + report
