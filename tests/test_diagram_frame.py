@@ -89,6 +89,10 @@ class DiagramFrames(unittest.IsolatedAsyncioTestCase):
                 for source, label in [
                     ("flowchart LR\nA[Research] --> B[QA]", "Research"),
                     ("sequenceDiagram\nAlice->>Bob: Review", "Review"),
+                    (
+                        "flowchart LR\nA[Discover] --> B[Implement] --> C[Review] --> D[Deliver]",
+                        "Deliver",
+                    ),
                     ("invalid", ""),
                 ]:
                     with self.subTest(source):
@@ -96,9 +100,12 @@ class DiagramFrames(unittest.IsolatedAsyncioTestCase):
                             """html => {
                             window.received = [];
                             delete document.body.dataset.result;
-                            const el = document.querySelector("iframe");
-                            el.removeAttribute("srcdoc");
+                            // Each post has its own WindowProxy. A late resize from its
+                            // neighbour must never count as the next render result.
+                            const el = document.createElement("iframe");
+                            el.setAttribute("sandbox", "allow-scripts");
                             el.src = html;
+                            document.querySelector("iframe").replaceWith(el);
                         }""",
                             frame_url,
                         )
@@ -112,6 +119,14 @@ class DiagramFrames(unittest.IsolatedAsyncioTestCase):
                         await page.locator(
                             "body:is([data-result=gc-drawn],[data-result=gc-invalid])"
                         ).wait_for(state="attached")
+                        if label == "Deliver":
+                            picture = frame.locator("svg").first
+                            measure = "s=>s.getBoundingClientRect().right <= document.documentElement.clientWidth+1"
+                            self.assertTrue(await picture.evaluate(measure))
+                            await frame.get_by_role("button", name="拡大").click()
+                            self.assertFalse(await picture.evaluate(measure))
+                            await frame.get_by_role("button", name="全体表示").click()
+                            self.assertTrue(await picture.evaluate(measure))
                         events = await page.evaluate("received")
                         self.assertTrue(all(o == "null" for _, o in events))
                         self.assertEqual(events[1][0], "gc-drawn" if label else "gc-invalid")

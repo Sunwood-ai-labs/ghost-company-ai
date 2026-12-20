@@ -33,15 +33,36 @@
             document.body.replaceChildren(document.importNode(svg, true));
             const picture = document.querySelector("svg");
             if (!picture.viewBox.baseVal.width || !picture.querySelector("path,rect,circle")) throw Error();
-            picture.style.minWidth = Math.min(1300, picture.viewBox.baseVal.width) + "px";
+            const nativeWidth = Math.ceil(picture.viewBox.baseVal.width);
+            picture.style.display = "block";
+            picture.style.margin = "0 auto";
+            picture.style.maxWidth = nativeWidth + "px";
             picture.style.width = "100%";
+            picture.style.minWidth = "0";
             picture.style.height = "auto";
+            const zoom = document.createElement("button");
+            zoom.type = "button";
+            zoom.textContent = "拡大";
+            zoom.setAttribute("aria-pressed", "false");
+            zoom.style.cssText = "position:sticky;left:4px;top:0;z-index:1;min-height:44px;padding:5px 18px;margin:0 auto 4px;background:#eeedff;color:#383876;border:1px solid #aaa6d4;border-radius:10px;font:bold 14px system-ui;cursor:pointer";
+            picture.before(zoom);
+            let expanded = false;
+            zoom.addEventListener("click", () => {
+                expanded = !expanded;
+                picture.style.width = expanded ? nativeWidth + "px" : "100%";
+                zoom.textContent = expanded ? "全体表示" : "拡大";
+                zoom.setAttribute("aria-pressed", String(expanded));
+                if (!expanded) window.scrollTo(0,0);
+                size();
+            });
             const size = () => {
                 const h = picture.getBoundingClientRect().height;
                 // A source toggle hides the frame. Keep its last valid size while hidden.
-                if (h > 0) send("gc-drawn", Math.ceil(h) + 26);
+                zoom.hidden = !expanded && nativeWidth <= document.documentElement.clientWidth - 8;
+                if (h > 0) send("gc-drawn", Math.ceil(h) + (zoom.hidden ? 12 : 66));
             };
             new ResizeObserver(size).observe(picture);
+            window.addEventListener('resize',size);
             size();
         } catch {
             document.body.replaceChildren();
