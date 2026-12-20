@@ -19,6 +19,7 @@ from ghostco.config import Settings
 from ghostco.ledger import Ledger, Scope
 from ghostco.model import Model, ModelConfig, Proposal
 from tools.acceptance import approval, require
+from tools.journey_ui import observed, walkthrough
 from tools.lab_crew import QA
 from tools.lab_mattermost import local_site
 from tools.lab_office import until
@@ -257,6 +258,8 @@ async def open_case(mm, browser, case, label, output, latest=None):
     await card.wait_for()
     latest_ok = True
     if latest:
+        await observed(page, mm, output, "lead-start")
+        await walkthrough(page)
         await page.locator("#global-header .gc-home").click()
         dialog = page.locator("#gc-workspace[open]")
         await dialog.locator('[data-go="desk"]').click()
@@ -541,7 +544,16 @@ async def exercise(mm, folder, room, speakers, output):
                     async with async_playwright() as pw:
                         browser = await lab_chrome(pw)
                         try:
-                            await journey(mm, browser, cfg, room["channel_id"], proposals, output)
+                            try:
+                                await journey(
+                                    mm, browser, cfg, room["channel_id"], proposals, output
+                                )
+                            except Exception:
+                                if browser.contexts and browser.contexts[-1].pages:
+                                    await observed(
+                                        browser.contexts[-1].pages[-1], mm, output, "lead-blocked"
+                                    )
+                                raise
                         finally:
                             await browser.close()
                     require(not task.done() and not proposals and len(source.questions) == 5)

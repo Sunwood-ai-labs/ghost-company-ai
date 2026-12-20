@@ -11,6 +11,7 @@ import httpx
 from playwright.async_api import Error as BrowserError
 from playwright.async_api import expect
 
+from tools.journey_ui import enter_site, observed, walkthrough
 from tools.lab_office_screen import _shot
 
 
@@ -122,7 +123,9 @@ async def exercise(mm, page, room_url, other_url, output):
         home = page.locator("#global-header .gc-home")
         dialog = page.locator("#gc-workspace[open]")
         planner = dialog.locator(".gc-planner")
-        await box.wait_for(timeout=12000)
+        await enter_site(page, box)
+        await observed(page, mm, output, "ops-start")
+        await walkthrough(page)
         await home.wait_for(timeout=10000)
         require(page.url == room_url)
 
@@ -293,4 +296,5 @@ async def exercise(mm, page, room_url, other_url, output):
         LookupError,
         TypeError,
     ):
+        print("FAIL ops stage", stage, flush=True)
         raise RuntimeError(stage) from None

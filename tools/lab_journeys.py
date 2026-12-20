@@ -26,6 +26,7 @@ from tools import (
     journey_revoke,
 )
 from tools.acceptance import require
+from tools.journey_ui import enter_site, observed, walkthrough
 from tools.lab_mattermost import docker, lab
 from tools.lab_office_screen import _diagram_sample, _prepare_user, lab_chrome, lab_session
 from tools.lab_speakers import provision
@@ -121,10 +122,14 @@ async def english(mm, name, output):
             )
             await lab_session(mm, context, guest=guest)
             page = await context.new_page()
-            if guest:
-                await journey_newcomer.exercise(mm, page, first, output)
-            else:
-                await journey_ops.exercise(mm, page, first, other, output)
+            try:
+                if guest:
+                    await journey_newcomer.exercise(mm, page, first, output)
+                else:
+                    await journey_ops.exercise(mm, page, first, other, output)
+            except Exception:
+                await observed(page, mm, output, name + "-blocked")
+                raise
         finally:
             await browser.close()
 
@@ -142,14 +147,15 @@ async def access(mm, folder, output):
             await page.goto(
                 f"{mm.site}/labteam/pl/{target}", wait_until="domcontentloaded", timeout=18000
             )
-            await (
-                page.locator(".gc-rich")
-                .filter(has_text="リリースの確認")
-                .first.wait_for(timeout=15000)
-            )
+            await enter_site(page, page.locator(".gc-rich").filter(has_text="リリースの確認"))
+            await walkthrough(page)
             await zoom(context, page)
             await page.evaluate("document.fonts.ready.then(()=>true)")
+            await observed(page, mm, output, "access-start")
             await journey_access.exercise(mm, page, page.url, output)
+        except Exception:
+            await observed(page, mm, output, "access-blocked")
+            raise
         finally:
             await context.close()
 

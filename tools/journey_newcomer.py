@@ -4,6 +4,7 @@ import asyncio
 import re
 from time import monotonic
 
+from tools.journey_ui import observed, walkthrough
 from tools.lab_office_screen import _shot
 
 
@@ -106,14 +107,17 @@ async def exercise(mm, page, room_url, output):
                 await _row(channel, notice).wait_for()
 
             async def open_thread(parent):
-                await (
-                    channel.locator(f'[id$="{parent["id"]}"]')
+                await walkthrough(page, touch=True)
+                trigger = (
+                    page.locator(f'[id$="{parent["id"]}"]')
                     .locator(
                         'button:visible, [class*="reply-count"]:visible, [id*="replyCount"]:visible'
                     )
-                    .filter(has_text=re.compile(r"\brepl(?:y|ies)\b", re.IGNORECASE))
-                    .first.tap()
+                    .filter(has_text=re.compile(r"repl(?:y|ies)|返信", re.IGNORECASE))
+                    .first
                 )
+                await trigger.wait_for()
+                await trigger.tap()
                 await replies.wait_for(timeout=8000)
                 await _dismiss(page)
                 await _row(rhs, parent).wait_for()
@@ -143,6 +147,7 @@ async def exercise(mm, page, room_url, output):
             await at_room()
             # Collapsed threads do not populate activeCases until their bot replies load.
             log("setup load pending case and close thread")
+            await observed(page, mm, output, "newcomer-start")
             await open_thread(notice)
             await _row(rhs, waiting).wait_for()
             await close_thread()
