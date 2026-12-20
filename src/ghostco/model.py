@@ -9,6 +9,7 @@ import tempfile
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import ClassVar
 from urllib.parse import urlsplit
 
 import httpx
@@ -35,6 +36,33 @@ def structured_output(properties: dict) -> dict:
 
 class ModelError(RuntimeError):
     pass
+
+
+class ProviderError(ModelError):
+    """These fixed messages can be shown in the owner's DM. Never use provider text."""
+
+    _messages: ClassVar[dict[str, str]] = {
+        "limited": "モデルの利用制限に達しました。/ Provider limit reached.",
+        "authentication": "モデルの認証・アクセス権を確認してください。/ Check model access.",
+        "timeout": "モデルの応答時間が上限を超えました。/ Model response timed out.",
+        "network": "モデルに接続できませんでした。/ Cannot reach the model.",
+        "permission": "モデルのツール要求を拒否しました。/ Tool request refused.",
+        "unavailable": "モデルの応答を確認できませんでした。/ Provider unavailable.",
+    }
+
+    def __init__(self, reason: str):
+        self.notice = self._messages.get(reason, self._messages["unavailable"])
+        super().__init__(self.notice + " 他のモデルには転送していません。/ No fallback.")
+
+
+def failure_reason(exc: Exception) -> str:
+    if isinstance(exc, (httpx.TimeoutException, TimeoutError)):
+        return "timeout"
+    if isinstance(exc, httpx.HTTPStatusError):
+        return {401: "authentication", 403: "authentication", 429: "limited"}.get(
+            exc.response.status_code, "unavailable"
+        )
+    return "network" if isinstance(exc, httpx.NetworkError) else "unavailable"
 
 
 @dataclass(frozen=True)
@@ -268,8 +296,9 @@ JSON 以外は出力しない。"""
             if report and proposal.code is not None:
                 raise ModelError("報告や閲覧のための応答にプログラムを含めることはできません。")
             return proposal
+        except (httpx.HTTPError, TimeoutError) as exc:
+            raise ProviderError(failure_reason(exc)) from None
         except (
-            httpx.HTTPError,
             ValueError,
             TypeError,
             KeyError,

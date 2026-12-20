@@ -399,6 +399,8 @@ async def _serve(root, env, model, prompt):
             if (await _json(client, "GET", health)).get("healthy") is not True:
                 raise ValueError("OpenCode unavailable")
             return await _turn(client, model, prompt)
+    except httpx.TimeoutException:
+        raise TimeoutError from None
     except (KeyError, TypeError, IndexError, AttributeError, httpx.HTTPError):
         raise ValueError("Invalid OpenCode session") from None
     finally:

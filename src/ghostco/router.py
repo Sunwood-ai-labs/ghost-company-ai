@@ -20,7 +20,7 @@ from .harnesses import Registry
 from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
-from .model import Model, ModelError, NextStep, Proposal, exact_source
+from .model import Model, ModelError, NextStep, Proposal, ProviderError, exact_source
 from .names import DEFAULT_NAMES, Names
 from .office import LABEL, Office, command, help_text, targeted
 from .records import save_approval, save_document
@@ -248,7 +248,9 @@ class Run:
             else:
                 await self.router.notice(self.scope, self.router.names.stage(role), role=role)
 
-    async def say(self, text: str, kind="progress", *, files=()):
+    async def say(
+        self, text: str, kind="progress", *, files=(), failure: ProviderError | None = None
+    ):
         answer = (
             self.answer
             if kind == "result"
@@ -264,6 +266,7 @@ class Run:
             text,
             approval=kind == "approval",
             report=answer,
+            failure=failure,
             kind=kind,
             files=files,
             job_id=self.job_id,
@@ -675,6 +678,7 @@ class Run:
 
     async def drive(self, conversation: Conversation, text: str):
         db = self.router.ledger
+        failure = None
         try:
             db.begin(self.job_id)
             async with asyncio.timeout(self.time_left()):
@@ -702,6 +706,9 @@ class Run:
             state, report = error.state, error.message
         except (TimeoutError, BudgetExceeded):
             state, report = "EXPIRED", "時間または回数の上限に達しました。以降の処理は未実施です。"
+        except ProviderError as error:
+            failure = error
+            state, report = "FAILED", str(error)
         except (ModelError, BrowserError, RosterError) as error:
             state, report = "FAILED", str(error)
         except (ValueError, OSError):
@@ -739,7 +746,11 @@ class Run:
                 report += "\n" + progress(db.artifacts(self.job_id), job.step)
         if self.changes and self.changes not in report:
             report += "\n" + self.changes
-        await self.say(f"{job.state}　J-{self.job_id}\n{report}", "result")
+        await self.say(
+            f"{job.state}　J-{self.job_id}\n{report}",
+            "result",
+            failure=failure if job.state == "FAILED" else None,
+        )
 
 
 class Router:
@@ -844,6 +855,7 @@ class Router:
         *,
         approval: bool = False,
         report: str | None = None,
+        failure: ProviderError | None = None,
         kind="",
         files=(),
         job_id="",
@@ -886,6 +898,8 @@ class Router:
                 if not job_id:
                     job_id = job.job_id if job else scope.root
                 filename, caption = _file_note(kind, text)
+                if kind == "result" and failure is not None:
+                    caption = failure.notice
                 try:
                     channel, drive = await self.library(scope)
                     item = await save_document(

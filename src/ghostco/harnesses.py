@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import glm_api, ollama_identity, opencode
 from .config import _path
-from .model import Agent, Model, ModelConfig, ModelError
+from .model import Agent, Model, ModelConfig, ModelError, ProviderError
 from .names import DEFAULT_NAMES, Names
 
 ROLES = {"single": "Coordinator", "research": "Research", "dev": "Dev", "qa": "QA"}
@@ -52,14 +52,11 @@ class External(Agent):
                 raise ValueError
             return payload
         except opencode.ProviderStopped as exc:
-            issue = {
-                "limited": "利用制限 / Provider limit reached",
-                "authentication": "認証エラー / Authentication failed",
-                "network": "通信エラー / Connection error",
-                "permission": "権限外の操作 / Tool request refused",
-                "unavailable": "応答を確認できません / Provider unavailable",
-            }[exc.code]
-            raise ModelError(f"OpenCode {issue}。別のモデルへの転送はありません。") from None
+            raise ProviderError(exc.code) from None
+        except glm_api.RequestFailed as exc:
+            raise ProviderError(exc.reason) from None
+        except TimeoutError:
+            raise ProviderError("timeout") from None
         except (OSError, ValueError, RuntimeError, RecursionError):
             pass
         raise ModelError(
