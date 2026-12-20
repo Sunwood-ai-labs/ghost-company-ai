@@ -32,10 +32,7 @@ def event(body, kind="G"):
 class OfficeTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.rooms = {ROOM: ("G", frozenset([OWNER, BOT, OTHER]))}
-        self.mm = Mattermost("https://example.test", OWNER, "secret", rooms=self.rooms)
-        self.addAsyncCleanup(self.mm.close)
-        await self.mm._client.aclose()
-        self.mm._client = httpx.AsyncClient(transport=httpx.MockTransport(self.rest))
+        self.mm = await self.make_client(self.rooms)
         self.channels = {
             ROOM: {"id": ROOM, "type": "G", "delete_at": 0},
             DM: {"id": DM, "type": "D", "delete_at": 0},
@@ -44,6 +41,13 @@ class OfficeTests(unittest.IsolatedAsyncioTestCase):
         self.posts = {ROOT: post(), REPLY: post(id=REPLY, root_id=ROOT)}
         self.me = {"id": BOT, "is_bot": True, "username": "ceo"}
         self.sent = []
+
+    async def make_client(self, rooms):
+        mm = Mattermost("https://example.test", OWNER, "secret", rooms=rooms)
+        self.addAsyncCleanup(mm.close)
+        await mm._client.aclose()
+        mm._client = httpx.AsyncClient(transport=httpx.MockTransport(self.rest))
+        return mm
 
     def rest(self, request):
         path = request.url.path.removeprefix("/api/v4/")
@@ -88,10 +92,7 @@ class OfficeTests(unittest.IsolatedAsyncioTestCase):
     async def test_private_channel_and_identity(self):
         private = "v" * 26
         rooms = {private: ("P", frozenset([OWNER, BOT, OTHER]))}
-        mm = Mattermost("https://example.test", OWNER, "secret", rooms=rooms)
-        self.addAsyncCleanup(mm.close)
-        await mm._client.aclose()
-        mm._client = httpx.AsyncClient(transport=httpx.MockTransport(self.rest))
+        mm = await self.make_client(rooms)
         self.channels[private] = {"id": private, "type": "P", "delete_at": 0}
         self.members[private] = [OTHER, OWNER, BOT]
         self.posts[ROOT] = post(private)

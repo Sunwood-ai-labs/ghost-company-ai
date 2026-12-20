@@ -85,7 +85,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
         ["violet", "すみれ", "藍色の背景に、桃色のアクセント"],
         ["mint", "ミント", "深緑の背景に、明るいミント"],
         ["apricot", "あんず", "赤茶の背景に、淡い黄色"],
-        ["native", "Mattermost標準", "Mattermostで選んだテーマを使う"],
+        ["native", "Mattermost標準", "元のテーマに戻す"],
     ];
     const paletteKey = pluginId + ".palette.v1";
     let palette = "violet";
