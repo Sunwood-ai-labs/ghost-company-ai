@@ -29,8 +29,10 @@ async def _posts(mm, channel, root, speakers):
     owner = await mm.api("/users/me")
     if owner["id"] != mm.owner or owner["username"] != "labowner":
         raise _Failure("office_owner")
+    meta = await mm.api(f"/channels/{channel}")
+    if not speakers and (meta["id"] != channel or meta["type"] != "G"):
+        raise _Failure("office_group_type")
     if speakers:
-        meta = await mm.api(f"/channels/{channel}")
         members = await mm.api(f"/channels/{channel}/members")
         if (
             set(speakers) != {"Research", "Dev", "QA"}
@@ -303,7 +305,7 @@ async def _palettes(page, mm, path):
     print(f"PASS {path.stem} all five palettes {values}", flush=True)
 
 
-async def _brand(page, mm, path):
+async def _brand(page, mm, path, *, private_channel):
     values = await page.evaluate("""async () => {
         const active = document.documentElement.classList.contains("gc-channel-art");
         const intro = document.querySelector("#channelIntro");
@@ -330,8 +332,12 @@ async def _brand(page, mm, path):
     ):
         raise _Failure("office_system_identity")
     await _shot(page, mm, path.with_stem(path.stem + "-identity"))
-    if not values[2] or not values[3] or not values[4] or values[10] < 12:
+    # A group DM has no channel membership post. Always exercise the icon in
+    # the private channel and in any group DM that actually contains its SVG.
+    if not values[2] or not values[3] or values[10] < 12:
         raise _Failure("office_brand_layout")
+    if (private_channel or values[6] == "0 0 500 500") and not values[4]:
+        raise _Failure("office_membership_avatar")
     size = await page.evaluate("""async () => {
         const art = getComputedStyle(document.querySelector("#channelIntro"),"::before");
         const el = new Image();
@@ -736,7 +742,7 @@ async def _channel_start(page, mm, targets, path):
     print("PASS phone room header, palette and illustration visible together", flush=True)
 
 
-async def _view(page, mm, targets, path, metrics):
+async def _view(page, mm, targets, path, metrics, *, private_channel):
     private = False
     page.set_default_timeout(5000)
     try:
@@ -836,7 +842,7 @@ async def _view(page, mm, targets, path, metrics):
         if failed:
             raise _Failure("office_layout")
         await _theme(page, mm, path)
-        await _brand(page, mm, path)
+        await _brand(page, mm, path, private_channel=private_channel)
         await _workspace(page, mm, targets, path)
         await _palettes(page, mm, path)
         private = True
@@ -952,7 +958,14 @@ async def _run(mm, channel, root, output, metrics, speakers):
                     page = await context.new_page()
                     rows = metrics[name] = []
                     async with asyncio.timeout(60):
-                        await _view(page, mm, targets, output / f"office-{name}.png", rows)
+                        await _view(
+                            page,
+                            mm,
+                            targets,
+                            output / f"office-{name}.png",
+                            rows,
+                            private_channel=bool(speakers),
+                        )
                     if name == "guest":
                         continue
                     if sample:
