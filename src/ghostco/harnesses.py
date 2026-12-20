@@ -11,9 +11,9 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import glm_api, opencode
+from . import glm_api, ollama_identity, opencode
 from .config import _path
-from .model import Agent, Model, ModelConfig, ModelError
+from .model import Agent, Model, ModelConfig, ModelError, ProviderError
 from .names import DEFAULT_NAMES, Names
 
 ROLES = {"single": "Coordinator", "research": "Research", "dev": "Dev", "qa": "QA"}
@@ -32,7 +32,10 @@ class External(Agent):
         provider, _, name = self.target.partition("/")
         try:
             async with asyncio.timeout(90):
-                if provider == "opencode":
+                if provider == "opencode-local":
+                    payload = await opencode.complete(self.target, messages, properties=properties)
+                    expected = self.target
+                elif provider == "opencode":
                     payload = await opencode.complete(self.target, messages)
                     expected = self.target
                 elif provider == "claude-glm":
@@ -49,14 +52,11 @@ class External(Agent):
                 raise ValueError
             return payload
         except opencode.ProviderStopped as exc:
-            issue = {
-                "limited": "利用制限 / Provider limit reached",
-                "authentication": "認証エラー / Authentication failed",
-                "network": "通信エラー / Connection error",
-                "permission": "権限外の操作 / Tool request refused",
-                "unavailable": "応答を確認できません / Provider unavailable",
-            }[exc.code]
-            raise ModelError(f"OpenCode {issue}。別のモデルへの転送はありません。") from None
+            raise ProviderError(exc.code) from None
+        except glm_api.RequestFailed as exc:
+            raise ProviderError(exc.reason) from None
+        except TimeoutError:
+            raise ProviderError("timeout") from None
         except (OSError, ValueError, RuntimeError, RecursionError):
             pass
         raise ModelError(
@@ -89,7 +89,7 @@ def _validate(spec):
             not isinstance(name, str)
             or not _ALIAS.fullmatch(name)
             or not isinstance(target, str)
-            or len(target) > 110
+            or len(target) > (111 if target.startswith("opencode-local/") else 110)
             or not (target == "setup" or _GLM.fullmatch(target) or opencode.valid_name(target))
         ):
             raise ValueError(_INVALID)
@@ -169,7 +169,16 @@ def _prerequisites(target):
         if not re.fullmatch(r"[!-~]+", os.getenv(key, "")):
             return "  [認証未設定 / Missing credentials]"
     try:
-        if provider == "opencode":
+        if provider == "opencode-local":
+            try:
+                ollama_identity.origin()
+            except ValueError:
+                return "  [ローカル接続未設定 / Local server not configured]"
+            try:
+                opencode._ripgrep()
+            except (OSError, ValueError):
+                return "  [rg 未設定 / Install ripgrep]"
+        if provider in ("opencode", "opencode-local"):
             opencode._binary()
         elif provider == "claude-glm":
             from . import claude_glm
@@ -258,9 +267,13 @@ class Registry:
         fields = text.split()
         if len(fields) != 4 or fields[:2] != ["!models", "set"]:
             return _GUIDE
-        self.select(fields[2], fields[3])
-        return "保存しました。新規DMから適用します。/ Saved for new requests.\n" + self.describe(
-            names
+        role, alias = fields[2:]
+        self.select(role, alias)
+        return (
+            f"{names.name(ROLES[role])} ({role})  {alias}  {self.label(role)}\n"
+            "保存しました。新規の依頼から適用します。/ Saved for new requests.\n"
+            "接続の確認は未実施です。/ Connection untested.\n"
+            "!models で全員の設定を確認できます。/ View all roles."
         )
 
 

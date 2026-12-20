@@ -24,6 +24,17 @@ def legacy():
     return Model(ModelConfig("http://localhost:1111/v1", "ollama"))
 
 
+def test_save_confirmation_only_identifies_the_changed_employee(tmp_path):
+    hr.install(tmp_path, SPEC)
+    registry = hr.Registry.load(tmp_path, legacy())
+    saved = registry.command("!models set single engineering", DEFAULT_NAMES)
+    assert "リン (single)  engineering  " + GLM in saved
+    assert "保存しました" in saved and "新規" in saved and "!models" in saved
+    assert OPEN not in saved and "ミオ" not in saved and len(saved) <= 230
+    full = registry.command("!models", DEFAULT_NAMES)
+    assert GLM in full and OPEN in full and "ミオ" in full
+
+
 def test_routes_survive_restart_and_reject_unknown(tmp_path):
     hr.install(tmp_path, SPEC)
     one = hr.Registry.load(tmp_path, legacy())

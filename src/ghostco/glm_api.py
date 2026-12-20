@@ -7,12 +7,20 @@ import re
 
 import httpx
 
+from .model import failure_reason
+
 _ENDPOINTS = {
     "zai": ("https://api.z.ai/api/paas/v4/chat/completions", "ZAI_API_KEY"),
     "zhipu": ("https://open.bigmodel.cn/api/paas/v4/chat/completions", "ZHIPU_API_KEY"),
 }
 _MAX_BYTES = 2 * 1024 * 1024
 _TIMEOUT = 90
+
+
+class RequestFailed(ValueError):
+    def __init__(self, reason: str):
+        super().__init__("GLM request failed or response invalid")
+        self.reason = reason
 
 
 async def complete(
@@ -41,6 +49,7 @@ async def complete(
         raise ValueError("Missing or invalid GLM key")
     headers = {"Authorization": f"Bearer {key}", "Accept-Encoding": "identity"}
     data = {"model": model, "messages": messages, "response_format": {"type": "json_object"}}
+    reason = "unavailable"
     try:
         async with (
             asyncio.timeout(_TIMEOUT),
@@ -64,7 +73,7 @@ async def complete(
                 message = choices[0].get("message")
                 if isinstance(message, dict) and isinstance(message.get("content"), str):
                     return payload
-    except (httpx.HTTPError, OSError, ValueError, RecursionError):
+    except (httpx.HTTPError, OSError, ValueError, RecursionError) as exc:
         # Raise outside the handler so the original request/error is not chained.
-        pass
-    raise ValueError("GLM request failed or response invalid")
+        reason = failure_reason(exc)
+    raise RequestFailed(reason)

@@ -68,6 +68,14 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("桜会議室", self.dm.sent[-1][1])
         self.assertTrue(self.dm.tickets.empty())
 
+    async def test_one_word_request_cannot_ask_the_agent_for_a_program(self):
+        self.model.propose.side_effect = [Proposal("LANTERN")]
+        await self.send("root", "回答は英大文字の LANTERN の1語だけにしてください")
+        await asyncio.wait_for(self.router.active.task, 3)
+        self.assertTrue(self.model.propose.call_args.kwargs.get("report"))
+        self.assertIn("一語", self.model.propose.call_args.args[0])
+        self.assertTrue(self.dm.tickets.empty())
+
     async def test_one_sentence_guidance_is_separate_from_field_extraction(self):
         self.model.propose.side_effect = [Proposal("ご来場は金曜日です。"), Proposal("金曜日")]
         await self.send("root", "来場は金曜です。案内を一文で作って。")

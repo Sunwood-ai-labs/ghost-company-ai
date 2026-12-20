@@ -21,7 +21,8 @@ With the receiver stopped, review [the example](../examples/harnesses.json). Eac
 
 | Target form | Runtime and credentials |
 | --- | --- |
-| `opencode/NAME` | OpenCode CLI. Put a native OpenCode executable on PATH or set `GHOSTCO_OPENCODE_BIN` to its absolute path. The receiver uses a disposable profile and a new session for each inference. |
+| `opencode-local/NAME:TAG` | OpenCode CLI with a local Ollama model. Install ripgrep and set `GHOSTCO_OPENCODE_OLLAMA` on the receiver. |
+| `opencode/NAME` | Hosted OpenCode service through the CLI. Put a native OpenCode executable on PATH or set `GHOSTCO_OPENCODE_BIN` to its absolute path. The receiver uses a disposable profile and a new session for each inference. |
 | `claude-glm/glm-5.4` | Claude Code CLI with a Z.AI GLM connection. Set `ZAI_CODING_API_KEY` and optionally the absolute path in `GHOSTCO_CLAUDE_BIN`. Check plan and model availability before use. |
 | `zai/glm-5.4` | Z.AI standard Chat Completions API using `ZAI_API_KEY`. API charges may apply. |
 | `zhipu/glm-4.5` | Zhipu standard Chat Completions API using `ZHIPU_API_KEY`. API charges may apply. |
@@ -52,6 +53,29 @@ ghostco harness check dev
 
 Only the last command asks the model for a reply. The supplied file routes development to local GLM and uses the named OpenCode entry for the other roles. Check the route shown by `!models` in the owner's DM before sharing any work.
 
+### Choose a local model in OpenCode
+
+[The local OpenCode example](../examples/harnesses-opencode-local.json) keeps all four roles on the receiver. Rin, Shiori and Mio use Qwen. Takumi uses GLM. The connection names are `office` and `engineering`. The example contains no API key, remote URL or hosted provider.
+
+Start [Ollama](https://docs.ollama.com/faq) with cloud features disabled on the receiver. Install the exact tags in the example or replace them with tags you already have. Check [the local list](https://docs.ollama.com/api/tags) using `ollama list`. The receiver never pulls a model. Use a trusted native OpenCode executable and install ripgrep (`rg`) on the receiver. The isolated process gets a copy of the existing search binary so OpenCode can find it without downloading it at startup. The request stops before launch if that binary is missing.
+
+```sh
+export GHOSTCO_OPENCODE_OLLAMA=http://127.0.0.1:11434
+export GHOSTCO_OPENCODE_BIN="$(command -v opencode)"
+ghostco harness install examples/harnesses-opencode-local.json
+ghostco harness check single
+ghostco harness check dev
+```
+
+Set the same two environment variables for `ghostco serve`. The Ollama address must be a loopback IPv4 address with an explicit port. Omit `/v1`. The receiver uses the local inventory at `/api/tags` and [the OpenAI-compatible endpoint](https://docs.ollama.com/api/openai-compatibility). A missing tag, a remote entry, a revision change during a request or a mismatched reply stops the request. A matching digest before and after a request identifies the registered artifact. It cannot attest what a compromised local server actually ran.
+
+In Rin's DM, send `!models`. To ask Takumi to use the office model, send `!models set dev office`. To restore GLM, send `!models set dev engineering`. Make a new request after changing the connection. An existing conversation keeps its original route.
+
+
+Only `opencode-local/` uses the local inventory. `opencode/` calls the hosted service after the price check. Local inference uses a new OpenCode profile per request. This restricts which model receives the question. When the receiver must be offline, also enforce that network policy at the OS or container boundary.
+
+A save confirmation names just the changed employee. It does not run a model. A provider limit, an authentication failure or a timeout now has a distinct private notice. No response body, service address or credential is copied from an HTTP error into chat. Use `!models` to inspect the complete assignment.
+
 ## Switch without sending a prompt
 
 Send these commands as separate messages to the coordinator. Replace `engineering` with an alias from your own list.
@@ -64,7 +88,7 @@ Send these commands as separate messages to the coordinator. Replace `engineerin
 
 Use a fresh DM root for the consultation. Reply there with `!usage` for per-role calls, reported token counts and estimates when prices are known. Use `!stop` to cancel pending work. The receiver does not retract data already sent. With the service stopped, the equivalent local selection is `ghostco harness set dev engineering`.
 
-OpenCode must list the exact model under the OpenCode provider with zero input and output costs and no nonzero auxiliary price. The session transcript must confirm the provider, model, agent, zero cost and one text-only turn. Claude Code must report the requested GLM model in its single result. Standard GLM calls check the response model. These are checks of provider receipts. They cannot independently attest the underlying model weights.
+For a hosted connection, OpenCode must list the exact model under the OpenCode provider with zero input and output costs and no nonzero auxiliary price. The session transcript must confirm the provider, model, agent, zero cost and one text-only turn. Claude Code must report the requested GLM model in its single result. Standard GLM calls check the response model. These are checks of provider receipts. They cannot independently attest the underlying model weights.
 
 ## How to verify the route
 
@@ -80,6 +104,8 @@ For the native transport checks, install the test dependencies and the desired C
 | OpenCode CLI 1.18.3 and Claude Code on Windows | Both native clients sent one text request each to local fixtures with no tools. The OpenCode fixture also returned HTTP 429. The receiver stopped after one request. |
 | OpenCode live catalog and research request | Ten entries passed the current price checks. The live `opencode/mimo-v2.6-flash-free` request reported the free usage limit after 3.55 seconds. There was no live answer. Earlier probes of three other models timed out before the event check was added. |
 | GLM 4.7 Flash on the receiver | On Windows, `ghostco harness check dev` selected the `engineering` entry and received the exact word `LANTERN` from a local Ollama server. Model digest prefix `4475827791a2`. This check used a synthetic prompt and no tools. |
+| GLM 4.7 Flash through OpenCode on Windows | The native [1.2.27 client](https://github.com/anomalyco/opencode/releases/tag/v1.2.27) returned `LANTERN` for `ghostco harness check dev` with `opencode-local/glm-4.7-flash:q4_K_M`. The preloaded model took 29.39 seconds on the final check. Ollama 0.40.25 reported the same digest prefix before and after the request. |
+| Slow response compatibility | With a 16-second delay before a local fixture replied, OpenCode 1.2.27 completed the request. Versions 1.18.3 and 1.19.6 did not return a verifiable turn in the Windows test. Check the exact client installed on your receiver with `python -m tools.lab_runtime_clients --runtime local` before using it. This fixture uses no model. |
 | GLM 5.4 through Z.AI | The GLM 5.4 route was enrolled. The receiver had no GLM credential. The local CLI test confirms message handling only. |
 
 These observations apply to the tested environment. Never assume the same models or prices remain available.
@@ -93,3 +119,11 @@ Mattermost の **Ghost Company → 本人用ツール → 社員とモデル** �
 `single` は単独依頼の受付、`research` は資料の調査、`dev` は修正案の作成、`qa` は並列相談の検査担当です。`!consult 質問` で3人の意見を受け取れます。実際の検査の合否は登録した検査プログラムで決まります。実行許可は引き続き本人DMで行います。
 
 運用PCでは、上のコマンド例に沿って接続設定を登録できます。APIキーをチャットやJSONに書かないでください。無料モデルでも入力が保存される場合があります。業務資料や個人のページを送ってよい接続先だけを登録してください。利用できない接続先から別のモデルへ自動で切り替えることはありません。
+
+### ローカルの GLM をタクミに割り当てる
+
+[設定例](../examples/harnesses-opencode-local.json)では、タクミが GLM、ほかの3人が Qwen を OpenCode 経由で使います。受信PCにネイティブの OpenCode と ripgrep（`rg`）を用意し、Ollama に対象のモデルを登録します。`GHOSTCO_OPENCODE_OLLAMA` には `http://127.0.0.1:11434` のようにポートまで指定します。末尾の `/v1` は不要です。上のローカル用の手順で設定を登録し、同じ環境変数をサービスにも設定してください。
+
+リンの本人DMで `!models set dev engineering` を送ると、担当とモデル名の確認が返ります。以後の新しい依頼に適用され、進行中の会話は元のモデルのままです。全員の設定は `!models` で確認できます。実際の接続試験には `ghostco harness check dev` を使います。
+
+`opencode-local/` はローカルのモデルを選び、`opencode/` は無料料金の確認後に外部へ送ります。どちらも別のモデルに自動転送しません。ローカルでの処理に限定したい場合は、運用環境の通信制限も設定してください。Windows の試験で応答を確認した OpenCode は 1.2.27 です。1.18.3 と 1.19.6 では、16秒後に応答する試験の完了を確認できませんでした。

@@ -64,6 +64,15 @@ def format_message(text: str, *, approval: bool = False) -> str:
     return _prose(text)
 
 
+# Narrow exception for the receiver's own runtime directory. The prose
+# formatter still handles links, mentions, examples and all user answers.
+_MODEL_TAG = re.compile(
+    r"(?m)^((?:[^\n]+ \((?:single|research|dev|qa)\)  )?[a-z][a-z0-9_-]{0,31}  "
+    r"(?:opencode-local/)?[a-zA-Z0-9][a-zA-Z0-9_.-]{0,94})："
+    r"([a-zA-Z0-9][a-zA-Z0-9_.-]{0,94})(?=$|  \[)"
+)
+
+
 def _prose(text: str, *, examples=False) -> str:
     # Only a closed, explicitly labelled code example can start a fence.
     value = re.sub(r"(?i)\bwww\.", "www．", text.translate(_DISPLAY))
@@ -448,6 +457,11 @@ class Mattermost:
             if report is not None
             else format_message(text, approval=approval)
         )
+        if kind == "models":
+            if files or approval or report is not None:
+                raise ValueError("接続一覧には他の操作を含められません。")
+            message = _MODEL_TAG.sub(r"\1:\2", message)
+            kind = ""
         await self._private_target(channel, root)
         if files or kind:
             if (

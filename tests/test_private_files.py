@@ -15,7 +15,7 @@ from ghostco.config import Settings
 from ghostco.host import Host
 from ghostco.ledger import Ledger, Scope
 from ghostco.mattermost import Mattermost, Post
-from ghostco.model import Proposal
+from ghostco.model import Model, ModelConfig, Proposal
 from ghostco.router import Router
 
 ROOT = "r" * 26
@@ -80,6 +80,31 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
     async def vote(self, ticket):
         await self.router.handle(Post("v" * 26, CHANNEL, ROOT, "!approve " + ticket))
         await asyncio.wait_for(self.task, 5)
+
+    async def test_limit_reaches_the_owner_without_disclosing_the_response(self):
+        calls = []
+
+        def refuse(request):
+            calls.append(request)
+            return httpx.Response(429, text="private-outage-details")
+
+        self.router.model = Model(
+            ModelConfig("http://127.0.0.1:8123/v1", "local"),
+            transport=httpx.MockTransport(refuse),
+        )
+        await self.start()
+        await asyncio.wait_for(self.task, 5)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(self.ledger.latest(self.scope).state, "FAILED")
+        self.assertEqual(len(self.dm.sent), 1)
+        channel, root, summary, props = self.dm.sent[0]
+        self.assertEqual((channel, root, props["ghostco_kind"]), (CHANNEL, ROOT, "result"))
+        [file] = json.loads(props["ghostco_drive"])
+        for text in (summary, self.dm.store.data[file["id"]].decode()):
+            self.assertIn("利用制限", text)
+            self.assertNotIn("private-outage-details", text)
+            self.assertNotIn("127.0.0.1", text)
+        self.assertFalse(self.result.exists())
 
     async def test_original_is_private_and_report_is_separate(self):
         await self.start()
