@@ -102,5 +102,12 @@
       "assets/screens/v0.3.0/assignment.png": "0bdd0428ef0bc6efc39fc1997f8d02ee53911e524a24b71e4b815c01b63e3ea3",
       "assets/screens/v0.3.0/adoption.png": "a534a695dcfceeb9988ab4ec4a006b87d3fb3749ed43b939ef7a071cbdcee372"
     }
+  },
+  "v0.3.1": {
+    "run": 50623184825,
+    "images": {
+      "assets/screens/v0.3.1/mobile-en-runtimes.png": "183b468ee42788eb8ecbd668703146c0825f11f687a2d7f9f231514b65558f3a",
+      "assets/screens/v0.3.1/mobile-runtimes.png": "e6af24a5cdb124ab14705519065ae91f3637f806f08ae195d91b806757edbf27"
+    }
   }
 }
