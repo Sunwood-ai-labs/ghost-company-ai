@@ -5,7 +5,7 @@ on:
       suite:
         description: "Select isolated checks"
         type: choice
-        options: [all, runtime, transport, inference, team, natural, office, speakers, crew]
+        options: [all, runtime, transport, inference, team, natural, office, speakers, crew, scenarios]
         default: all
       capture_cert:
         description: "Optional base64 DER X.509 public certificate for encrypted synthetic office screenshots"
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suite == 'all' && '["runtime","transport","inference","team","natural","office","speakers","crew"]' || format('["{0}"]', inputs.suite)) }}
+        suite: ${{ fromJSON(inputs.suite == 'all' && '["runtime","transport","inference","team","natural","office","speakers","crew","scenarios"]' || format('["{0}"]', inputs.suite)) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,6 +47,14 @@ jobs:
           ghostco demo
           nekoshift --version
           GHOSTCO_BROWSER_CHANNEL=chrome GHOSTCO_TEST_DOCKER=1 GHOSTCO_TEST_PYTEST=1 GHOSTCO_TEST_CHROMIUM=1 python -m pytest -q tests
+      - if: matrix.suite == 'scenarios'
+        name: Submit the twenty controlled requests in Chrome
+        env:
+          GHOSTCO_BROWSER_CHANNEL: chrome
+          GHOSTCO_SCREEN_DIR: ${{ runner.temp }}/scenarios
+        run: |
+          docker build -t ghostco-pytest:3.12 - < Dockerfile.pytest
+          python -B -m tools.lab_scenarios
       - if: matrix.suite == 'transport'
         run: python -m tools.lab_mattermost
       - if: matrix.suite == 'inference'
