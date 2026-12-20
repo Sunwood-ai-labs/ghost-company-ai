@@ -300,4 +300,30 @@ class Phone:
         if out := os.getenv("GHOSTCO_SCREEN_DIR"):
             dest = Path(out)
             dest.mkdir(parents=True, exist_ok=True)
-            await _shot(self.page, self.mm, dest / f"office-touch-{name}.png")
+            # Redact only disposable authorization and decision codes, then restore
+            # the page. This never edits the underlying post or the downloaded bytes.
+            restore = await self.page.evaluate_handle(r"""() => {
+                const saved=[];
+                const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+                for (let i=0;i<50000 && walker.nextNode();i++){
+                    const n=walker.currentNode;
+                    const s=n.data;
+                    const masked=s.replace(/(!(?:approve|reject) )[\da-f]{8}\b/gi,"$1XXXXXXXX")
+                        .replace(/(!(?:adopt|revise|decline) )R-[A-F0-9]{4}-[A-F0-9]{4}\b/g,"$1R-XXXX-XXXX");
+                    if (s!==masked) { saved.push([n,s]); n.data=masked; }
+                }
+                return ()=>{for (const [n,s] of saved) n.data=s;};
+            }""")
+            try:
+                shown = await self.page.locator("body").inner_text()
+                require(
+                    not re.search(
+                        r"!(approve|reject)\s+[a-f0-9]{8}|!(adopt|revise|decline)\s+(R-[a-f0-9]{4}-[a-f0-9]{4}|P[a-f0-9]{63})",
+                        shown,
+                        re.IGNORECASE,
+                    )
+                )
+                await _shot(self.page, self.mm, dest / f"office-touch-{name}.png")
+            finally:
+                await restore.evaluate("restore=>restore()")
+                await restore.dispose()

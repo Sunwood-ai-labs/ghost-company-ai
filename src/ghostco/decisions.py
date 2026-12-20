@@ -1,5 +1,7 @@
 """Record owner preferences only. No patch is applied or executed."""
 
+import re
+import secrets
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -74,15 +76,69 @@ def inspect_patch(ledger: Ledger, home: Path, scope: Scope) -> tuple[str, str]:
         return patch, text
 
 
+_TICKETS = """
+CREATE TABLE IF NOT EXISTS review_tickets (
+    ticket TEXT PRIMARY KEY NOT NULL,
+    job_id TEXT NOT NULL,
+    patch_ref TEXT NOT NULL,
+    qa_ref TEXT NOT NULL,
+    UNIQUE (job_id, patch_ref, qa_ref)
+)
+"""
+_WRONG_TARGET = "最新の提出版を指定してください。"
+
+
+def review_ticket(ledger: Ledger, home: Path, scope: Scope) -> tuple[str, str, str]:
+    with _current(ledger, scope) as (db, _, job):
+        patch, qa, text = _inspect(db, job, ledger, home)
+        target = job["job_id"], patch, qa
+        db.execute(_TICKETS)
+        row = db.execute(
+            "SELECT ticket FROM review_tickets WHERE job_id=? AND patch_ref=? AND qa_ref=?",
+            target,
+        ).fetchone()
+        if row:
+            return patch, text, row[0]
+        for _ in range(8):
+            digits = secrets.token_hex(4).upper()
+            ticket = f"R-{digits[:4]}-{digits[4:]}"
+            inserted = db.execute(
+                "INSERT INTO review_tickets(ticket, job_id, patch_ref, qa_ref) "
+                "VALUES (?, ?, ?, ?) ON CONFLICT(ticket) DO NOTHING",
+                (ticket, *target),
+            )
+            if inserted.rowcount:
+                return patch, text, ticket
+        raise ValueError("レビュー記号を発行できません。")
+
+
 def decide(ledger: Ledger, home: Path, scope: Scope, patch_ref: str, choice: str) -> str:
+    return record_choice(ledger, home, scope, patch_ref, choice)[0]
+
+
+def record_choice(
+    ledger: Ledger, home: Path, scope: Scope, patch_ref_or_ticket: str, choice: str
+) -> tuple[str, str]:
     if not isinstance(choice, str) or choice not in ("adopt", "decline", "revise"):
         raise ValueError("判断の種類が不正です。")
-    if not isinstance(patch_ref, str) or len(patch_ref) != 64:
-        raise ValueError("提出版の参照を省略せずに指定してください。")
+    ref = patch_ref_or_ticket
+    if not isinstance(ref, str) or not re.fullmatch(
+        r"P[0-9a-f]{63}|R-[0-9A-F]{4}-[0-9A-F]{4}", ref
+    ):
+        raise ValueError(_WRONG_TARGET)
     with _current(ledger, scope) as (db, now, job):
+        if not job or job["state"] != "DONE" or job["step"] not in (3, 5):
+            raise ValueError(_WRONG_TARGET)
         patch, qa, _ = _inspect(db, job, ledger, home)
-        if patch_ref != patch:
-            raise ValueError("最新の提出版を指定してください。")
+        if ref != patch:
+            db.execute(_TICKETS)
+            match = db.execute(
+                "SELECT 1 FROM review_tickets "
+                "WHERE ticket=? AND job_id=? AND patch_ref=? AND qa_ref=?",
+                (ref, job["job_id"], patch, qa),
+            ).fetchone()
+            if not match:
+                raise ValueError(_WRONG_TARGET)
         db.execute(_SCHEMA)
         row = db.execute(
             "SELECT patch_ref, qa_ref, choice FROM patch_decisions WHERE job_id=?",
@@ -96,7 +152,7 @@ def decide(ledger: Ledger, home: Path, scope: Scope, patch_ref: str, choice: str
             )
         elif tuple(row) != (patch, qa, choice):
             raise ValueError("記録済みの判断は変更できません。")
-        return choice
+        return choice, patch
 
 
 def decision(ledger: Ledger, scope: Scope) -> str:

@@ -23,7 +23,7 @@ from ghostco.model import Model, ModelConfig, Proposal
 from ghostco.names import Names
 from ghostco.review import review
 from tools.acceptance import require
-from tools.drive_evidence import approval_files, checked_vote
+from tools.drive_evidence import approval_files, checked_vote, review_choice
 from tools.lab_mattermost import docker, lab
 from tools.lab_office import until
 from tools.lab_owner_desk import exercise as exercise_owner_desk
@@ -195,7 +195,8 @@ async def request_review(mm, channel, root, topic, refs, diff, *, ui=None, expli
     require(reply["props"]["ghostco_room"] == channel and reply["props"]["ghostco_root"] == root)
     body = await dm_body(mm, reply)
     require("変更と検査　1/" in body)
-    require(all(s in body for s in (diff, "QA 合格 " + refs[2], "!adopt " + refs[1])))
+    require(all(s in body for s in (diff, "QA 合格 " + refs[2])))
+    review_choice(body, refs[1])
     print("PASS case number + private review of sealed diff and QA", flush=True)
     return reply
 
@@ -357,13 +358,13 @@ async def exercise(mm, settings, channel, speakers, qa, browser):
             require(not re.search(r"[a-z0-9]{26}|[a-f0-9]{8}", text))
 
     check_room(posts)
-    await request_review(mm, channel, root, topic, refs, '+{"login_timeout_seconds":30}')
+    reviewed = await request_review(mm, channel, root, topic, refs, '+{"login_timeout_seconds":30}')
     if destination := os.environ.get("GHOSTCO_SCREEN_DIR"):
         from tools.lab_office_screen import capture
 
         await capture(mm, channel, root, Path(destination), speakers=speakers)
 
-    await mm.post("!adopt " + refs[1], topic)
+    await mm.post("!adopt " + review_choice(await dm_body(mm, reviewed), refs[1]), topic)
     recorded, decision = await private("採用を記録しました。")
     require(recorded["root_id"] == topic and "未反映" in decision and refs[1] in decision)
     with closing(sqlite3.connect(settings.ledger.as_uri() + "?mode=ro", uri=True)) as db:

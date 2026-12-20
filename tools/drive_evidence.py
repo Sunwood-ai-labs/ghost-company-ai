@@ -134,3 +134,14 @@ async def checked_vote(mm, post, source: str) -> str:
     _check(text.endswith(f"!approve {tokens[0]}\n!reject {tokens[0]}"))
     _check(tokens[0] not in terms)
     return tokens[0]
+
+
+def review_choice(text: str, patch: str) -> str:
+    """Require one unquoted choice group bound to the exact displayed submission."""
+    _check(bool(re.fullmatch(r"P[0-9a-f]{63}", patch)))
+    tickets = re.findall(
+        rf"(?m)^提出版 {re.escape(patch)}\n採用　!adopt (R-[0-9A-F]{{4}}-[0-9A-F]{{4}})\n見送り　!decline \1\n再修正　!revise \1$",
+        text,
+    )
+    _check(len(tickets) == 1 and "!adopt " + patch not in text)
+    return tickets[0]

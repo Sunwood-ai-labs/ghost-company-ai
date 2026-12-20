@@ -73,12 +73,15 @@ jobs:
           SUITE: ${{ matrix.suite }}
         working-directory: server
         run: |
+          export GOTOOLCHAIN=go1.27.5 GOENV=off GOWORK=off GOFLAGS='' GOAMD64=v1
+          test "$(go env GOVERSION)" = go1.27.5
           go version
           go mod verify
           if [ "$SUITE" = drive ]; then
             timeout 210s go test -race -count=1 ./...
           fi
-          CGO_ENABLED=0 timeout 210s go build -trimpath -buildvcs=false -ldflags="-s -w" -o "$RUNNER_TEMP/ghost-drive" .
+          CGO_ENABLED=0 timeout 210s go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w -buildid=" -o "$RUNNER_TEMP/ghost-drive" .
+          sha256sum "$RUNNER_TEMP/ghost-drive"
           echo "GHOSTCO_LAB_DRIVE=$RUNNER_TEMP/ghost-drive" >> "$GITHUB_ENV"
       - if: matrix.suite == 'drive'
         name: Exercise private project folders on a new Mattermost server

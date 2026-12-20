@@ -326,7 +326,7 @@ async def run_team(
         report.append(_patch_changes(case))
         report.append(f"変更点（Dev 報告）{change}　修正版 {case.artifact_ref}")
         run.submit(case)
-        await run.stage("QA", f"QA が修正版 {case.artifact_ref} を検証します。")
+        await run.stage("QA", "QA が提出された修正案を検証します。")
         work = case.qa_workspace()
         packet = case.handoff()
         context = _context(case, "QA", digest)

@@ -20,7 +20,7 @@ from ghostco.ledger import Ledger, Scope
 from ghostco.model import ModelConfig
 from ghostco.review import review
 from tools.acceptance import require
-from tools.drive_evidence import approval_files, checked_vote
+from tools.drive_evidence import approval_files, checked_vote, review_choice
 from tools.lab_inference import MODEL, completions, ollama, phase
 from tools.lab_mattermost import docker, lab
 from tools.lab_natural import CREW_ALLOWED
@@ -264,7 +264,7 @@ async def exercise(mm, cfg, channel, speakers, ui):
 
     # Acceptance records are independent of both execution approvals.
     await asyncio.to_thread(delivery_cli, cfg, job.job_id, refs[1], adopted=False)
-    await ui.send("!adopt " + refs[1], topic)
+    await ui.send("!adopt " + review_choice(await dm_body(mm, reply), refs[1]), topic)
     accepted, decision = await receive("採用を記録しました。")
     await ui.visible(accepted, "採用を記録しました。")
     await ui.visible(accepted, "資料を開く")

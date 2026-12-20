@@ -353,19 +353,24 @@ Path('settings.json').write_bytes(b'{"login_timeout_seconds":30}')"""
         self.assertNotIn(ref, self.chat.private.pop()[-1])
         await self.dm("!review", "review")
         reply = self.chat.private[-1][-1]
+        self.assertRegex(reply, r"採用　!adopt R-[0-9A-F]{4}-[0-9A-F]{4}\n")
+        ticket = re.search(r"採用　!adopt (R-[0-9A-F]{4}-[0-9A-F]{4})\n", reply)[1]
+        self.assertNotIn("!adopt " + ref, reply)
         for fragment in (
             '+{"login_timeout_seconds":30}',
             "QA 合格 " + qa,
-            "!adopt " + ref,
-            "!revise ",
-            "!decline ",
+            "提出版 " + ref,
+            "!adopt " + ticket,
+            "!revise " + ticket,
+            "!decline " + ticket,
         ):
             self.assertIn(fragment, reply)
         await self.dm("!review 2", "missing-page")
         self.assertIn("ページ", self.chat.private[-1][-1])
         await self.dm("!adopt P" + "0" * 63, "wrong-version")
         self.assertIn("提出版", self.chat.private[-1][-1])
-        await self.dm("!adopt " + ref, "adopt")
+        await self.dm("!adopt " + ticket, "adopt")
+        self.assertIn("提出版 " + ref, self.chat.private[-1][-1])
         self.assertIn("採用を記録", self.chat.private[-1][-1])
         self.assertIn("未反映", self.chat.private[-1][-1])
         self.start()
