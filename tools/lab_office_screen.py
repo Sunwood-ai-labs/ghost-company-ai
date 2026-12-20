@@ -355,14 +355,19 @@ async def _brand(page, mm, path):
         raise _Failure("office_transparent_art")
     if path.stem == "office-desktop":
         colors = await page.evaluate("""() => {
-            const style = s => getComputedStyle(document.querySelector(s));
+            const style = s => {const n=document.querySelector(s);return n?getComputedStyle(n):{};};
             return [style("#SidebarContainer").backgroundColor,
              style("#global-header .gc-wordmark").color,
              style("#global-header #searchFormContainer").color,
-             style("#SidebarContainer .SidebarChannel.active .SidebarChannelLink").color];
+             style("#SidebarContainer .SidebarChannel.active .SidebarLink").color,
+             style("#SidebarContainer .sidebarHeaderContainer").color];
         }""")
         print("Pastel", colors, flush=True)
-        if colors[0] != "rgb(240, 235, 255)" or "rgb(255, 255, 255)" in colors[1:]:
+        if (
+            colors[0] != "rgb(240, 235, 255)"
+            or not all(colors)
+            or "rgb(255, 255, 255)" in colors[1:]
+        ):
             raise _Failure("office_soft_colors")
 
 
@@ -589,6 +594,35 @@ async def _private_link(page, mm, targets, path):
     print(f"PASS {path.stem} exact DM reply from room, private diff visible", flush=True)
 
 
+async def _channel_start(page, mm, targets, path):
+    """Leave the thread for the actual room and verify the narrow channel introduction."""
+    channel = (await mm.api(f"/posts/{targets[0][0]}"))["channel_id"]
+    room = await mm.api(f"/channels/{channel}", token=mm.token)
+    if not re.fullmatch(r"[a-z0-9-]+", room["name"]):
+        raise _Failure("office_channel_name")
+    await page.goto(
+        f"{mm.site}/labteam/channels/{room['name']}", wait_until="domcontentloaded", timeout=15000
+    )
+    await page.locator("#navbar .gc-pocket").tap(timeout=9000)
+    dialog = page.locator("#gc-workspace[open]")
+    await dialog.locator('[data-tab="palette"]').tap()
+    await dialog.locator('[data-swatch="pastel"]').tap()
+    await dialog.locator(".gc-dismiss").tap()
+    intro = page.locator("#channelIntro")
+    await intro.wait_for(state="visible", timeout=7000)
+    await intro.evaluate("el=>el.scrollIntoView({block:'start',behavior:'instant'})")
+    await page.evaluate(
+        "new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))"
+    )
+    await _shot(page, mm, path.with_stem(path.stem + "-channel"))
+    if not await intro.evaluate("""el=>{
+        const b=el.getBoundingClientRect(), y=b.top + parseFloat(getComputedStyle(el, "::before").height)/2;
+        return b.left>=-1 && b.right<=innerWidth+1 && el.contains(document.elementFromPoint(innerWidth/2,y));
+    }"""):
+        raise _Failure("office_mobile_channel_obscured")
+    print("PASS phone room header, palette and illustration visible together", flush=True)
+
+
 async def _view(page, mm, targets, path, metrics):
     private = False
     page.set_default_timeout(5000)
@@ -699,6 +733,8 @@ async def _view(page, mm, targets, path, metrics):
         if await page.locator("html.gc-channel-art").count():
             raise _Failure("office_room_banner_in_dm")
         print("PASS chosen palette survives private permalink reload", flush=True)
+        if path.stem == "office-mobile":
+            await _channel_start(page, mm, targets, path)
     except (Exception, asyncio.CancelledError):
         if private:
             with suppress(Exception):

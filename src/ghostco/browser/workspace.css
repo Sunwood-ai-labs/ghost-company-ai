@@ -112,12 +112,12 @@ button.gc-pocket { display: none; }
     }
     .gc-tinted #SidebarContainer, .gc-tinted #SidebarContainer .SidebarHeader,
     .gc-tinted #SidebarContainer .SidebarContainer { background-color: var(--gc-side) !important; }
-    .gc-tinted #SidebarContainer .SidebarChannel:not(.active) .SidebarChannelLink { color: #efefff; }
+    .gc-tinted #SidebarContainer .SidebarChannel:not(.active) .SidebarLink { color: #efefff; }
     .gc-tinted #SidebarContainer .SidebarChannel.active {
         background: var(--gc-ink) !important;
         border-radius: 0 11px 11px 0; box-shadow: inset 4px 0 var(--gc-honey);
     }
-    .gc-tinted #SidebarContainer .SidebarChannel.active .SidebarChannelLink {
+    .gc-tinted #SidebarContainer .SidebarChannel.active .SidebarLink {
         color: white !important; font-weight: 700;
     }
     .gc-tinted #SidebarContainer .SidebarChannel { margin: 3px 8px 3px 0; }
@@ -356,13 +356,13 @@ html[data-gc-palette=pastel] {
             #global-header button[aria-haspopup], #global-header .icon) { color:var(--gc-text); }
     html[data-gc-palette=pastel] #global-header .gc-command:hover,
     html[data-gc-palette=pastel] #global-header #searchFormContainer:hover { background:#e7e1ff; }
-    html[data-gc-palette=pastel] #SidebarContainer .SidebarChannel .SidebarChannelLink {
+    html[data-gc-palette=pastel] #SidebarContainer .SidebarChannel .SidebarLink {
         color:var(--gc-text) !important;
     }
     html[data-gc-palette=pastel] #SidebarContainer .SidebarChannel.active {
         background:#ffdcc5 !important; box-shadow: inset 4px 0 var(--gc-ink);
     }
-    html[data-gc-palette=pastel] #SidebarContainer .SidebarChannel.active .SidebarChannelLink {
+    html[data-gc-palette=pastel] #SidebarContainer .SidebarChannel.active .SidebarLink {
         color:#303160 !important;
     }
     html[data-gc-palette=pastel] :is(#gc-workspace .gc-dialog-head, #ghostco-guide .gc-head) {
@@ -381,5 +381,28 @@ html[data-gc-palette=pastel] {
     html[data-gc-palette=pastel] #channelIntro .action-button:has(.gc-intro-link):hover { background:#b2e6ce; }
     html[data-gc-palette=pastel] :is(.gc-bar,.gc-dialog-head,.gc-tabs,.gc-head) button:focus-visible {
         outline:3px solid var(--gc-ink); outline-offset:-3px;
+    }
+}
+
+@media screen and (forced-colors:none) {
+    html[data-gc-palette=pastel] :is(body,#root,#global-header) {
+        --sidebar-header-text-color: var(--gc-text) !important;
+        --sidebar-header-text-color-rgb: 52,53,99 !important;
+        --sidebar-header-bg-color: var(--gc-top) !important;
+    }
+    html[data-gc-palette=pastel] #global-header :is(button,a,[role=button]) > :is(i,svg),
+    html[data-gc-palette=pastel] #global-header :is(button,a,[role=button]):not(.gc-command),
+    html[data-gc-palette=pastel] #SidebarContainer .sidebarHeaderContainer,
+    html[data-gc-palette=pastel] #SidebarContainer .SidebarChannelLinkLabel,
+    html[data-gc-palette=pastel] #sbrSearchFormContainer :is(button,i),
+    html[data-gc-palette=pastel] #sidebar-right .sidebar-right-container:has(.gc-pocket) .icon-chevron-left,
+    html[data-gc-palette=pastel] #navbar .navbar-header :is(a,button,i) {
+        color:var(--gc-text) !important;
+    }
+    html[data-gc-palette=pastel] #SidebarContainer .SidebarChannel:not(.active) .SidebarLink:not(.muted) {
+        opacity: 1;
+    }
+    html[data-gc-palette=pastel] #global-header button:not(.gc-command):hover {
+        background-color:#e9e0ff;
     }
 }
