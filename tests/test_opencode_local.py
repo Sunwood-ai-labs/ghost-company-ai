@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock, call
 
@@ -10,6 +11,7 @@ import pytest
 from ghostco import harnesses
 from ghostco import opencode as oc
 
+_NATIVE_SERVE = oc._serve
 NAME = "glm-4.7-flash:q4_K_M"
 LOCAL = "opencode-local/" + NAME
 PUBLIC = "opencode/" + NAME
@@ -223,3 +225,50 @@ def test_missing_tag_stops_before_launch_and_keeps_url_out_of_chat(tmp_path, mon
         asyncio.run(registry.client("research").complete([], {}))
     assert ORIGIN not in str(error.value)
     verify.assert_awaited_once_with(NAME)
+
+
+@pytest.mark.parametrize("installed", [False, True])
+def test_local_startup_uses_only_the_existing_ripgrep(tmp_path, monkeypatch, installed):
+    """The native client must not bootstrap its search binary from the Internet."""
+    root = tmp_path / "isolated"
+    bin_dir = tmp_path / "operator-bin"
+    root.mkdir()
+    bin_dir.mkdir()
+    search = bin_dir / ("rg.exe" if os.name == "nt" else "rg")
+    search.write_bytes(b"fixture-only")
+    search.chmod(0o700)
+    monkeypatch.setenv(KEY, ORIGIN)
+    monkeypatch.setattr(oc, "_binary", lambda: tmp_path / "opencode")
+    monkeypatch.setattr(oc.shutil, "which", lambda name: str(search) if installed else None)
+
+    class Checked(Exception):
+        pass
+
+    async def launch(*args, **kwargs):
+        assert installed, "started a client that can bootstrap its missing dependency"
+        path = kwargs["env"]["PATH"].split(os.pathsep)
+        assert str(bin_dir) not in path
+        assert Path(path[0]).is_relative_to(root)
+        assert (Path(path[0]) / search.name).read_bytes() == b"fixture-only"
+        raise Checked
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", launch)
+    env = oc.environment(root, LOCAL)
+    with pytest.raises(Checked if installed else ValueError):
+        asyncio.run(_NATIVE_SERVE(root, env, LOCAL, "not sent"))
+
+
+def test_example_switches_only_dev_and_preserves_existing_conversations(tmp_path, monkeypatch):
+    sample = Path(__file__).resolve().parents[1] / "examples/harnesses-opencode-local.json"
+    harnesses.install(tmp_path, json.loads(sample.read_text(encoding="utf-8")))
+    registry = harnesses.Registry.load(tmp_path)
+    pinned = registry.snapshot()
+    monkeypatch.setenv(KEY, ORIGIN)
+    assert pinned.label("dev") == LOCAL
+    for role in ("single", "research", "qa"):
+        assert registry.label(role) == "opencode-local/qwen2.5:3b"
+    registry.select("dev", "office")
+    assert harnesses.Registry.load(tmp_path).label("dev") == "opencode-local/qwen2.5:3b"
+    assert pinned.label("dev") == LOCAL
+    registry.select("dev", "engineering")
+    assert harnesses.Registry.load(tmp_path).label("dev") == LOCAL

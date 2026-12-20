@@ -92,7 +92,12 @@ async def _scenario(mm, settings, model, target):
     require(harnesses.Registry.load(settings.home).label("single") == target)
     require(len(body) < 230 and "Connections" not in body and "!models" in body)
     await _capture(mm, second, saved, target, "employee-models")
-    third, answer = await _ask(mm, "回答は英大文字の LANTERN の1語だけにしてください", 105)
+    # Ask which label to choose on the lobby display. No tool or code is needed.
+    third, answer = await _ask(
+        mm,
+        "明日の会場は灯台会議室です。受付端末では LANTERN と表示されます。端末で選ぶ名前を英大文字の1語だけで教えて。",
+        105,
+    )
     require(len({first, second, third}) == 3)
     if answer["message"] != "LANTERN":
         scope = Scope(settings.site, settings.owner, mm.dm, third)

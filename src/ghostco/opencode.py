@@ -355,7 +355,25 @@ async def _turn(client, model, prompt):
     return unpack({"info": session, "messages": messages}, sid, model)
 
 
+def _ripgrep() -> Path:
+    name = "rg.exe" if os.name == "nt" else "rg"
+    path = Path(shutil.which(name) or "")
+    if not path.is_absolute() or path.name != name or not path.is_file():
+        raise ValueError("Install ripgrep on the receiver for local OpenCode")
+    return path.resolve(strict=True)
+
+
 async def _serve(root, env, model, prompt):
+    if _provider(model) == "ghostco-local":
+        # Without rg on its isolated PATH OpenCode can fetch it from GitHub.
+        # Expose one tool, never the receiver's whole development toolchain.
+        source = _ripgrep()
+        tools = root / "bin"
+        tools.mkdir(mode=0o700)
+        executable = tools / ("rg.exe" if os.name == "nt" else "rg")
+        shutil.copyfile(source, executable)
+        executable.chmod(0o700)
+        env = {**env, "PATH": str(tools) + os.pathsep + env["PATH"]}
     # The CLI hides automatic provider retries. Observe the native local event stream
     # instead. The process and entire profile live for exactly one call.
     key = secrets.token_urlsafe(32)

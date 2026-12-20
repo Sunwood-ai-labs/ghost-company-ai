@@ -140,6 +140,11 @@ jobs:
       - if: matrix.suite == 'inference'
         name: Verify the pinned OpenCode client and its local request
         run: |
+          if ! command -v rg >/dev/null; then
+            sudo -n apt-get -qq update
+            sudo -n apt-get -q install -y ripgrep
+          fi
+          rg --version
           archive="$RUNNER_TEMP/opencode-linux-x64-1.2.27.tgz"
           bin="$RUNNER_TEMP/ghostco-opencode"
           curl --fail --silent --show-error --max-time 100 --max-filesize 100000000 \

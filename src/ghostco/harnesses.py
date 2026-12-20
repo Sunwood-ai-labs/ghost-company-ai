@@ -174,6 +174,10 @@ def _prerequisites(target):
                 ollama_identity.origin()
             except ValueError:
                 return "  [ローカル接続未設定 / Local server not configured]"
+            try:
+                opencode._ripgrep()
+            except (OSError, ValueError):
+                return "  [rg 未設定 / Install ripgrep]"
         if provider in ("opencode", "opencode-local"):
             opencode._binary()
         elif provider == "claude-glm":
