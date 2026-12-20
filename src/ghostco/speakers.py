@@ -8,6 +8,11 @@ from .names import DEFAULT_NAMES, Names
 
 STAGES = ("Research", "Dev", "QA")
 _RESERVED = {"team", "all", "here", "everyone", "channel", "全員", "みんな"}
+_GUIDES = {
+    "Research": "登録資料を調べます。依頼例「仕様書から変更点をまとめて」",
+    "Dev": "調査とQAの担当と一緒に修正します。依頼例「保存時のエラーを直して」",
+    "QA": "現在の Git 基準版を読み取り専用で検査します。依頼例「入力チェックを検査して」",
+}
 
 
 class Speakers:
@@ -78,6 +83,18 @@ class Speakers:
 
         await self._clients["Research"].check_owner()
         self._aliases = aliases
+
+    async def answer(self, role: str, channel: str, root: str) -> None:
+        """Send one fixed guide. The router claims the incoming post before calling."""
+        if self._closed or not self._aliases:
+            raise RuntimeError("発言用 Bot の本人確認が必要です")
+        if role not in STAGES:
+            raise ValueError("担当が不正です")
+        text = (
+            f"**{self.names.label(role)}**　{_GUIDES[role]}\n"
+            f"詳しい依頼や承認は{self.names.label('Coordinator')}のDMへどうぞ。"
+        )
+        await self._clients[role].announce(channel, root, text, role=role)
 
     async def announce(self, channel: str, root: str, role: str) -> None:
         if self._closed or not self._aliases:

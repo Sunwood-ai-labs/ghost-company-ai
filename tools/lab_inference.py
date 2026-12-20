@@ -18,6 +18,7 @@ from pathlib import Path
 import httpx
 
 from ghostco.host import IMAGE
+from ghostco.mattermost import format_message
 from tools.acceptance import exercise
 from tools.lab_mattermost import Lab, docker, lab, local_site
 from tools.lab_observe import observe_conversation, observe_directory
@@ -106,6 +107,63 @@ def probe(mm: Lab, workspace: Path, report: dict) -> None:
         exercise(client, workspace, mm.owner, mm.bot, report, before_approval=confirm_empty)
 
 
+async def consult_and_meter(mm: Lab, ledger: Path) -> None:
+    """Reconcile real provider usage with the exact owner DM, without recording its text."""
+    phase("three simultaneous read-only opinions and private usage")
+    root = (await mm.post("!consult テストの確認手順について、短い助言を一文だけください。"))["id"]
+
+    async def reply(contains: str, seconds: int) -> str:
+        async with asyncio.timeout(seconds):
+            for _ in range(seconds * 2):
+                for post in await mm.posts():
+                    if post["user_id"] != mm.bot or post["root_id"] != root:
+                        continue
+                    body = post["message"]
+                    if any(m in body for m in ("!approve ", "FAILED　", "EXPIRED　")):
+                        raise Failure("unexpected approval or failed consultation")
+                    if contains in body:
+                        return body
+                await asyncio.sleep(0.5)
+        raise Failure("missing owner DM report")
+
+    result = await reply("DONE　", 105)
+    label = format_message("モデル=" + MODEL).splitlines()[1]
+    if result.count("出力参照=") != 3 or result.count(label) != 3:
+        raise Failure("missing role opinions")
+    await mm.post("!usage", root=root)
+    report = await reply("モデル呼び出し", 12)
+    with closing(sqlite3.connect(ledger.as_uri() + "?mode=ro", uri=True, timeout=2)) as db:
+        rows = db.execute(
+            "SELECT role,model,outcome,input_tokens,output_tokens FROM model_calls ORDER BY rowid"
+        ).fetchall()
+        jobs = db.execute("SELECT state,calls FROM jobs ORDER BY rowid").fetchall()
+    if len(rows) < 6 or sum(c for _, c in jobs) != len(rows) or jobs[-1] != ("DONE", 3):
+        raise Failure("meter totals disagree")
+    if not all(role == "single" for role, *_ in rows[:-3]):
+        raise Failure("single-model accounting mismatch")
+    if any(
+        name != MODEL or outcome != "success" or not a or not b for _, name, outcome, a, b in rows
+    ):
+        raise Failure("missing actual token counts")
+    if {r[0] for r in rows[-3:]} != {"research", "dev", "qa"} or "合計3回" not in report:
+        raise Failure("incorrect role count")
+    for role, _, _, a, b in rows[-3:]:
+        block = (
+            re.escape(f"{role} 1回（成功1")
+            + r"[^\n]*\n"
+            + re.escape(f"実測（API報告） 入力{a} token / 出力{b} token")
+        )
+        if not re.search(block, report):
+            raise Failure("owner DM usage mismatch")
+    if report.count("推定費用 1回分不明") != 3:
+        raise Failure("unknown price was not preserved")
+    print(
+        f"PASS usage model={MODEL} calls={len(rows)} input_tokens={sum(r[3] for r in rows)} "
+        f"output_tokens={sum(r[4] for r in rows)} consultation=3 price=unknown",
+        flush=True,
+    )
+
+
 async def run_cli(mm: Lab, folder: Path, cli: str, base: str, *, exercise_dm=None) -> None:
     workspace = folder / "work"
     workspace.mkdir()
@@ -149,6 +207,7 @@ async def run_cli(mm: Lab, folder: Path, cli: str, base: str, *, exercise_dm=Non
         try:
             if exercise_dm is None:
                 await asyncio.to_thread(probe, mm, workspace, report)
+                await consult_and_meter(mm, folder / "state/data/ledger.sqlite3")
             else:
                 await exercise_dm(mm, workspace, report)
         except Exception:
@@ -218,8 +277,8 @@ async def main() -> None:
             verify_receipt(Path(folder).resolve() / "state")
             phase("Ollama access log")
             count = completions(cid)
-            if count < 3 or count != check.calls:
-                raise Failure(f"found {count} successful chat requests, expected at least three")
+            if count < 6 or count != check.calls:
+                raise Failure(f"found {count} successful chat requests, expected at least six")
             phase("cleanup")
     print(
         f"PASS {MODEL} chat_requests={count} preapproval_entries=0 exact_code=true "

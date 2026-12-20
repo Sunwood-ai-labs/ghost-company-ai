@@ -122,6 +122,8 @@ async def exercise(mm, cfg, channel, speakers, ui):
     )
     for post in posts:
         require(not post["edit_at"] and not post["delete_at"] and not post.get("file_ids"))
+        # An opaque ticket can randomly contain the two digits from the private file.
+        require("30" not in re.sub(r"\bG-[A-F0-9]{4}-[A-F0-9]{4}\b", "", post["message"]))
         require(
             not any(
                 s in post["message"]
@@ -134,7 +136,6 @@ async def exercise(mm, cfg, channel, speakers, ui):
                     "!approve",
                     "!reject",
                     "timeout.txt",
-                    "30",
                     "```",
                     "http",
                 )
@@ -145,10 +146,48 @@ async def exercise(mm, cfg, channel, speakers, ui):
     require("+30" in rendered and "QA 合格" in rendered)
     phase("touch review visible with +30 and independent QA")
     await ui.capture("review")
+    # The room opens the most recent eligible DM reply. Verify the diff first,
+    # then send !usage and verify that the same case now opens the usage report.
     if dest := os.getenv("GHOSTCO_SCREEN_DIR"):
         from tools.lab_office_screen import capture
 
         await capture(mm, channel, root, Path(dest), speakers=speakers)
+    await ui.send("!usage", topic)
+    receipt = await receive("モデル呼び出し")
+    tally = await ui.visible(receipt, "モデル呼び出し")
+    n, rows = ledger.call_history(job.job_id)
+    require(n == 3 and [r["role"] for r in rows] == ["research", "dev", "dev"])
+    require("合計3回" in tally and "research 1回" in tally and "dev 2回" in tally)
+    for role in ("research", "dev"):
+        recorded = [r for r in rows if r["role"] == role]
+        require(
+            all(
+                r["outcome"] == "success" and r["input_tokens"] and r["output_tokens"]
+                for r in recorded
+            )
+        )
+        for key, caption in (("input_tokens", "入力"), ("output_tokens", "出力")):
+            require(f"{caption}{sum(r[key] for r in recorded)} token" in receipt["message"])
+    require(
+        receipt["props"]["ghostco_root"] == root and receipt["props"]["ghostco_room"] == channel
+    )
+    await ui.capture("usage")
+    phase("matched three-role usage in the original owner thread")
+    await ui.page.goto(
+        f"{mm.site}/labteam/pl/{posts[-1]['id']}", wait_until="domcontentloaded", timeout=18000
+    )
+    await ui.page.locator("#threadViewerScrollContainer .gc-private-open:visible").first.wait_for(
+        timeout=12500
+    )
+    await ui.dismiss()
+    await ui.page.locator("#sbrSearchFormContainer .gc-pocket").tap()
+    dialog = ui.page.locator("#gc-workspace[open]")
+    await dialog.locator('[data-go="desk"]').tap()
+    async with ui.page.expect_request(f"{mm.site}/labteam/pl/{receipt['id']}", timeout=10000):
+        await dialog.locator('[data-private="case"]').tap()
+    await ui.page.locator("#reply_textbox:visible").wait_for(timeout=12000)
+    await ui.visible(receipt, "モデル呼び出し")
+    phase("tapped Owner tools and returned to the same private usage report")
 
 
 async def run(mm, folder, endpoint):
@@ -191,7 +230,7 @@ async def main():
             await run(mm, Path(folder).resolve(), endpoint)
             require(completions(cid) == 3)
     print(
-        f"PASS crew {MODEL} touch=390x844 browser_posts=4 owner_code=false role_bots=3 model_calls=3 https_reads=1 private_votes=2 sealed_refs=3 original_unchanged=true"
+        f"PASS crew {MODEL} touch=390x844 browser_posts=5 owner_code=false role_bots=3 model_calls=3 https_reads=1 private_votes=2 sealed_refs=3 original_unchanged=true"
     )
 
 

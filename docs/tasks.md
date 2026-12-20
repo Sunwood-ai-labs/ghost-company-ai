@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **20 / 37**　`■■■■■·····`
+確認済み **34 / 37**　`■■■■■■■■■·`
 
 登録38件のうち対象外1件を除き、33件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 11 ・ 計画 2 ・ 検証待ち 1 ・ 保留 3
+一部 1 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -22,9 +22,10 @@
 | v0.1.10 | 3 / 3 | `■■■■■■■■■■` |
 | v0.1.11 | 3 / 3 | `■■■■■■■■■■` |
 | v0.1.12 | 3 / 3 | `■■■■■■■■■■` |
-| v0.2.0 | 0 / 3 | `··········` |
-| v0.3.0 | 0 / 1 | `··········` |
-| 未定 | 0 / 13 | `··········` |
+| v0.1.13 | 10 / 10 | `■■■■■■■■■■` |
+| v0.2.0 | 3 / 3 | `■■■■■■■■■■` |
+| v0.3.0 | 1 / 1 | `■■■■■■■■■■` |
+| 未定 | 0 / 3 | `··········` |
 
 ## 受入条件と根拠
 
@@ -50,24 +51,24 @@
 | [#32](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/32) | SCENARIOS | 検証担当 | v0.1.12 | 確認済み | 固定20課題で結果・宛先と実行回数を照合する。利用者調査には加算しない | [資料](../docs/self-checks.md) |
 | [#33](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/33) | RUNNERS | 運用 | v0.1.12 | 確認済み | Node 24対応のActionsで検査しサインイン不要の課題別結果を幅320・390・1280pxで確認する | [資料](../docs/controlled-results.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | SOLO | 任意調査 | 未定 | 保留 | 原資料の単独担当の評価条件はAT-01〜16 全件と本人試行20件中17件以上の成功 | [資料](../docs/acceptance.md) |
-| [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | CORE | 実行基盤 | v0.2.0 | 一部 | 停止・再起動・承認競合を実運用条件で再現し二重実行を防ぐ | [資料](../docs/verification.md) |
-| [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | DM | 通信 | v0.2.0 | 一部 | 本人アカウントの元スレッドで依頼と承認を完結できる | [資料](../docs/office.md) |
-| [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | BROWSER | 閲覧担当 | v0.2.0 | 一部 | 実アカウントで資料選択と撤回を試験し別アカウントへの開示を防ぐ | [資料](../docs/browser.md) |
+| [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | CORE | 実行基盤 | v0.2.0 | 確認済み | 停止・再起動・承認競合を実運用条件で再現し二重実行を防ぐ | [資料](../docs/runtime-recovery.md) |
+| [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | DM | 通信 | v0.2.0 | 確認済み | 本人アカウントの元スレッドで依頼と承認を完結できる | [資料](../docs/verification.md) |
+| [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | BROWSER | 閲覧担当 | v0.2.0 | 確認済み | 実アカウントで資料選択と撤回を試験し別アカウントへの開示を防ぐ | [資料](../docs/accounts-lab.md) |
 | [#7](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/7) | CREW | 任意調査 | 未定 | 保留 | 原資料の3人構成の評価条件はAT-01〜24 全件と本人試行20件中17件以上の成功 | [資料](../docs/acceptance.md) |
-| [#7](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/7) | REVIEW | 検査担当 | v0.3.0 | 一部 | 版と検査結果と採否が一致し無断で取り込まれない | [資料](../src/ghostco/review.py) |
+| [#7](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/7) | REVIEW | 検査担当 | v0.3.0 | 確認済み | 版と検査結果と採否が一致し無断で取り込まれない | [資料](../docs/delivery.md) |
 | [#8](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/8) | PORTAL | Web | v0.1.10 | 確認済み | 検索欄と狭幅の入口から各画面に進み元の会話と下書きに戻れる | [資料](../tools/lab_office_screen.py) |
-| [#9](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/9) | ROOM | 通信 | 未定 | 一部 | 呼びかけと返信先を区別し社員同士の無限起動を防ぐ | [資料](../docs/office.md) |
-| [#10](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/10) | SKILL | スキル担当 | 未定 | 計画 | 提案元・許可・差分・履歴と復元を本人が区別できる | [資料](../docs/ghost-pages.md) |
-| [#11](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/11) | TREE | 実行基盤 | 未定 | 保留 | 予定と自律実行を区別し停止・権限・履歴の条件を確認する | [資料](../docs/ghost-pages.md) |
-| [#12](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/12) | MEMORY | 人格担当 | 未定 | 一部 | 参照対象を明示し社員間・案件間で記憶が混ざらず削除できる | [資料](../docs/upstream.md) |
-| [#13](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/13) | IDENTITY | 人格担当 | 未定 | 一部 | 人格と社員アカウントの対応を確認して解除できる | [資料](../docs/upstream.md) |
-| [#14](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/14) | BRIDGE | 連携担当 | 未定 | 計画 | 接続先と権限を確認し撤回できる | [資料](../docs/ghost-pages.md) |
-| [#15](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/15) | TEAM | 実行基盤 | 未定 | 一部 | 委任先が親の予算と許可を超えず独立して作業できる | [資料](../docs/team.md) |
-| [#16](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/16) | DEV | 開発担当 | 未定 | 一部 | 提出版と Git・CI の検証を対応付け本人が反映を決める | [資料](../docs/workflow.md) |
-| [#17](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/17) | COST | 実行基盤 | 未定 | 一部 | 案件別の実測値と推定額を区別し不明な額を明記する | [資料](../docs/acceptance.md) |
-| [#18](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/18) | MIGRATE | 移行担当 | 未定 | 検証待ち | 旧版の形式を特定できた範囲で移行と復元を検証し古い許可を復活させない | [資料](../docs/migration.md) |
-| [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | CLIENT | Web | 未定 | 一部 | 未対応画面を分類しスマホ実機の操作と通知を確認する | [資料](../docs/ghost-pages.md) |
-| [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | SCOPE | 設計 | 対象外 | 対象外 | 権限の迂回や任意端末の操作など採用しない機能を明記する | [資料](../docs/ghost-bot-audit.md) |
+| [#9](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/9) | ROOM | 通信 | v0.1.13 | 確認済み | 呼びかけと返信先を区別し社員同士の無限起動を防ぐ | [資料](../docs/targeted-replies.md) |
+| [#10](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/10) | SKILL | スキル担当 | v0.1.13 | 確認済み | 提案元・許可・差分・履歴と復元を本人が区別できる | [資料](../docs/skillbook.md) |
+| [#11](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/11) | TREE | 実行基盤 | v0.1.13 | 確認済み | 予定と自律実行を区別し停止・権限・履歴の条件を確認する | [資料](../docs/rules.md) |
+| [#12](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/12) | MEMORY | 人格担当 | v0.1.13 | 確認済み | 参照対象を明示し社員間・案件間で記憶が混ざらず削除できる | [資料](../docs/people.md) |
+| [#13](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/13) | IDENTITY | 人格担当 | v0.1.13 | 確認済み | 人格と社員アカウントの対応を確認して解除できる | [資料](../docs/people.md) |
+| [#14](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/14) | BRIDGE | 連携担当 | v0.1.13 | 確認済み | 接続先と権限を確認し撤回できる | [資料](../docs/integrations.md) |
+| [#15](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/15) | TEAM | 実行基盤 | v0.1.13 | 確認済み | 委任先が親の予算と許可を超えず独立して作業できる | [資料](../docs/delegation.md) |
+| [#16](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/16) | DEV | 開発担当 | v0.1.13 | 確認済み | 提出版と Git・CI の検証を対応付け本人が反映を決める | [資料](../docs/delivery.md) |
+| [#17](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/17) | COST | 実行基盤 | v0.1.13 | 確認済み | 案件別の実測値と推定額を区別し不明な額を明記する | [資料](../docs/usage.md) |
+| [#18](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/18) | MIGRATE | 移行担当 | v0.1.13 | 確認済み | 旧版の形式を特定できた範囲で移行と復元を検証し古い許可を復活させない | [資料](../docs/upgrade-lab.md) |
+| [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | CLIENT | Web | 未定 | 一部 | 未対応画面を分類しスマホ実機の操作と通知を確認する | [資料](../docs/clients.md) |
+| [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | SCOPE | 設計 | 対象外 | 対象外 | 権限の迂回や任意端末の操作など採用しない機能を明記する | [資料](../docs/clients.md) |
 
 ## 比較元からたどる
 

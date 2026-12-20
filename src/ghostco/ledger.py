@@ -62,6 +62,11 @@ CREATE TABLE IF NOT EXISTS jobs (
 );
 CREATE INDEX IF NOT EXISTS by_thread ON jobs(thread);
 CREATE INDEX IF NOT EXISTS by_state ON jobs(state);
+CREATE TABLE IF NOT EXISTS model_calls (
+    job_id TEXT NOT NULL, seq INTEGER NOT NULL, role TEXT NOT NULL, model TEXT NOT NULL,
+    outcome TEXT NOT NULL DEFAULT 'unknown', input_tokens INTEGER, output_tokens INTEGER,
+    PRIMARY KEY(job_id, seq)
+);
 CREATE TABLE IF NOT EXISTS approvals (
     job_id TEXT, run_id TEXT, request_id TEXT, step INTEGER, digest BLOB,
     issued REAL, expires REAL, consumed REAL, decision TEXT,
@@ -219,7 +224,9 @@ class Ledger:
                 state = "UNKNOWN" if row["state"] == "RUNNING" else "CANCELLED"
                 self._set(db, now, row["job_id"], state)
 
-    def _advance(self, job_id: str, action: str) -> Job:
+    def _advance(
+        self, job_id: str, action: str, *, role: str = "", model: str = "", limit: int = 24
+    ) -> Job:
         with self._tx() as (db, now):
             job = self._job(db, job_id)
             if job.state != "EXPIRED":
@@ -229,6 +236,17 @@ class Ledger:
                 if action == "call":
                     if job.calls >= 24:
                         raise BudgetExceeded("モデル呼び出し上限です")
+                    if role:
+                        count = db.execute(
+                            "SELECT count(*) FROM model_calls WHERE job_id=? AND role=?",
+                            (job_id, role),
+                        ).fetchone()[0]
+                        if count >= limit:
+                            raise BudgetExceeded(f"{role} の呼び出し上限です")
+                        db.execute(
+                            "INSERT INTO model_calls(job_id,seq,role,model) VALUES(?,?,?,?)",
+                            (job_id, job.calls + 1, role, model),
+                        )
                     db.execute("UPDATE jobs SET calls=calls+1 WHERE job_id=?", (job_id,))
                 if action == "step":
                     if job.step >= 5:
@@ -242,8 +260,24 @@ class Ledger:
     def begin(self, job_id: str) -> Job:
         return self._advance(job_id, "begin")
 
-    def reserve_call(self, job_id: str) -> Job:
-        return self._advance(job_id, "call")
+    def reserve_call(self, job_id: str, *, role: str = "", model: str = "", limit: int = 24) -> Job:
+        return self._advance(job_id, "call", role=role, model=model, limit=limit)
+
+    def finish_call(
+        self, job_id: str, seq: int, outcome: str, tokens: tuple[int | None, int | None]
+    ) -> None:
+        with self._tx() as (db, _):
+            db.execute(
+                """UPDATE model_calls SET outcome=?, input_tokens=?, output_tokens=?
+                   WHERE job_id=? AND seq=? AND outcome='unknown'""",
+                (outcome, *tokens, job_id, seq),
+            )
+
+    def call_history(self, job_id: str) -> tuple[int, list[sqlite3.Row]]:
+        with self._tx() as (db, _):
+            return self._job(db, job_id).calls, db.execute(
+                "SELECT * FROM model_calls WHERE job_id=? ORDER BY seq", (job_id,)
+            ).fetchall()
 
     def advance(self, job_id: str) -> Job:
         return self._advance(job_id, "step")

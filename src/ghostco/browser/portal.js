@@ -1,5 +1,5 @@
 // These pages share one native dialog and the active room. Static links open only on a click.
-function companyPages({lang, content, put, make, show, items, c, team, portrait, canDraft, inThread, insert, project, guide}) {
+function companyPages({lang, content, put, make, show, items, c, team, portrait, canDraft, inThread, insert, project, guide, ownerCase, openOwner}) {
     const roles = {all: tr("みんな","Everyone"),research:team[1],dev:team[2],qa:team[3]};
     const labels = {all:tr("全工程", "Full workflow"),research:tr("調査", "Research"),dev:tr("開発", "Development"),qa:tr("検査", "QA")};
     const heading = (title, detail) => {
@@ -33,6 +33,7 @@ function companyPages({lang, content, put, make, show, items, c, team, portrait,
         route("schedule",tr("予定一覧", "Schedule"),tr("自分の予定を検索・変更・復元", "Find, change or restore plans"));
         route("palette",tr("配色", "Colors"),tr("パステルなど5つのテーマ", "Pastel and four other themes"));
         route("settings",tr("設定と共有", "Settings and sharing"),tr("背景、ブラウザ、資料の共有", "Wallpaper and page access"));
+        route("desk",tr("本人用ツール", "Owner tools"),tr("DMで相談・記憶・権限を管理", "Private advice, memory and permissions"));
         route("development",tr("開発状況", "Project"),tr("ロードマップと公開Issue", "Roadmap and open issues"));
         put(content,"p",tr("承認や検査結果は依頼主と受付のDMに届きます。同席者は依頼の下の「返信」から進捗を読めます。", "The requester receives approvals and QA results by DM. Everyone in the room can follow the replies under the request."),"gc-note");
     }
@@ -89,6 +90,36 @@ function companyPages({lang, content, put, make, show, items, c, team, portrait,
         select.addEventListener("change",draw);
         draw();
     }
+    function desk() {
+        heading(tr("本人用ツール", "Owner tools"), tr(
+            "依頼主は"+team[0]+"とのDMで !desk を送ると、使える操作を確認できます。部屋の同席者に内容は届きません。",
+            "Message "+team[0]+" with !desk to see the available commands. Only the requester receives private replies."
+        ));
+        if (ownerCase) {
+            const button = make(content, tr("最新の案件をDMで開く　","Open latest case in DM · ")+ownerCase.ticket, openOwner,"gc-primary");
+            button.dataset.private = "case";
+        }
+        const rows = put(content,"div","","gc-skill-list");
+        const tools = [
+            ["!consult", tr("みんなに相談","Ask for advice"), tr("新しいDMに !consult と質問を書きます。2〜3人が別々に回答します。実行はありません。","Start a new DM with !consult and a question. Two or three roles answer independently. They cannot run code."), "delegation"],
+            ["!usage", tr("利用量と費用","Usage and cost"), tr("元の依頼の返信欄で !usage を送信します。実測トークンと推定費用を確認できます。","Reply with !usage in the request thread to see token counts and estimated cost. Missing prices stay unknown."), "usage"],
+            ["!identity", tr("社員と人格","Employee identities"), tr("!identity show で社員Botに紐付けた人格を確認します。","Send !identity show to check which persona is linked to each employee bot."), "people"],
+            ["!memory", tr("記憶の確認と削除","Review or erase memory"), tr("!memory list dev で開発担当の記憶を一覧にします。再利用は個別に許可します。","Use !memory list dev to review the developer’s notes. Authorize reuse one note at a time."), "people"],
+            ["!skill", tr("スキルの審査と履歴","Review skill versions"), tr("!skill list で登録した手順を確認します。審査した版だけを下書きに使えます。","Use !skill list to review saved instructions. Only a reviewed version can produce a draft."), "skillbook"],
+            ["!rule", tr("予定と条件の確認","Check a planned action"), tr("!rule help で設定と判定の例を確認します。予定を登録しても自動では動きません。","Send !rule help for examples. A rule can explain what would happen. It never starts a scheduled job."), "rules"],
+            ["!tools", tr("連携先と権限","Tools and permissions"), tr("!tools で設定済みの連携先を確認します。!tools browser では共有を外す手順も読めます。","Send !tools to list connections. Use !tools browser to find out who can revoke access and how."), "integrations"]
+        ];
+        for (const [cmd, label, note, doc] of tools) {
+            const details = put(rows,"details","","gc-skill");
+            details.dataset.command=cmd;
+            const title=put(details,"summary");
+            put(title,"code",cmd,"gc-member");
+            put(title,"strong",label);
+            const body=put(details,"div","","gc-skill-body");
+            put(body,"p",note);
+            link(body,tr("手順を読む ↗","Read instructions in Japanese ↗"),"blob/develop/docs/"+doc+".md");
+        }
+    }
     function settings() {
         heading(tr("設定と共有", "Settings and sharing"),tr("配色と背景はブラウザごとに変更できます。", "Choose wallpaper and colors for this browser."));
         const bar=put(content,"div","","gc-settings");
@@ -126,5 +157,5 @@ function companyPages({lang, content, put, make, show, items, c, team, portrait,
         put(content,"p",tr("同席者は進捗を確認できます。実行の承認は依頼主だけに届きます。採用を記録しても、元のファイルは変わりません。", "Room members can see progress. Only the requester can approve a run. Recording adoption leaves the original files unchanged."),"gc-note");
         make(content,tr("担当を選ぶ", "Pick a teammate"),()=>show("assign"),"gc-primary");
     }
-    return {home, skills:library, settings, development, structure};
+    return {home, skills:library, settings, development, structure, desk};
 }

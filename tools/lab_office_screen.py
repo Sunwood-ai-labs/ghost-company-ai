@@ -405,6 +405,24 @@ async def _company(page, mm, path, dialog, guest):
         raise _Failure("office_directory")
     if not guest:
         await _shot(page, mm, path.with_stem(path.stem + "-home"))
+    await dialog.locator('[data-go="desk"]').click()
+    controls = dialog.locator("details[data-command]")
+    if (
+        await controls.count() != 7
+        or await dialog.locator('[data-private="case"]').count() != (0 if guest else 1)
+        or "本人用ツール" not in await dialog.inner_text()
+    ):
+        raise _Failure("office_owner_menu_scope")
+    usage = dialog.locator('details[data-command="!usage"] summary')
+    await usage.focus()
+    await page.keyboard.press("Enter")
+    if "実測トークン" not in await dialog.inner_text() or await dialog.evaluate(
+        "e=>e.scrollWidth>e.clientWidth+1"
+    ):
+        raise _Failure("office_owner_menu_keyboard")
+    if not guest:
+        await _shot(page, mm, path.with_stem(path.stem + "-desk"))
+    await dialog.locator('[data-tab="home"]').click()
     await dialog.locator('[data-go="structure"]').click()
     if (
         await dialog.locator(".gc-org li").count() != 5
@@ -1220,6 +1238,18 @@ async def _english_gallery(page, mm, path, control, target):
         await dialog.locator('[data-tab="home"]').click()
         await dialog.locator(f'[data-go="{key}"]').click()
 
+    await open_section("desk")
+    if (
+        await dialog.locator('[data-private="case"]').count() != 1
+        or await dialog.locator("details[data-command]").count() != 7
+        or "Owner tools" not in await dialog.inner_text()
+    ):
+        raise _Failure("office_owner_menu_english")
+    await dialog.locator('details[data-command="!consult"] summary').click()
+    if "Start a new DM" not in await dialog.inner_text():
+        raise _Failure("office_owner_menu_details")
+    await shot("desk")
+    print(f"PASS {path.stem} owner tools, keyboard, language, visibility", flush=True)
     await open_section("structure")
     if (
         "CEO (human)" not in await dialog.inner_text()
