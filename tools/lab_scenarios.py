@@ -264,6 +264,7 @@ async def main():
     require(sys.platform == "linux" and os.geteuid() != 0)
     prompts = cases()
     require(len(prompts) == 20)
+    print("STEP start isolated Mattermost and touch client", flush=True)
     async with asyncio.timeout(1000), lab() as mm, phone(mm) as ui:
         for case, prompt in prompts.items():
             print(f"STEP scenario {case}", flush=True)

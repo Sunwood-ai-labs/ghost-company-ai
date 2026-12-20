@@ -30,6 +30,15 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install '.[test,browser]'
+      - if: contains(fromJSON('["natural","crew","office","speakers","scenarios"]'), matrix.suite)
+        name: Check Chrome and load Japanese fonts before using the Web App
+        run: |
+          google-chrome --version
+          if ! test -n "$(fc-list :lang=ja)"; then
+            sudo -n apt-get -qq update
+            sudo -n apt-get -q install -y fonts-noto-cjk
+          fi
+          fc-match :lang=ja
       - if: matrix.suite == 'runtime'
         run: |
           docker pull python:3.12-slim
@@ -70,11 +79,6 @@ jobs:
           GHOSTCO_BROWSER_CHANNEL: chrome
           GHOSTCO_SCREEN_DIR: ${{ runner.temp }}/office
         run: |
-          if ! fc-list :lang=ja | grep -q .; then
-            sudo -n apt-get -qq update
-            sudo -n apt-get -q install -y fonts-noto-cjk
-          fi
-          fc-match :lang=ja
           if [ "$SUITE" = "crew" ]; then
             python -B -m tools.lab_crew
           elif [ "$SUITE" = "speakers" ]; then
