@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>Ghost Company</title>
+  <rect width="128" height="128" rx="34" fill="#22224c"/>
+  <path fill="#5759ac" d="M0 86Q24 66 51 90T128 81V94Q128 128 94 128H34Q0 128 0 94Z"/>
+  <g transform="rotate(-8 64 66)">
+    <path d="M24 98V58A38 38 0 0 1 100 58V100Q100 109 92 105L79 95 68 104Q62 109 56 104L45 95 32 104Q24 108 24 98Z" fill="white"/>
+    <path d="M48 53V64M76 53V64" stroke="#22224c" stroke-linecap="round" stroke-width="9"/>
+    <path fill="none" d="M55 76Q62 85 69 76" stroke="#22224c" stroke-linecap="round" stroke-width="5"/>
+    <path d="M35 71H43M81 71H89" stroke="#ff915c" stroke-linecap="round" stroke-width="5"/>
+  </g>
+  <path fill="#8bf2ce" stroke="#22224c" stroke-width="4" stroke-linejoin="round" d="M96 5Q98 26 117 28Q98 30 96 51Q94 30 75 28Q94 26 96 5Z"/>
+</svg>
