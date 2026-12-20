@@ -173,6 +173,18 @@ class Lab:
         self.client.cookies.clear()
         return user["id"], login.headers["Token"]
 
+    async def configure_site(self) -> dict:
+        # Docker chooses the host port only after the container starts.
+        address = local_site(self.site.removeprefix("http://"))
+        check(
+            address == self.site == str(self.client.base_url).rstrip("/") and self.admin,
+            "only configure the local disposable server",
+        )
+        await self.api("/config/patch", {"ServiceSettings": {"SiteURL": address}}, method="PUT")
+        config = await self.api("/config")
+        check(config["ServiceSettings"].get("SiteURL") == address, "unexpected SiteURL")
+        return config["EmailSettings"]
+
     async def setup(self) -> None:
         async with asyncio.timeout(120):
             for _ in range(90):
@@ -187,7 +199,7 @@ class Lab:
                 raise RuntimeError("Mattermost startup timeout")
         self.owner, self.admin = await self.user("ceo")
         check("system_admin" in (await self.api("/users/me"))["roles"].split(), "admin missing")
-        email = (await self.api("/config"))["EmailSettings"]
+        email = await self.configure_site()
         check(email.get("SendEmailNotifications") is False, "lab mail must stay disabled")
         check(email.get("EnablePreviewModeBanner") is False, "email preview notice enabled")
         self.third, self.other = await self.user("observer")

@@ -26,6 +26,28 @@ class WorkspaceBannerTests(IsolatedAsyncioTestCase):
             prefix = "MM_EMAILSETTINGS_" + key + "="
             self.assertEqual([v for v in start if v.startswith(prefix)], [prefix + "false"])
 
+    async def test_site_url_reuses_only_the_disposable_docker_port(self):
+        address = "http://127.0.0.1:18065"
+        mm = lab_mattermost.Lab(address, Mock(base_url=address), admin="synthetic")
+        mm.api = AsyncMock(
+            side_effect=[{}, {"ServiceSettings": {"SiteURL": address}, "EmailSettings": {}}]
+        )
+        await mm.configure_site()
+        mm.api.assert_any_await(
+            "/config/patch", {"ServiceSettings": {"SiteURL": address}}, method="PUT"
+        )
+        self.assertEqual(mm.api.await_count, 2)
+        mm.api = AsyncMock()
+        for url in ("https://example.invalid", "http://127.0.0.1:12000", "http://localhost:8065"):
+            mm.site = url
+            with self.assertRaises(RuntimeError):
+                await mm.configure_site()
+        mm.api.assert_not_awaited()
+        mm.site = address
+        mm.api.side_effect = [{}, {"ServiceSettings": {"SiteURL": ""}}]
+        with self.assertRaisesRegex(RuntimeError, "SiteURL"):
+            await mm.configure_site()
+
     async def test_capture_rejects_setup_notice_in_either_language(self):
         try:
             from tools.lab_office_screen import _Failure, _shot
@@ -39,10 +61,12 @@ class WorkspaceBannerTests(IsolatedAsyncioTestCase):
         for text in (
             "プレビューモード: 電子メール通知は設定されていません。",
             "Preview Mode: Email notifications have not been configured",
+            "システムコンソールでサイトURLを設定してください。",
+            "Please set the Site URL in the System Console.",
         ):
             with self.subTest(text=text):
                 body.inner_text = AsyncMock(return_value=text)
-                with self.assertRaisesRegex(_Failure, "office_email_preview"):
+                with self.assertRaisesRegex(_Failure, "office_setup_notice"):
                     await _shot(page, mm, "screen.png")
         page.screenshot.assert_not_awaited()
         body.inner_text = AsyncMock(return_value="You are offline. Check your connection.")

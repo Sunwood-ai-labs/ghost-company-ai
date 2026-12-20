@@ -22,11 +22,14 @@ if interrupted.
 The lab keeps email delivery off and suppresses the setup banner with
 `MM_EMAILSETTINGS_ENABLEPREVIEWMODEBANNER=false`. It reads both values back
 from the server and rejects screenshots that still contain the notice in
-English or Japanese. Other system messages remain visible.
+English or Japanese. The lab sets `ServiceSettings.SiteURL` to the actual loopback address and
+random host port assigned by Docker, then reads it back before recording
+either language. Other system messages remain visible.
 
 On your own Mattermost server, set `EmailSettings.EnablePreviewModeBanner`
 to `false` or add the environment variable above to the Mattermost service
-and recreate that service. Keep your existing mail settings. The plugin
+and recreate that service. Use the address people actually visit for
+`ServiceSettings.SiteURL`. Keep your existing mail settings. The plugin
 does not change the server configuration.
 
 The first disposable account is the owner and system administrator. The lab

@@ -171,9 +171,12 @@ async def _shot(page, mm, path):
     ):
         raise _Failure("office_sensitive")
     if re.search(
-        r"(?:プレビューモード|preview\s+mode)\s*[:：]\s*(?:電子メール|email)", body, re.IGNORECASE
+        r"(?:プレビューモード|preview\s+mode)\s*[:：]\s*(?:電子メール|email)"
+        r"|システムコンソールでサイト\s*URL|site\s*URL.{0,50}system console",
+        body,
+        re.IGNORECASE,
     ):
-        raise _Failure("office_email_preview")
+        raise _Failure("office_setup_notice")
     await page.screenshot(path=path, timeout=7000, scale="device")
 
 
@@ -994,6 +997,31 @@ async def _view(page, mm, targets, path, metrics, *, private_channel):
         raise
 
 
+async def _english_room(page, mm, targets, path):
+    """Reopen the conversation in the English Mattermost client at this width."""
+    await mm.api(f"/users/{mm.owner}/patch", {"locale": "en"}, method="PUT")
+    try:
+        await page.goto(
+            f"{mm.site}/labteam/pl/{targets[-1][0]}", wait_until="domcontentloaded", timeout=15000
+        )
+        phone = path.stem == "office-mobile"
+        control = page.locator(
+            "#sbrSearchFormContainer .gc-pocket" if phone else "#global-header .gc-home"
+        )
+        await control.wait_for(timeout=12000)
+        await page.locator("#reply_textbox:visible").first.wait_for(timeout=9000)
+        await page.wait_for_function(
+            "document.documentElement.lang.startsWith('en') || document.querySelector('#reply_textbox')?.placeholder.toLowerCase().includes('reply')",
+            timeout=4500,
+        )
+        await page.evaluate("document.fonts.ready.then(()=>true)")
+        await page.mouse.move(1, 1)
+        await _shot(page, mm, path.with_stem(path.stem + "-en"))
+        print(f"PASS {path.stem} English room with no setup banner", flush=True)
+    finally:
+        await mm.api(f"/users/{mm.owner}/patch", {"locale": "ja"}, method="PUT")
+
+
 async def _run(mm, channel, root, output, metrics, speakers):
     if os.getenv("GHOSTCO_BROWSER_CHANNEL") != "chrome":
         raise _Failure("office_chrome")
@@ -1070,6 +1098,9 @@ async def _run(mm, channel, root, output, metrics, speakers):
                     if sample:
                         async with asyncio.timeout(40):
                             await _figures(page, mm, sample, output / f"office-{name}.png")
+                    if speakers:
+                        async with asyncio.timeout(35):
+                            await _english_room(page, mm, targets, output / f"office-{name}.png")
                     print(
                         f"PASS {name} {width}x{height} targets={len(rows)} min_font={min(row[1] for row in rows)} max_overflow={max(max(row[2:]) for row in rows)}",
                         flush=True,
