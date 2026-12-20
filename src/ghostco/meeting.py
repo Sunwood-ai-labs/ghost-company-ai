@@ -148,11 +148,19 @@ def _assignment(role: str, question: str) -> tuple[str, str] | None:
     return question[: match.start()].strip(), duties[role]
 
 
+_ADVICE = {
+    "Research": "資料の数や日付を単位つきで正確に引用し、それをもとに何をいくつ用意するか提案します。",
+    "Dev": "どの機材やソフトで、何をどう設定・接続するかを提案します。",
+    "QA": "使う人の立場で、何をどう試し、どんな結果なら安心かを一言で伝えます。",
+}
+
+
 def instructions(role: str, question: str) -> str:
     if _assignment(role, question):
         return (
-            "自分に割り当てられた話題だけについて、同僚に簡潔な日本語一文で提案してください。"
-            "資料にある固有名詞や数値は単位も含め正確に引用します。憶測、前置き、分担の説明や実行は禁止です。"
+            "同僚に送る短い日本語のチャットです。自分の担当で次にすることを具体的な一文にします。"
+            + _ADVICE[role]
+            + " 資料の固有名詞と数字は正確にそのまま記載します。挨拶、分担の紹介、不要な背景説明、実行は禁止です。"
         )
     if _value_only(question):
         return (
@@ -187,7 +195,7 @@ def prompt(role: str, question: str, history: tuple[str, ...], document: str = "
         common, topic = split
         closing = (
             f"{_TITLES[role]}担当のあなたが提案する対象は「{topic}」です。"
-            "他の人の分担には触れず、資料の事実に基づく実務的な一案を簡潔に伝えます。"
+            "他の人の分担には触れず、資料の事実に基づく具体的な一案を60字程度で伝えます。"
         )
         if common:
             closing += f"\n自分の回答でも必ず守る条件：{common}"

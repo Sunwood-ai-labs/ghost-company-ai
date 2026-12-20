@@ -187,7 +187,10 @@ def test_explicit_split_preserves_question_and_highlights_only_one_topic(role, t
     assert tail.endswith("展示会の準備案をお願いします。")
     assert f"「{topic}」" in tail and "展示会の準備案" in tail
     assert "広告" not in tail and "別の議題" not in tail
-    assert "一文" in meeting.instructions(role, question)
+    request = meeting.instructions(role, question)
+    assert "一文" in request
+    assert {"Research": "単位", "Dev": "接続", "QA": "試し"}[role] in request
+    assert len({meeting.instructions(r, question) for r in ALL}) == 3
     assert all(
         other not in tail for other in ("来場者数", "スクリーン", "通信品質") if other != topic
     )
