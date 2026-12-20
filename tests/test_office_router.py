@@ -12,6 +12,7 @@ from ghostco.host import Host, Result
 from ghostco.ledger import Ledger, Scope
 from ghostco.mattermost import Post
 from ghostco.model import Proposal
+from ghostco.names import Names
 from ghostco.office import Office
 from ghostco.router import Router
 
@@ -158,6 +159,48 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
         self.start(speakers)
         return speakers
 
+    async def test_friendly_name_and_private_chat(self):
+        await self.group("!members", "roster")
+        for label in ("リン（受付）", "シオリ（調査）", "タクミ（開発）", "ミオ（QA）"):
+            self.assertIn(label, self.chat.notices[-1][1])
+        await self.group("@しおり 資料を見て")
+        await asyncio.wait_for(self.router.active.task, 4)
+        self.assertIn("シオリ（調査）", self.chat.notices[1][1])
+        self.assertIn("リン", self.chat.notices[-1][1])
+        self.browser.ask.assert_awaited_once()
+        self.model.propose.assert_not_called()
+        await self.dm("@タクミ 追加の仕事", "forbidden")
+        self.assertIsNone(self.router.active)
+        await self.dm("!members", "h", "h")
+        self.assertIn("ミオ（QA）", self.chat.private[-1][-1])
+        await self.dm("@シオリ、資料を調査", "x", "x")
+        await asyncio.wait_for(self.router.active.task, 4)
+        self.assertEqual(self.browser.ask.await_count, 2)
+        self.model.propose.assert_not_called()
+        self.assertEqual(self.chat.private[-1][:2], (D, "x"))
+        self.assertIn("private research", self.chat.private[-1][-1])
+        await self.dm("同じ資料をもう一度調べて", "y", "x")
+        await asyncio.wait_for(self.router.active.task, 4)
+        self.assertEqual(self.browser.ask.await_count, 3)
+        self.model.propose.assert_not_called()
+        self.assertIn("private research", self.chat.private[-1][-1])
+
+    async def test_names_can_change_without_changing_room_authority(self):
+        self.router.names = Names(Research="スズ")
+        await self.group("@シオリ 調査", "old")
+        self.assertIsNone(self.router.active)
+        await self.group("＠すず、登録資料を調査")
+        await asyncio.wait_for(self.router.active.task, 4)
+        self.assertIn("スズ（調査）", self.chat.notices[0][1])
+        self.assertEqual(self.db.latest(self.scope).state, "DONE")
+        self.clean_room()
+
+    async def test_unknown_person_in_team_dm_never_starts_a_write(self):
+        await self.dm("@シオリ @部外者 変更して", "x", "x")
+        self.assertIsNone(self.router.active)
+        self.model.propose.assert_not_called()
+        self.browser.ask.assert_not_called()
+
     async def test_real_aliases_in_members_and_assignment(self):
         speakers = self.enable_speakers()
         await self.group("!members", "roster")
@@ -192,7 +235,7 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
         task = self.router.active.task
         token = await self.ticket()
         self.assertEqual(self.db.latest(self.scope).state, "WAITING")
-        self.assertIn("Dev", self.chat.notices[-1][1])
+        self.assertIn("タクミ", self.chat.notices[-1][1])
         self.assertIn("承認待ち", self.chat.notices[-1][1])
         await self.group("!approve " + token, "wrong")
         await self.dm("!approve " + token, "cross", M)
@@ -251,7 +294,7 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
         t = await self.ticket()
         req = run.pending.request
         self.assertTrue(req.readonly)
-        self.assertIn("QA", self.chat.notices[-1][1])
+        self.assertIn("ミオ", self.chat.notices[-1][1])
         self.assertIn("承認待ち", self.chat.notices[-1][1])
         self.assertNotEqual(self.cfg.workspace, req.workspace)
         self.model.propose.assert_not_called()

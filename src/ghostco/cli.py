@@ -17,6 +17,7 @@ from .host import IMAGE, PYTEST_IMAGE, Host
 from .ledger import Ledger
 from .mattermost import Mattermost
 from .model import Model, ModelConfig
+from .names import DEFAULT_NAMES, Names
 from .office import Office
 from .router import Router
 from .speakers import STAGES, Speakers
@@ -41,6 +42,7 @@ async def serve(
     office_path: Path | None = None,
     *,
     speaker_tokens: dict[str, str] | None = None,
+    names: Names = DEFAULT_NAMES,
 ):
     with instance_lock(settings.home, settings.workspace):
         if team:
@@ -80,6 +82,7 @@ async def serve(
                     office.rooms,
                     office.speaker_ids,
                     speaker_tokens or {},
+                    names=names,
                 )
                 cleanup.push_async_callback(speakers.close)
                 await speakers.start(await transport.identify())
@@ -94,6 +97,7 @@ async def serve(
                 team=team,
                 office=office,
                 speakers=speakers,
+                names=names,
             )
             cleanup.push_async_callback(router.close)
             print("Ghost Company　専用Botで接続を開始します。", flush=True)
@@ -143,6 +147,11 @@ def parser():
         default="python",
         help="起動前に用意したDocker実行環境",
     )
+    service.add_argument(
+        "--names", type=Path, help="4人の呼び名の JSON。作業先の外に置いてください"
+    )
+    roster_names = cmd.add_parser("names", help="呼び名の初期値を表示、または指定した設定を検査")
+    roster_names.add_argument("--names", type=Path, help="確認する設定のパス")
     service.add_argument("--roster", type=Path)
     service.add_argument("--checks", type=Path)
     service.add_argument(
@@ -206,8 +215,16 @@ def main():
             team = (args.roster, args.checks) if args.roster else None
             image = PYTEST_IMAGE if args.runtime == "pytest" else IMAGE
             settings = Settings.environment()
+            if args.names and args.names.resolve(strict=True).is_relative_to(settings.workspace):
+                raise ValueError("呼び名の設定は作業先の外に置いてください。")
+            names = Names.load(args.names) if args.names else Names()
             with transport_tokens() as tokens:
-                asyncio.run(serve(settings, team, image, args.office, speaker_tokens=tokens))
+                asyncio.run(
+                    serve(settings, team, image, args.office, speaker_tokens=tokens, names=names)
+                )
+        elif args.command == "names":
+            names = Names.load(args.names) if args.names else Names()
+            print(json.dumps(names.mapping, ensure_ascii=False, indent=2))
         elif args.command == "avatars":
             from .avatars import export
 
