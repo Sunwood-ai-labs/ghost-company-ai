@@ -4,11 +4,22 @@
 
 **人間は、社長ひとり。社員は全員AI。**
 
-Mattermost で社長が `@all` と依頼を送ると、Research が調査し、Dev が修正案を作り、QA がその版を検査します。グループには進捗が届き、実行する Python の全文と結果は社長の DM に届きます。変更を実行するか、検査を通った修正案を採用するかは、社長が決めます。
+Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、タクミが修正案を作り、ミオがその版を検査します。受付のリンが承認を取り次ぎます。グループには進捗が届き、実行する Python の全文と結果は社長の DM に届きます。変更を実行するか、検査を通った修正案を採用するかは、社長が決めます。
 
 専用 Bot が1つあれば、本人 DM だけで使い始められます。社員ごとに Bot を用意すれば、3人がそれぞれの名前とアイコンで同じスレッドに進捗を返します。
 
-**v0.1.3**　[変更点](docs/releases/v0.1.3.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [検証記録](docs/verification.md)
+**v0.1.4**　[変更点](docs/releases/v0.1.4.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [検証記録](docs/verification.md)
+
+## 4人の Ghost
+
+| 名前 | 担当 | 登録した部屋で頼めること |
+| --- | --- | --- |
+| **リン** | 受付・承認の取り次ぎ | `@リン ログインの問題を3人で調べて直して` |
+| **シオリ** | 調査（Research） | `@しおり 待機時間の根拠を教えて` |
+| **タクミ** | 開発（Dev） | `@タクミ タイムアウトを修正して` |
+| **ミオ** | 検査（QA） | `@ミオ 現在の基準版で検査して` |
+
+ひらがなでもカタカナでも呼べます。`!members` で担当を、`ghostco names` で初期設定を確認できます。呼び名は [4人まとめて変更](docs/office.md#呼び名を変える) できます。3人構成での修正は必ず調査と独立した検査を通ります。
 
 ## 使い方を選ぶ
 
@@ -30,7 +41,7 @@ Mattermost で社長が `@all` と依頼を送ると、Research が調査し、D
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone --branch v0.1.3 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.4 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -44,7 +55,7 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone --branch v0.1.3 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.4 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -99,7 +110,7 @@ pytest を使う依頼には、[検査用イメージ](docs/isolation.md#pytest-
 | `!reject 1a2b3c4d` | 提案を拒否。別の実行には新しい承認が必要 |
 | `!status` | 状態、経過時間、残りの承認期限、配送結果、記録済みの版を確認 |
 | `!stop` | 停止を要求。書き込み済みの変更は残る |
-| `!help` | 使い方を表示 |
+| `!help` / `!members` | 使い方 / この構成で呼べる担当を表示 |
 | `!profile public` / `!check` / `!ask 質問` | [閲覧専用スレッド](docs/browser.md) で登録ページを照合・要約 |
 
 一度に動くのは1件です。別の依頼はキューに残さず、完了後の再送を案内します。1件につき承認待ち込み900秒、主モデル24回まで。承認は発行後300秒とジョブ期限の早い方で失効します。会話は直近8スレッドをメモリに保持し、再起動後は新規 DM から始めます。`!status` は再起動後も元のスレッドで使えます。
@@ -161,7 +172,7 @@ ghostco serve --roster /srv/ghost-config/roster.json \
 | `@QA 現在の基準版を検査して` | Git HEAD の専用コピーに登録した検査を実施 |
 | `!members` / `!status` / `!stop` | 担当を表示 / 同じスレッドの進捗を確認 / その依頼を停止 |
 
-グループには担当の交代、`Dev の承認待ち`、`QA の承認待ち`、完了などが届きます。**コードと承認番号は、Bot が作った本人 DM のスレッドに届きます。** そのスレッドで Dev と QA を別々に承認してください。グループに自分で書いた内容は同席者にも見えます。
+グループには担当の交代、`タクミの承認待ち`、`ミオの承認待ち`、完了などが届きます。**コードと承認番号は、Bot が作った本人 DM のスレッドに届きます。** そのスレッドで Dev と QA を別々に承認してください。グループに自分で書いた内容は同席者にも見えます。
 
 参加者の変更、部屋ごとの停止・再開、指示の別名、応答がないときの調べ方は [グループの運用ガイド](docs/office.md) にまとめています。
 
@@ -170,7 +181,7 @@ ghostco serve --roster /srv/ghost-config/roster.json \
 1. 同じ招待制の部屋に、本人・受付 Bot・Research・Dev・QA を参加させます。既存の1アカウント構成も引き続き使えます。
 2. `ghostco room` で参加者を取得し、[4アカウントの例](examples/office-speakers.example.json) に沿って `speakers` を追加します。役割と**ユーザー ID** を対応させます。ID はトークンと別の値です。
 3. 受付用の `MM_BOT_TOKEN` に加え、サービスの秘密管理から `GHOSTCO_RESEARCH_BOT_TOKEN`、`GHOSTCO_DEV_BOT_TOKEN`、`GHOSTCO_QA_BOT_TOKEN` を渡します。起動コマンドは上の `ghostco serve` と同じです。
-4. 部屋で `!members` を送り、表示された実ユーザー名を文頭に指定します。たとえば `@research_lab 待機時間の根拠を確認して` で調査だけを依頼できます。
+4. 部屋で `!members` を送り、表示された実ユーザー名を文頭に指定します。たとえば `@shiori 待機時間の根拠を確認して` で調査だけを依頼できます。
 
 `ghostco avatars ./ghost-avatars` は、受付と社員のアイコン4点を新しいフォルダーに保存します。Playwright と Chromium が必要です。[導入、画像の設定、投稿者の確認](docs/office.md#社員ごとに投稿者を分ける) を参照してください。
 
@@ -183,10 +194,10 @@ ghostco serve --roster /srv/ghost-config/roster.json \
 ```sh
 ghostco ghost --help
 ghostco ghost list --json
-ghostco agent about --identity sora
+ghostco agent about --identity shiori
 ```
 
-`sora` は作成済みの人格 ID に置き換えます。`new`、`use`、`list`、`about`、`card`、`memory`、`usage`、`doctor` の8操作を管理端末から呼び出せます。記憶やカードには個人情報が含まれ得ます。チャットで管理コマンドを実行する機能はありません。この選択は3人の社員名簿とは独立しています。
+`shiori` は作成済みの人格 ID に置き換えます。[同じ4人をローカルで作る手順](docs/upstream.md#4人の表示名を確認する) もあります。`new`、`use`、`list`、`about`、`card`、`memory`、`usage`、`doctor` の8操作を管理端末から呼び出せます。記憶やカードには個人情報が含まれ得ます。チャットで管理コマンドを実行する機能はありません。この選択は3人の社員名簿とは独立しています。
 
 ## 困ったとき
 
@@ -212,7 +223,7 @@ ghostco agent about --identity sora
 ```sh
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
-python -m tools.check_docs --tag v0.1.3
+python -m tools.check_docs --tag v0.1.4
 ruff check src tests tools
 ```
 

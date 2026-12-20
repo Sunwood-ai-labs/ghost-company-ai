@@ -7,6 +7,7 @@ import secrets
 import ssl
 import subprocess
 import tempfile
+from contextlib import AsyncExitStack
 from pathlib import Path
 from unittest.mock import patch
 
@@ -153,8 +154,12 @@ async def exercise(root, tls, pin):
             for restart in (False, True):
                 for key, account in accounts.items():
                     visits.clear()
-                    async with engine.context(key) as ctx:
-                        page = ctx.pages[0]
+                    async with engine.context(key) as ctx, AsyncExitStack() as tabs:
+                        page = (
+                            await tabs.enter_async_context(engine.login_tab(ctx))
+                            if not restart and key != "public"
+                            else ctx.pages[0]
+                        )
                         page.set_default_timeout(8000)
                         expected = account if restart and key != "public" else None
                         path = "/page" if restart else "/login/" + key

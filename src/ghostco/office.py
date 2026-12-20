@@ -10,10 +10,11 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from .ledger import Ledger, Scope
+from .names import Names, reading
 from .team import _unique
 
 _ID = re.compile(r"[a-z0-9]{26}")
-_MENTION = re.compile(r"^[@＠]([a-zA-Z0-9_.．-]+|全員|みんな)(?=$|[\s,:：、])")
+_MENTION = re.compile(r"^[@＠]([a-zA-Z0-9_.．-]+|全員|[ぁ-ゖァ-ヶー]{1,10})(?=$|[\s,:：、])")
 _ALL = {"all", "here", "channel", "everyone", "team", "みんな", "全員"}
 _DIRECT = {"research", "dev", "qa", "team"}
 _CONTROLS = {"status", "stop", "pause", "resume", "members", "help"}
@@ -29,17 +30,16 @@ LABEL = {
     "EXPIRED": "期限または上限に到達",
     "UNKNOWN": "終了結果を確認中",
 }
-HELP = """**Ghost Company ｜ 依頼の書き方**
+
+
+def help_text(names: Names) -> str:
+    return f"""**{names.label("Coordinator")}　依頼の書き方**
 **@all** 調査・修正・検査を依頼
-**@Research** 登録資料を調査
-**@QA** 現在の Git 基準版を検査
+**@{names.Research}** 登録資料を調査
+**@{names.Dev}** 3人で修正と検証
+**@{names.QA}** 現在の Git 基準版を検査
 同じスレッドで !status または !stop
 !members で担当を確認。承認はCEOの専用DMで行います。"""
-MEMBERS = """**担当メンバー**
-**Research**　許可された資料を調査
-**Dev**　専用コピーで修正案を作成
-**QA**　読み取り専用コピーで検査
-修正を伴う依頼は3人が順番に担当します。"""
 
 
 def command(
@@ -59,7 +59,7 @@ def command(
             token = _MENTION.match(text)
             if not token:
                 break
-            name = token[1].lower().replace("．", ".")
+            name = reading(token[1].lower().replace("．", "."))
             name = (aliases or {}).get(name, name)
             if name in _ALL or name == bot_name.lower():
                 roles.add("team")
