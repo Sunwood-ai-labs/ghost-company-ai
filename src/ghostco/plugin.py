@@ -18,18 +18,24 @@ def bundle() -> bytes:
     css = root.joinpath("theme.css").read_text("utf-8")
     image = base64.b64encode(root.joinpath("ghost-office.png").read_bytes()).decode("ascii")
     js = root.joinpath("plugin.js").read_text("utf-8")
+    workspace = root.joinpath("workspace.js").read_text("utf-8")
+    menu = root.joinpath("menu.css").read_text("utf-8")
+    skin = root.joinpath("workspace.css").read_text("utf-8")
+    logo = base64.b64encode(root.joinpath("ghost-company.svg").read_bytes()).decode("ascii")
     source = (
         js.replace("__GHOST_ID__", json.dumps(ID))
         .replace(
             "__GHOST_CSS__",
             json.dumps(css.replace("__GHOST_WALLPAPER__", "data:image/png;base64," + image)),
         )
-        .replace("__GHOST_MENU__", json.dumps(root.joinpath("menu.css").read_text("utf-8")))
+        .replace("__GHOST_MENU__", json.dumps(menu + "\n" + skin))
+        .replace("__GHOST_WORKSPACE__", workspace)
+        .replace("__GHOST_LOGO__", json.dumps("data:image/svg+xml;base64," + logo))
     )
     manifest = {
         "id": ID,
         "name": "Ghost Company",
-        "description": "An illustrated chat background and a guide to the AI team.",
+        "description": "Assign work, find active threads and review changes in Ghost Company.",
         "version": version("ghost-company-ai"),
         "min_server_version": "10.11.0",
         "webapp": {"bundle_path": "webapp/dist/main.js"},

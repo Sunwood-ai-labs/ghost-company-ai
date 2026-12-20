@@ -85,7 +85,7 @@ class Speakers:
         if role not in STAGES:
             raise ValueError("担当が不正です")
         # Mattermost rechecks the pinned login, exact room membership and owner root.
-        await self._clients[role].announce(channel, root, self.names.stage(role))
+        await self._clients[role].announce(channel, root, self.names.stage(role), role=role)
 
     async def close(self) -> None:
         self._closed = True
