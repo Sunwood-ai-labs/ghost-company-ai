@@ -594,6 +594,110 @@ async def _private_link(page, mm, targets, path):
     print(f"PASS {path.stem} exact DM reply from room, private diff visible", flush=True)
 
 
+async def _diagram_sample(mm):
+    # A third participant in the temporary group. No coordinator credentials or instructions.
+    post = await mm.post(
+        "## リリースの確認\n**担当の流れ** と部品の接続を確認します。\n\n"
+        "| 担当 | 役割 |\n| --- | --- |\n| シオリ | 調査 |\n| ミオ | 検査 |\n\n"
+        "```mermaid\nflowchart TD\nA[シオリの調査] --> B[タクミの修正]\nB --> C[ミオの検査]\n```\n\n"
+        "```sysml\npackage Office {\n  part def Sensor;\n  part def Controller;\n"
+        "  part sensor : Sensor;\n  part control : Controller;\n  connect sensor to control;\n}\n```",
+        channel=mm.group,
+        token=mm.other,
+    )
+    if post["user_id"] != mm.third or post["channel_id"] != mm.group:
+        raise _Failure("unexpected_figure_channel")
+    return post["id"]
+
+
+async def _figures(page, mm, target, path):
+    policy_hits = []
+    page.on(
+        "console", lambda m: policy_hits.append(1) if "Content Security Policy" in m.text else None
+    )
+    try:
+        await _render_figures(page, mm, target, path)
+    except (BrowserError, TimeoutError, _Failure):
+        with suppress(Exception):
+            print(
+                "Diagram diagnostics",
+                path.stem,
+                len(policy_hits),
+                await page.evaluate("""() => [
+                document.body.innerText.includes("リリースの確認"),
+                ...[".gc-rich", ".gc-figure", ".gc-figure iframe", ".gc-figure [role=status]",
+                    ".gc-bar", ".post-message__text pre", ".gc-rich strong"].map(s=>document.querySelectorAll(s).length),
+                Array.from(document.querySelectorAll(".gc-figure iframe")).map(f=>f.offsetHeight),
+            ]"""),
+                flush=True,
+            )
+            await _shot(page, mm, path.with_stem(path.stem + "-diagram-error"))
+        raise
+
+
+async def _render_figures(page, mm, target, path):
+    response = await page.goto(
+        f"{mm.site}/labteam/pl/{target}", wait_until="domcontentloaded", timeout=15000
+    )
+    policy = (await response.header_value("content-security-policy")) or ""
+    print(
+        "Diagram policy",
+        bool(policy),
+        "script-src" in policy,
+        "'unsafe-inline'" in policy,
+        flush=True,
+    )
+    block = page.locator(".gc-rich").filter(has_text="リリースの確認").first
+    await block.wait_for(timeout=15000)
+    print("Diagram post formatted", flush=True)
+    if not await block.locator("strong").count() or await block.locator("tbody tr").count() != 2:
+        raise _Failure("office_formatted_answer")
+    for lang, expected in (("mermaid", "ミオの検査"), ("sysml", "Sensor")):
+        figure = block.locator(f'figure[data-language="{lang}"]')
+        svg = figure.frame_locator("iframe").locator("svg").first
+        print("Diagram checking", lang, flush=True)
+        await svg.wait_for(timeout=11500)
+        if expected not in await svg.text_content():
+            raise _Failure("office_figure_label")
+        if not await figure.evaluate("""el => {
+            const frame = el.querySelector("iframe");
+            return frame.sandbox.value === "allow-scripts" && el.offsetWidth > 150 &&
+              el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 2;
+        }"""):
+            raise _Failure("office_figure_width")
+        # A long post belongs to Mattermost's native Show more control.
+        if lang == "sysml":
+            more = block.locator(
+                "xpath=ancestor::*[contains(@class,'post-message--collapsed')][1]"
+            ).locator("#showMoreButton")
+            if await more.count():
+                await more.click(timeout=4000)
+        # Let the host finish measuring both attachments after the permalink jump.
+        await figure.scroll_into_view_if_needed(timeout=3500)
+        coverage = await figure.evaluate("""async el => {
+            const paint = () => new Promise(r => requestAnimationFrame(r));
+            await document.fonts.ready;
+            await paint(); await paint();
+            el.scrollIntoView({block:"center", behavior:"instant"});
+            await paint(); await paint();
+            const box = el.getBoundingClientRect();
+            const x = box.left + box.width / 2;
+            return [Math.round(box.top),Math.round(box.bottom),innerHeight,
+                [box.top+7,box.bottom-7].every(y=>el.contains(document.elementFromPoint(x,y)))];
+        }""")
+        print("Diagram viewport", path.stem, lang, coverage, flush=True)
+        if not coverage[3]:
+            raise _Failure("office_figure_obscured")
+        await _shot(page, mm, path.with_stem(path.stem + "-" + lang))
+        await figure.get_by_role("button", name="原文を表示").click()
+        source = await figure.locator("pre").inner_text()
+        if ("connect sensor" if lang == "sysml" else "flowchart TD") not in source:
+            raise _Failure("office_figure_source")
+        await figure.get_by_role("button", name="図を表示").click()
+        await svg.wait_for()
+    print(f"PASS {path.stem} table, two sandboxed figures, source and back", flush=True)
+
+
 async def _channel_start(page, mm, targets, path):
     """Leave the thread for the actual room and verify the narrow channel introduction."""
     channel = (await mm.api(f"/posts/{targets[0][0]}"))["channel_id"]
@@ -780,6 +884,7 @@ async def _run(mm, channel, root, output, metrics, speakers):
     if os.getenv("GHOSTCO_BROWSER_CHANNEL") != "chrome":
         raise _Failure("office_chrome")
     targets = await _posts(mm, channel, root, speakers)
+    sample = await _diagram_sample(mm) if speakers else None
 
     async def local(route):
         if route.request.url.startswith(mm.site + "/"):
@@ -841,6 +946,9 @@ async def _run(mm, channel, root, output, metrics, speakers):
                         await _view(page, mm, targets, output / f"office-{name}.png", rows)
                     if name == "guest":
                         continue
+                    if sample:
+                        async with asyncio.timeout(40):
+                            await _figures(page, mm, sample, output / f"office-{name}.png")
                     print(
                         f"PASS {name} {width}x{height} targets={len(rows)} min_font={min(row[1] for row in rows)} max_overflow={max(max(row[2:]) for row in rows)}",
                         flush=True,
@@ -866,7 +974,7 @@ async def capture(
     metrics = {}
     try:
         output.mkdir(parents=True, exist_ok=True)
-        async with asyncio.timeout(190):
+        async with asyncio.timeout(260):
             await _run(mm, channel, root, output, metrics, speakers or {})
     except _Failure as exc:
         raise RuntimeError(str(exc)) from None

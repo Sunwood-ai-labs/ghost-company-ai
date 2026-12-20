@@ -2,6 +2,8 @@
 (() => {
     "use strict";
     const pluginId = __GHOST_ID__;
+    const script = document.currentScript;
+    const localFrame = diagramAddress(script?.src, location.origin, pluginId, __GHOST_FRAME__);
     const wallpaper = __GHOST_CSS__;
     const sheet = __GHOST_MENU__;
     const project = "https://github.com/Sunwood-ai-labs/ghost-company-ai/";
@@ -138,11 +140,13 @@
         return el;
     }
 
+    __GHOST_RICH__
     __GHOST_WORKSPACE__
 
     window.registerPlugin(pluginId, {
         initialize(registry, store) {
             registerPrivate(registry, store);
+            registerRich(registry, store, localFrame);
             const background = put(document.head, "style", wallpaper);
             background.id = "ghostco-wallpaper";
             const css = put(document.head, "style", sheet);
