@@ -38,10 +38,14 @@ for (const lang of ["en","ja"]) {
     test(lang+" owner guide opens a case only after an explicit click",()=>{
         const {nodes,opened,ticket}=page(lang,true);
         const body=nodes.map(n=>n.label).join(" ");
-        for (const term of ["!desk","!consult","!usage","!identity","!memory","!tools","!rule","!skill"]) {
+        for (const term of ["!desk","!models","!models set dev","!consult","!usage","!identity","!memory","!tools","!rule","!skill"]) {
             assert.ok(body.includes(term),term);
         }
         assert.ok(body.includes(lang==="ja"?"本人用ツール":"Owner tools"));
+        const runtimeGuide=nodes.find(n=>n.href?.endsWith("/docs/harnesses.md"));
+        assert.equal(runtimeGuide.label,lang==="ja"?"手順を読む ↗":"Read setup instructions ↗");
+        const skillGuide=nodes.find(n=>n.href?.endsWith("/docs/skillbook.md"));
+        assert.equal(skillGuide.label,lang==="ja"?"手順を読む ↗":"Read instructions in Japanese ↗");
         assert.deepEqual(opened,["desk"]);
         nodes.find(n=>n.tag==="button" && n.label.includes(ticket)).action();
         assert.deepEqual(opened,["desk",ticket]);

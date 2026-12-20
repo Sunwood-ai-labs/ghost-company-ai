@@ -49,6 +49,7 @@ jobs:
           sudo -n env -i PATH=/usr/bin:/bin timeout -k 3s 35s "$(command -v python)" -B -m tools.lab_broker --disposable-ubuntu
           node --test tests/test_*.cjs
           python -m tools.check_plan
+          python -m tools.feature_audit --check
           python -m tools.plan_table --check
           python -m tools.check_docs
           python -m tools.check_release_art

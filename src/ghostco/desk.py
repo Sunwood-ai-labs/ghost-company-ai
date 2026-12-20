@@ -9,8 +9,11 @@ from .ledger import Scope
 if TYPE_CHECKING:
     from .router import Router
 
-COMMANDS = frozenset({"!desk", "!tools", "!identity", "!memory", "!rule", "!skill", "!usage"})
+COMMANDS = frozenset(
+    {"!models", "!desk", "!tools", "!identity", "!memory", "!rule", "!skill", "!usage"}
+)
 GUIDE = """本人用メニュー / Owner tools
+!models　社員の実行先と切替 / Employee runtimes
 !tools　接続先と権限 / Integrations and permissions
 !identity show　社員と人格 / Employee identities
 !memory　記憶の確認・許可・取消 / Memory controls
@@ -28,6 +31,13 @@ def respond(router: "Router", scope: Scope, text: str) -> str:
     command = text.split(maxsplit=1)[0]
     args = (cfg.home, scope.site, scope.owner, scope.channel, text)
     try:
+        if command == "!models":
+            if not router.harnesses:
+                return "共通モデルを使用中です。担当別の登録は運用PCで ghostco harness install を使います。/ One shared model. Configure employee runtimes on the host."
+            try:
+                return router.harnesses.command(text, router.names)
+            except ValueError as error:
+                return str(error)
         if command == "!usage":
             job = router.ledger.latest(scope)
             if job is None:
@@ -39,6 +49,8 @@ def respond(router: "Router", scope: Scope, text: str) -> str:
                 for key in ("model", "host", "browser", "team", "speakers", "office")
                 if getattr(router, key) is not None
             }
+            if router.harnesses:
+                available.add("model")
             return integrations.describe(
                 text, owner=cfg.owner, requester=scope.owner, available=available | {"mattermost"}
             )

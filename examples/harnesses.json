@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "instances": {
+    "reception": "opencode/hy4-flash-free",
+    "sources": "opencode/mimo-v2.6-flash-free",
+    "engineering": "claude-glm/glm-5.4",
+    "inspection": "opencode/big-pickle",
+    "glm-api": "zai/glm-5.4"
+  },
+  "default": "reception",
+  "roles": {
+    "research": "sources",
+    "dev": "engineering",
+    "qa": "inspection"
+  }
+}

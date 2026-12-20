@@ -1,0 +1,133 @@
+name,source,related,status,notes
+ghost say,packages/agent/harness_agent/cli.py:138,GB-20,一部,本人DMで送信・返信を続けられる。任意の会話ID指定や待たずにキューへ送る操作はない。
+agent say,packages/agent/harness_agent/cli.py:138,GB-20,一部,本人DMで送信・返信を続けられる。任意の会話ID指定や待たずにキューへ送る操作はない。
+ghost chats,packages/agent/harness_agent/cli.py:147,GB-21,未実装,本人DMで会話を始められる。会話一覧や整理用の管理コマンドはない。
+agent chats,packages/agent/harness_agent/cli.py:147,GB-21,未実装,本人DMで会話を始められる。会話一覧や整理用の管理コマンドはない。
+ghost chats list,packages/agent/harness_agent/cli.py:149,GB-21,未実装,会話の一覧・検索はなく、!status は案件の状態を返す。
+agent chats list,packages/agent/harness_agent/cli.py:149,GB-21,未実装,会話の一覧・検索はなく、!status は案件の状態を返す。
+ghost chats new,packages/agent/harness_agent/cli.py:149,GB-21,一部,本人DMの新規投稿で開始できる。親会話の指定や要約を引き継ぐ分岐はない。
+agent chats new,packages/agent/harness_agent/cli.py:149,GB-21,一部,本人DMの新規投稿で開始できる。親会話の指定や要約を引き継ぐ分岐はない。
+ghost chats rename,packages/agent/harness_agent/cli.py:149,GB-21,未実装,本人DMで会話のタイトルを変更できない。
+agent chats rename,packages/agent/harness_agent/cli.py:149,GB-21,未実装,本人DMで会話のタイトルを変更できない。
+ghost chats pin,packages/agent/harness_agent/cli.py:149,GB-21,未実装,Botの会話一覧に会話を固定する機能がない。
+agent chats pin,packages/agent/harness_agent/cli.py:149,GB-21,未実装,Botの会話一覧に会話を固定する機能がない。
+ghost chats unpin,packages/agent/harness_agent/cli.py:149,GB-21,未実装,Botの会話一覧で固定を解除できない。
+agent chats unpin,packages/agent/harness_agent/cli.py:149,GB-21,未実装,Botの会話一覧で固定を解除できない。
+ghost chats archive,packages/agent/harness_agent/cli.py:149,GB-21,未実装,会話を保管対象に移す操作はない。
+agent chats archive,packages/agent/harness_agent/cli.py:149,GB-21,未実装,会話を保管対象に移す操作はない。
+ghost chats unarchive,packages/agent/harness_agent/cli.py:149,GB-21,未実装,保管した会話を一覧に戻せない。
+agent chats unarchive,packages/agent/harness_agent/cli.py:149,GB-21,未実装,保管した会話を一覧に戻せない。
+ghost chats delete,packages/agent/harness_agent/cli.py:149,GB-21,未実装,指定会話をBotの管理対象から削除できない。
+agent chats delete,packages/agent/harness_agent/cli.py:149,GB-21,未実装,指定会話をBotの管理対象から削除できない。
+ghost chats place,packages/agent/harness_agent/cli.py:149,GB-33,一部,新規DMの !profile で閲覧先を選べる。既存会話にフォルダや作業ツリーを割り当てられない。
+agent chats place,packages/agent/harness_agent/cli.py:149,GB-33,一部,新規DMの !profile で閲覧先を選べる。既存会話にフォルダや作業ツリーを割り当てられない。
+ghost queue,packages/agent/harness_agent/cli.py:167,GB-24,未実装,受付中の追加依頼には再送を求める。会話別の待ち行列はない。
+agent queue,packages/agent/harness_agent/cli.py:167,GB-24,未実装,受付中の追加依頼には再送を求める。会話別の待ち行列はない。
+ghost queue list,packages/agent/harness_agent/cli.py:169,GB-24,未実装,受信IDは保存するが、送信待ちのメッセージは一覧できない。
+agent queue list,packages/agent/harness_agent/cli.py:169,GB-24,未実装,受信IDは保存するが、送信待ちのメッセージは一覧できない。
+ghost queue edit,packages/agent/harness_agent/cli.py:169,GB-24,未実装,待機中のメッセージ本文を差し替えられない。
+agent queue edit,packages/agent/harness_agent/cli.py:169,GB-24,未実装,待機中のメッセージ本文を差し替えられない。
+ghost queue remove,packages/agent/harness_agent/cli.py:169,GB-24,未実装,待機中のメッセージを番号やIDで取り消せない。
+agent queue remove,packages/agent/harness_agent/cli.py:169,GB-24,未実装,待機中のメッセージを番号やIDで取り消せない。
+ghost queue clear,packages/agent/harness_agent/cli.py:169,GB-24,未実装,会話単位で待機中のメッセージを一括削除できない。
+agent queue clear,packages/agent/harness_agent/cli.py:169,GB-24,未実装,会話単位で待機中のメッセージを一括削除できない。
+ghost queue send-now,packages/agent/harness_agent/cli.py:169,GB-24,未実装,待機中の1件を選んで即時送信できない。
+agent queue send-now,packages/agent/harness_agent/cli.py:169,GB-24,未実装,待機中の1件を選んで即時送信できない。
+ghost queue resume,packages/agent/harness_agent/cli.py:169,GB-24,未実装,保留した待ち行列を再開できない。部屋の !resume は新規受付を再開する。
+agent queue resume,packages/agent/harness_agent/cli.py:169,GB-24,未実装,保留した待ち行列を再開できない。部屋の !resume は新規受付を再開する。
+ghost compact,packages/agent/harness_agent/cli.py:174,GB-22,未実装,本人DMで残す内容を指定して会話の文脈を要約・圧縮できない。
+agent compact,packages/agent/harness_agent/cli.py:174,GB-22,未実装,本人DMで残す内容を指定して会話の文脈を要約・圧縮できない。
+ghost stop,packages/agent/harness_agent/cli.py:177,GB-26,相当,本人DM・部屋の対象スレッドで !stop により実行を中断できる。待ち行列の保留は別機能で未対応。
+agent stop,packages/agent/harness_agent/cli.py:177,GB-26,相当,本人DM・部屋の対象スレッドで !stop により実行を中断できる。待ち行列の保留は別機能で未対応。
+ghost new,packages/agent/harness_agent/cli.py:181,GB-14,一部,ghostco ghost new で固定ID・名前・話し方を指定できる。自発行動はオフ固定で複製・カード取込・画像指定は不可。
+agent new,packages/agent/harness_agent/cli.py:181,GB-14,一部,ghostco agent new で固定ID・名前・話し方を指定できる。自発行動はオフ固定で複製・カード取込・画像指定は不可。
+ghost use,packages/agent/harness_agent/cli.py:193,GB-14,相当,ghostco ghost use ID で専用環境の現在の個体を選べる。
+agent use,packages/agent/harness_agent/cli.py:193,GB-14,相当,ghostco agent use ID で専用環境の現在の個体を選べる。
+ghost list,packages/agent/harness_agent/cli.py:195,GB-14,一部,ghostco ghost list で専用環境の個体を一覧できる。公開鍵の指紋を含める -v は渡せない。
+agent list,packages/agent/harness_agent/cli.py:195,GB-14,一部,ghostco agent list で専用環境の個体を一覧できる。公開鍵の指紋を含める -v は渡せない。
+ghost about,packages/agent/harness_agent/cli.py:197,GB-14,一部,ghostco ghost about で現在または指定IDの個体を照会できる。指紋表示の -v は渡せない。
+agent about,packages/agent/harness_agent/cli.py:197,GB-14,一部,ghostco agent about で現在または指定IDの個体を照会できる。指紋表示の -v は渡せない。
+ghost rename,packages/agent/harness_agent/cli.py:199,GB-14,未実装,社員の呼び名とは別に、専用環境の個体IDを保って表示名を変更する入口がない。
+agent rename,packages/agent/harness_agent/cli.py:199,GB-14,未実装,社員の呼び名とは別に、専用環境の個体IDを保って表示名を変更する入口がない。
+ghost delete,packages/agent/harness_agent/cli.py:201,GB-14,未実装,専用環境から指定IDの個体を削除する操作を受け付けない。
+agent delete,packages/agent/harness_agent/cli.py:201,GB-14,未実装,専用環境から指定IDの個体を削除する操作を受け付けない。
+ghost memory,packages/agent/harness_agent/cli.py:204,GB-29,相当,ghostco ghost memory で専用環境の個体の記憶を閲覧できる。本人DMの !memory は社員別の別記録。
+agent memory,packages/agent/harness_agent/cli.py:204,GB-29,相当,ghostco agent memory で専用環境の個体の記憶を閲覧できる。本人DMの !memory は社員別の別記録。
+ghost doctor,packages/agent/harness_agent/cli.py:205,GB-46,一部,ghostco ghost doctor で個体の行動木と状態を診断できる。全個体をまとめる --all は不可。
+agent doctor,packages/agent/harness_agent/cli.py:205,GB-46,一部,ghostco agent doctor で個体の行動木と状態を診断できる。全個体をまとめる --all は不可。
+ghost status,packages/agent/harness_agent/cli.py:207,GB-46,未実装,行動木・起動評価値・世界状態を表示できない。本人DMの !status は案件を照会する。
+agent status,packages/agent/harness_agent/cli.py:207,GB-46,未実装,行動木・起動評価値・世界状態を表示できない。本人DMの !status は案件を照会する。
+ghost upgrade,packages/agent/harness_agent/cli.py:209,GB-46,未実装,行動木スキーマの更新予告・適用・バックアップからの巻き戻しを呼べない。
+agent upgrade,packages/agent/harness_agent/cli.py:209,GB-46,未実装,行動木スキーマの更新予告・適用・バックアップからの巻き戻しを呼べない。
+ghost share,packages/agent/harness_agent/cli.py:882,GB-60,未実装,ghostco ghost card は人格文のプレビューのみ。個体のパッケージ配布やカード保存はできない。
+agent share,packages/agent/harness_agent/cli.py:882,GB-60,未実装,ghostco agent card は人格文のプレビューのみ。個体のパッケージ配布やカード保存はできない。
+ghost adopt,packages/agent/harness_agent/cli.py:897,GB-61,未実装,配布パッケージやカードから別の鍵で個体を採用できない。
+agent adopt,packages/agent/harness_agent/cli.py:897,GB-61,未実装,配布パッケージやカードから別の鍵で個体を採用できない。
+ghost backup,packages/agent/harness_agent/cli.py:903,GB-62,未実装,鍵・接続情報を含む個体全体を暗号化して退避できない。
+agent backup,packages/agent/harness_agent/cli.py:903,GB-62,未実装,鍵・接続情報を含む個体全体を暗号化して退避できない。
+ghost restore,packages/agent/harness_agent/cli.py:907,GB-62,未実装,暗号化バックアップから個体を復元する入口がない。
+agent restore,packages/agent/harness_agent/cli.py:907,GB-62,未実装,暗号化バックアップから個体を復元する入口がない。
+ghost retire,packages/agent/harness_agent/cli.py:911,GB-63,未実装,移送元の個体を停止状態に切り替えられない。
+agent retire,packages/agent/harness_agent/cli.py:911,GB-63,未実装,移送元の個体を停止状態に切り替えられない。
+ghost unretire,packages/agent/harness_agent/cli.py:914,GB-63,未実装,移送元で停止した個体を再有効化できない。
+agent unretire,packages/agent/harness_agent/cli.py:914,GB-63,未実装,移送元で停止した個体を再有効化できない。
+ghost import,packages/agent/harness_agent/cli.py:916,GB-64,未実装,外部エージェントの人格・記憶・スキルを取り込む入口がない。
+agent import,packages/agent/harness_agent/cli.py:916,GB-64,未実装,外部エージェントの人格・記憶・スキルを取り込む入口がない。
+ghost import openclaw,packages/agent/harness_agent/cli.py:918,GB-64,未実装,OpenClawから人格・記憶・スキルを選別して移入できない。
+agent import openclaw,packages/agent/harness_agent/cli.py:918,GB-64,未実装,OpenClawから人格・記憶・スキルを選別して移入できない。
+ghost import hermes,packages/agent/harness_agent/cli.py:918,GB-64,未実装,Hermesから人格・記憶・スキルを選別して移入できない。
+agent import hermes,packages/agent/harness_agent/cli.py:918,GB-64,未実装,Hermesから人格・記憶・スキルを選別して移入できない。
+usage,packages/agent/harness_agent/cli.py:1049,GB-57,一部,ghostco ghost usage で当日・直近7日・30日を照会できる。任意期間・予算変更・当日増額は不可。
+cdl validate,packages/agent/harness_agent/cli.py:1140,GB-45,未実装,CDLファイルの検証や条件を限定した動作確認を呼べない。
+cdl import,packages/agent/harness_agent/cli.py:1149,GB-45,未実装,CDLからスキルと行動木を取り込めない。
+cdl export,packages/agent/harness_agent/cli.py:1159,GB-45,未実装,スキルと独自の部分木をCDLに書き出せない。
+calendar list,packages/agent/harness_agent/frontends.py:346,GB-53,一部,会社メニューで本人の予定を週表示できる。専用環境の個体別予定は照会できない。
+calendar add,packages/agent/harness_agent/frontends.py:352,GB-53,一部,会社メニューで単発・日次・週次の予定を追加できる。保存先は本人の予定表に限る。
+calendar move,packages/agent/harness_agent/frontends.py:359,GB-53,一部,会社メニューで本人の予定を移動できる。繰り返しは系列全体に反映される。
+calendar update,packages/agent/harness_agent/frontends.py:363,GB-53,一部,会社メニューで本人の予定の件名・日時・種類・メモ・繰り返しを編集できる。個体別ではない。
+calendar remove,packages/agent/harness_agent/frontends.py:372,GB-53,一部,会社メニューで本人の予定を取り消せる。繰り返しは系列単位で扱う。
+calendar restore,packages/agent/harness_agent/frontends.py:374,GB-53,一部,会社メニューの一覧から本人の取消済み予定を復元できる。個体の予定表には反映されない。
+calendar pause,packages/agent/harness_agent/frontends.py:376,GB-27,未実装,自発行動だけを停止・再開できない。部屋の !pause は依頼の受付を止める。
+channels list,packages/agent/harness_agent/frontends.py:539,GB-05,未実装,接続アカウントと本人確認待ちの申請をまとめて一覧できない。
+channels kinds,packages/agent/harness_agent/frontends.py:540,GB-05,未実装,利用可能な接続サービスの種類や設定項目を列挙できない。
+channels add,packages/agent/harness_agent/frontends.py:542,GB-05,一部,環境設定でMattermostのBotを接続できる。任意サービスのアカウントを追加する操作はない。
+channels set,packages/agent/harness_agent/frontends.py:552,GB-05,一部,Mattermost接続先・本人IDは設定で変更できる。アカウント別に任意の設定項目は変更できない。
+channels groups,packages/agent/harness_agent/frontends.py:554,GB-04,未実装,ghostco room で指定済みの部屋の参加者を取得できる。所属一覧・参加・退出・起動条件変更は不可。
+channels owner-code,packages/agent/harness_agent/frontends.py:559,GB-05,未実装,本人IDは設定で指定する。所有者を紐付ける一度限りのコードは発行できない。
+channels remove,packages/agent/harness_agent/frontends.py:561,GB-05,未実装,指定した接続アカウントを管理対象から削除する入口がない。
+channels test,packages/agent/harness_agent/frontends.py:563,GB-05,一部,ghostco serve の接続時にMattermostのBotと本人を照合する。任意の接続を選ぶ単独試験はない。
+channels pair,packages/agent/harness_agent/frontends.py:565,GB-05,未実装,接続先のペアリング申請を管理できない。本人は設定IDで確認する。
+channels pair list,packages/agent/harness_agent/frontends.py:566,GB-05,未実装,未処理のペアリング申請を表示できない。
+channels pair approve,packages/agent/harness_agent/frontends.py:566,GB-05,未実装,ペアリング申請を許可できない。本人DMの実行承認は対象が異なる。
+channels pair revoke,packages/agent/harness_agent/frontends.py:566,GB-05,未実装,承認済みの接続相手とのペアリングを解除できない。
+skills list,packages/agent/harness_agent/frontends.py:758,GB-48,一部,本人DMの !skill list で社員別の指示文を一覧できる。上流スキルの利用実績や評価根拠は表示しない。
+skills sources,packages/agent/harness_agent/frontends.py:759,GB-48,一部,本人DMの !skill sources で許可済み出典を表示できる。外部配布元の同期情報はない。
+skills add,packages/agent/harness_agent/frontends.py:761,GB-48,未実装,本人DMの !skill trust で出典を登録できる。配布元からスキルを自動取得しない。
+skills install,packages/agent/harness_agent/frontends.py:761,GB-48,未実装,本人DMの !skill trust で出典を登録できる。配布元からの一括導入はできない。
+skills test,packages/agent/harness_agent/frontends.py:765,GB-48,未実装,外部配布元を試しに読み込み、導入せずに内容を確認できない。
+skills inspect,packages/agent/harness_agent/frontends.py:765,GB-48,未実装,外部配布元に含まれるスキルを取得前に調査できない。
+skills update,packages/agent/harness_agent/frontends.py:767,GB-48,未実装,外部配布元を再読込して新しいスキルを取り込めない。
+skills remove,packages/agent/harness_agent/frontends.py:770,GB-48,未実装,本人DMの !skill revoke で出典の許可を取り消せる。取得済みスキルの一括削除はない。
+skills uninstall,packages/agent/harness_agent/frontends.py:770,GB-48,未実装,本人DMの !skill revoke で出典の許可を取り消せる。配布元由来のスキルをまとめて除去できない。
+library skills,packages/agent/harness_agent/frontends.py:869,GB-48,一部,本人DMの !skill list で社員別の指示文を確認できる。個体が学習したスキルの利用証跡は表示しない。
+library tree,packages/agent/harness_agent/frontends.py:870,GB-39,未実装,パスを指定して反応の行動木を階層別に閲覧できない。
+library memory,packages/agent/harness_agent/frontends.py:872,GB-29,相当,ghostco ghost memory で同じ個体の記憶・範囲・出典をJSONで確認できる。純正の一覧表とは表示形式が異なる。
+library undo,packages/agent/harness_agent/frontends.py:873,GB-52,未実装,学習したスキルの読込を取り消せない。本人DMの !skill rollback は手動の指示文を旧版に戻す。
+commons rooms,packages/agent/harness_agent/frontends.py:911,GB-01,未実装,ghostco room で既知の部屋の参加者を確認できる。全部屋の一覧は取得できない。
+commons read,packages/agent/harness_agent/frontends.py:912,GB-01,一部,登録したMattermostの部屋で本人の依頼を受信する。指定部屋の過去ログを読み出す操作はない。
+commons send,packages/agent/harness_agent/frontends.py:914,GB-01,一部,本人はMattermostの部屋から投稿できる。製品CLIで本人名義のメッセージを送る操作はない。
+commons react,packages/agent/harness_agent/frontends.py:917,GB-01,未実装,製品から指定メッセージにリアクションを付けられない。
+commons create,packages/agent/harness_agent/frontends.py:921,GB-01,未実装,既存のMattermostの部屋を登録する方式で、Botが部屋を新設できない。
+commons files,packages/agent/harness_agent/frontends.py:924,GB-01,未実装,部屋の共用ディレクトリにあるファイルを一覧できない。
+commons read-file,packages/agent/harness_agent/frontends.py:925,GB-01,未実装,共用ディレクトリのパスを指定してファイルを読めない。
+commons write-file,packages/agent/harness_agent/frontends.py:927,GB-01,未実装,部屋の共用ディレクトリに指定内容を書き込めない。
+commons policy,packages/agent/harness_agent/frontends.py:930,GB-01,未実装,共有空間の権限を実行・確認・無効の3段階で照会・設定できない。
+showcase list,packages/agent/harness_agent/frontends.py:984,GB-08,未実装,公開作品を一覧できない。提出パッチの採否記録は案件単位に限られる。
+showcase read,packages/agent/harness_agent/frontends.py:985,GB-08,未実装,作品IDで掲載作品を開く入口がない。
+showcase publish,packages/agent/harness_agent/frontends.py:987,GB-08,未実装,作品をShowcaseに掲載できない。
+showcase remove,packages/agent/harness_agent/frontends.py:993,GB-08,未実装,掲載済みの作品を指定して削除できない。
+feeds list,packages/agent/harness_agent/frontends.py:1025,GB-09,未実装,登録済みの閲覧先とは別に、購読中のフィードを一覧できない。
+feeds subscribe,packages/agent/harness_agent/frontends.py:1026,GB-09,未実装,URLを指定してフィードを購読できない。
+feeds unsubscribe,packages/agent/harness_agent/frontends.py:1029,GB-09,未実装,指定したフィードの購読を解除できない。
+feeds poll,packages/agent/harness_agent/frontends.py:1031,GB-09,未実装,購読先を巡回して新着記事を取得できない。
+feeds read,packages/agent/harness_agent/frontends.py:1033,GB-09,未実装,登録サイトの閲覧はできるが、購読先の新着記事をまとめて読めない。
