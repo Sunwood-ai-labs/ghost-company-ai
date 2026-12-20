@@ -1,0 +1,35 @@
+name: 機能の提案・画面で見つけた問題
+description: Mattermost でどこから入り、何ができればよいかを記録します。
+body:
+  - type: markdown
+    attributes:
+      value: 公開 Issue です。会話本文、氏名、認証情報、確認番号、社内 URL、未許可の画像は載せないでください。
+  - type: input
+    id: start
+    attributes:
+      label: Mattermost の入口と操作する人
+      placeholder: 例　依頼主が部屋の検索欄の横から案件を開く
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 実現したい操作と確認条件
+      description: 最初の操作から元の会話に戻るまでの手順と、終了時に確かめる状態を書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: 現状と対象環境
+      description: 該当する版、画面の幅、ブラウザ、再現手順や根拠があれば記入してください。
+  - type: textarea
+    id: safety
+    attributes:
+      label: 閲覧・実行できる人と守るべきデータ
+      description: 例　同席者には進捗だけを表示。操作前の下書きを保つ。
+  - type: input
+    id: references
+    attributes:
+      label: 関連する比較項目や試験 ID
+      placeholder: UI-07、GB-53、AT-18 など

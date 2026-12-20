@@ -92,6 +92,7 @@ async def _develop(
         request += "\n```python exact\n" + source + "\n```"
     messages = [{"role": "user", "content": request}]
     snapshot = _read(work)
+    initial = snapshot
     decide = False
     writes = set()
 
@@ -139,9 +140,16 @@ async def _develop(
             if isinstance(proposal, NextStep) or proposal.code != source:
                 return None
         else:
+            # The report-only turn needs neither the approved program nor its output.
+            counts = {
+                "追加": len(snapshot.keys() - initial.keys()),
+                "更新": sum(snapshot[k] != initial[k] for k in snapshot.keys() & initial.keys()),
+                "削除": len(initial.keys() - snapshot.keys()),
+            }
             proposal = await run.propose(
-                "作業後の変更点を1行で簡潔に報告する。ファイル名・変更値以外のコードや検査結果は含めない。",
-                messages,
+                "受け取ったファイルの追加・更新・削除の件数だけを日本語1行80文字以内で報告。"
+                "値や内容を推測しない。検査は次の工程。例「ファイルを1件更新しました。」",
+                [{"role": "user", "content": json.dumps(counts, ensure_ascii=False)}],
                 report=True,
             )
         check_copy()

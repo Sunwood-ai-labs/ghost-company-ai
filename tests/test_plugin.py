@@ -28,9 +28,18 @@ def test_manifest_and_site_scoped_script():
             in script
         )
         assert "__GHOST_" not in script
+        assert "registerPostEditorActionComponent" in script
+        assert "searchFormContainer" in script
+        assert "sbrSearchFormContainer" in script
+        assert (
+            "data:image/svg+xml;base64,"
+            + base64.b64encode(
+                files("ghostco.browser").joinpath("ghost-company.svg").read_bytes()
+            ).decode("ascii")
+            in script
+        )
         for forbidden in (
             "document.cookie",
-            "localStorage",
             "XMLHttpRequest",
             "WebSocket",
             "innerHTML",
@@ -39,6 +48,15 @@ def test_manifest_and_site_scoped_script():
         assert "https://github.com/Sunwood-ai-labs/ghost-company-ai/" in script
         assert "127.0.0.1" not in script
         assert "registerPostMessageAttachmentComponent" in script
+        # A single non-identifying palette preference. No post, token or user data.
+        storage = [line.strip() for line in script.splitlines() if "localStorage" in line]
+        assert storage == [
+            "const saved = window.localStorage.getItem(paletteKey);",
+            "window.localStorage.setItem(paletteKey, choice);",
+        ]
+        assert "const paletteKey = pluginId +" in script
+        assert '["violet", "すみれ"' in script
+        assert '["native", "Mattermost標準"' in script
         assert script.count("fetch(") == script.count("/api/v4/") == 1
         assert "/api/v4/channels/" in script
         for setting in (

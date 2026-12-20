@@ -101,6 +101,8 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_rest_mismatch(self):
         await self.mm._login()
+        reply = self.posts[REPLY]
+        incoming = event(reply)
         for change in (
             {"user_id": BOT},
             {"channel_id": "x" * 26},
@@ -108,11 +110,12 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             {"edit_at": 2},
             {"props": {"from_webhook": True}},
         ):
-            self.posts[REPLY] = post(**({"id": REPLY, "root_id": ROOT} | change))
-            self.assertIsNone(await self.mm._posted(event(post(id=REPLY, root_id=ROOT))))
-        self.posts[REPLY] = post(id=REPLY, root_id=ROOT)
+            with self.subTest(change=change):
+                self.posts[REPLY] = reply | change
+                self.assertIsNone(await self.mm._posted(incoming))
+        self.posts[REPLY] = reply
         self.posts[ROOT]["channel_id"] = "x" * 26
-        self.assertIsNone(await self.mm._posted(event(self.posts[REPLY])))
+        self.assertIsNone(await self.mm._posted(incoming))
 
     async def test_identity_and_delivery(self):
         await self.mm._login()

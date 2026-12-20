@@ -340,12 +340,15 @@ class TeamCase:
         self.verify()
 
     def _advance(self, kind: str, summary: str, checks: list[str], **extra) -> str:
-        _require(
+        if not (
             isinstance(summary, str)
             and summary.strip()
             and len(summary) <= 240
             and not _UNSAFE.search(summary)
-        )
+        ):
+            raise RosterError(
+                "引き継ぎ要約を確認できません。1行240文字以内で機密や指示を含めないでください。"
+            )
         _require(
             isinstance(checks, list)
             and all(c in self.checks for c in checks)

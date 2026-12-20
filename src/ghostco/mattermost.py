@@ -13,6 +13,9 @@ import httpx
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
+from .names import Names
+from .office import LABEL
+
 _LIMIT = 11_000
 _UNSAFE = "`@:/."
 _DISPLAY = str.maketrans(_UNSAFE[:3], "｀＠：")
@@ -336,7 +339,15 @@ class Mattermost:
         return channel, root
 
     async def announce(
-        self, channel: str, root: str, text: str, *, owner_entry: bool = False
+        self,
+        channel: str,
+        root: str,
+        text: str,
+        *,
+        owner_entry: bool = False,
+        role: str | None = None,
+        state: str | None = None,
+        names: Names | None = None,
     ) -> None:
         """Callers supply fixed notices only. Approval prompts belong in send()."""
         if not text.strip() or len(text) > _LIMIT:
@@ -346,6 +357,14 @@ class Mattermost:
         message = text.translate(str.maketrans(_UNSAFE, "｀＠：／．"))
         # The requester already authored the room root. No DM or job identifiers go here.
         props = {"ghostco_owner": self._owner} if owner_entry else {}
+        if role is not None:
+            if owner_entry or role not in ("Research", "Dev", "QA"):
+                raise ValueError("投稿者の担当が不正です")
+            props["ghostco_role"] = role
+        if state is not None or names is not None:
+            if not owner_entry or state not in LABEL or not isinstance(names, Names):
+                raise ValueError("案件の状態または担当名が不正です")
+            props.update(ghostco_state=state, ghostco_people="|".join(names.mapping.values()))
         await self._deliver(channel, root, message, props)
 
     async def send(
