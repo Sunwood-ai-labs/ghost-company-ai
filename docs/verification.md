@@ -2,6 +2,16 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.1.12 の画面操作と20課題
+
+どの検査も個人の端末やアカウントを使いません。Mattermost 10.11.0 の Web App を Chrome で開き、390 × 844 CSS ピクセルでタッチ操作を有効にしました。標準の入力欄と送信ボタンを通し、送信後にサーバーから内容を読み戻しました。
+
+- [本人役のDM](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50597360842) では、Qwen 2.5 3B へ2回問い合わせ、承認前の書き込み0件、ホストの実行1件、生成したファイル1件と内容の一致を確認しました。
+- [3担当の開発室](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50597553733) では、全体通知の確認、返信から本人役のDMへの移動、開発とQAの個別承認、差分の取得を画面で確認しました。4投稿、推論3回、資料参照1回で、元の作業先は変更されませんでした。
+- [固定20課題](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50598492665) では、テスト8件、修正6件、通知6件がすべて合格しました。各実行の内容を[検証ガイド](guides/v0.1.12.md)にまとめています。通知には合成ページを使い、推論は行っていません。
+
+初回のチーム試験では表示幅の不一致と全体通知の確認画面で停止しました。CSSの表示幅と高さを検査し、使い捨ての非公開チャンネルで通知の文言が一致する場合にだけ確認します。初回の20課題ではChromeの起動が制限時間を超えました。日本語フォントとブラウザの準備手順を共通化した後、同じ起動制限で[全20件を完走](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50598026626)しました。初回の起動遅延の原因は特定していません。
+
 ## v0.1.11 の日英切り替えと画面の記録
 
 [Web App の画面試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50591245797)で、Mattermost 側の言語を変えても選択を保持すること、個人予定と入力中の編集を守ること、Mermaid と SysML の原文表示から図に戻れることを確認しました。実際の Chrome と使い捨ての Mattermost を使用し、モデルは固定応答です。管理画面は別のテスト用ホームで Chromium を使い、320px、390px、1200px の日英表示を確認しました。
