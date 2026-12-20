@@ -56,7 +56,10 @@ function renderRichText(h, source, diagram) {
         if (figures.length >= 8 || code.length > 8192) return [source];
         figures.push({index: blocks.length, language, code});
       }
-      blocks.push(element('pre', element('code', code)));
+      const label = typeof tr === 'function' ? tr('コードブロック', 'Code block') : 'コードブロック';
+      blocks.push(h('pre', {
+        key: 'r' + serial++, tabIndex: 0, role: 'region', 'aria-label': label
+      }, element('code', code)));
       i = end + 1;
     } else if (title) {
       blocks.push(element('h' + Math.min(5, title[1].length + 2), ...inline(title[2])));

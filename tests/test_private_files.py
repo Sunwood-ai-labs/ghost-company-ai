@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, Mock
 import httpx
 from test_records import BOT, CHANNEL, CODE, Store
 
+from ghostco import harnesses
 from ghostco.config import Settings
 from ghostco.host import Host
 from ghostco.ledger import Ledger, Scope
@@ -30,6 +31,9 @@ class Boundary(Mattermost):
         self.valid = True
         self.prompts = asyncio.Queue()
         self.sent = []
+
+    async def check_owner(self):
+        return "ja"
 
     async def _login(self):
         self._bot = BOT
@@ -99,6 +103,11 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.dm.sent), 1)
         channel, root, summary, props = self.dm.sent[0]
         self.assertEqual((channel, root, props["ghostco_kind"]), (CHANNEL, ROOT, "result"))
+        self.assertEqual(props["ghostco_brief"], "warning")
+        self.assertIn("リン", summary)
+        self.assertIn("時間を置", summary)
+        self.assertIn("`!models`", summary)
+        self.assertIn("Provider limit", props["ghostco_alt"])
         [file] = json.loads(props["ghostco_drive"])
         for text in (summary, self.dm.store.data[file["id"]].decode()):
             self.assertIn("利用制限", text)
@@ -106,11 +115,51 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("127.0.0.1", text)
         self.assertFalse(self.result.exists())
 
+    async def test_owner_gets_short_directory_and_all_ids_in_a_private_file(self):
+        home = self.router.settings.home
+        targets = {f"connection_{n}": "setup" for n in range(20)}
+        harnesses.install(
+            home,
+            {
+                "version": 1,
+                "instances": targets,
+                "default": "connection_0",
+                "roles": {"dev": "connection_1"},
+            },
+        )
+        model = Model(ModelConfig("http://localhost:11434/v1", "qwen2.5:3b"))
+        self.router.harnesses = harnesses.Registry.load(home, model)
+        await self.router.handle(Post(ROOT, CHANNEL, ROOT, "!models"))
+        [(_, _, body, props)] = self.dm.sent
+        self.assertEqual(props["ghostco_reader"], OWNER)
+        self.assertEqual(props["ghostco_brief"], "directory")
+        self.assertEqual(props["ghostco_kind"], "details")
+        self.assertLessEqual(len(body), 600)
+        for name in ("リン", "シオリ", "タクミ", "ミオ", "`connection_1`"):
+            self.assertIn(name, body)
+        [file] = json.loads(props["ghostco_drive"])
+        detail = self.dm.store.data[file["id"]].decode()
+        self.assertIn("connection_19", detail)
+        self.assertIn("qwen2.5:3b", detail)
+        self.model.propose.assert_not_awaited()
+
+    async def test_ordinary_brief_stays_inline_with_no_job(self):
+        await self.router.handle(Post(ROOT, CHANNEL, ROOT, "!desk"))
+        [(_, _, body, props)] = self.dm.sent
+        self.assertTrue(body.startswith("**本人用メニュー**"))
+        self.assertEqual(props["ghostco_brief"], "menu")
+        self.assertIn("**Owner tools**", props["ghostco_alt"])
+        self.assertFalse(self.dm.store.rows)
+        self.assertIsNone(self.ledger.latest(self.scope))
+
     async def test_original_is_private_and_report_is_separate(self):
         await self.start()
         token = await asyncio.wait_for(self.dm.prompts.get(), 3)
         self.assertFalse(self.result.exists())
         _, _, text, props = self.dm.sent[-1]
+        self.assertRegex(text, r"案件 G-[0-9A-F]{4}-[0-9A-F]{4}")
+        self.assertIn("固定作業先", text)
+        self.assertIn("今回の実行だけ", text)
         self.assertNotIn("Path(", text)
         self.assertNotIn("J-", text)
         self.assertNotIn("Python 全文", text)

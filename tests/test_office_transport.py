@@ -179,6 +179,13 @@ class OfficeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await self.mm.send(DM, TOPIC, "報告", origin=(ROOM, "bad"))
 
+    async def test_discussion_label_is_separate_from_a_literal_answer(self):
+        await self.mm.contribute(ROOM, ROOT, "Dev", "試作を提案します。", discussion=True)
+        self.assertEqual(self.sent[-1]["props"], {"ghostco_role": "Dev", "ghostco_discussion": "1"})
+        await self.mm.contribute(ROOM, ROOT, "Dev", "若葉会議室", discussion=False)
+        self.assertEqual(self.sent[-1]["message"], "若葉会議室")
+        self.assertEqual(self.sent[-1]["props"], {"ghostco_role": "Dev"})
+
     async def test_workspace_metadata_is_bounded(self):
         from ghostco.names import Names
 

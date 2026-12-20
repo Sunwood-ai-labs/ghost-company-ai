@@ -1,0 +1,199 @@
+"""Short Markdown replies authored by the service, never by a model or user."""
+
+import re
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Brief:
+    ja: str
+    en: str
+    layout: str
+    document: str = ""
+
+    def __post_init__(self):
+        if self.layout not in {"saved", "directory", "help", "warning", "menu"}:
+            raise ValueError("Unknown reply layout")
+        for body in (self.ja, self.en):
+            if (
+                not body.startswith("**")
+                or len(body) > 600
+                or re.search(
+                    r"@|<|https?:|www\.|\]\(|``|!(?:approve|reject)\b", body, re.IGNORECASE
+                )
+            ):
+                raise ValueError("Unsafe control reply")
+
+    def localize(self, language: str):
+        return (self.en, self.ja) if language == "en" else (self.ja, self.en)
+
+
+def display(name, lang):
+    en = {"リン": "Rin", "シオリ": "Shiori", "タクミ": "Takumi", "ミオ": "Mio"}
+    return en.get(name, name) if lang == "en" else name
+
+
+def model_id(value):
+    # The general setup accepts arbitrary printable IDs, including Markdown.
+    # This slot is strictly one inert code span, never a link or a command.
+    if re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_./:+-]{0,191}", value) and not re.search(
+        r"(?i)://|www\.|https?:|[a-f0-9]{24}", value
+    ):
+        return value
+    return "setup"
+
+
+def models_help(problem):
+    title_ja, title_en = {
+        "role": ("担当を確認してください", "Unknown role"),
+        "alias": ("接続名が未登録です", "Unknown connection"),
+        "syntax": ("指定方法を確認してください", "Check the command format"),
+    }[problem]
+    return Brief(
+        f"**{title_ja}**\n設定は変更していません。\n\n"
+        "1. `!models` で登録済みの接続名を確認します。\n"
+        "2. 担当を `single`、`research`、`dev`、`qa` から選びます。\n\n"
+        "例　`!models set dev 登録名` の「登録名」を置き換えてください。",
+        f"**{title_en}**\nSettings are unchanged.\n\n"
+        "1. Use `!models` to find a registered connection.\n"
+        "2. Choose `single`, `research`, `dev` or `qa`.\n\n"
+        "Replace NAME in `!models set dev NAME` with the connection name.",
+        "warning",
+    )
+
+
+def saved(name, role, alias, model, missing):
+    ja_role, en_role = {
+        "single": ("単独依頼", "solo requests"),
+        "research": ("調査", "research requests"),
+        "dev": ("開発", "development requests"),
+        "qa": ("検査", "QA requests"),
+    }[role]
+    ja_tip, en_tip = (
+        (
+            "このDMで新しい質問を送ると、応答を試せます。",
+            "Send a new question in this DM to try it.",
+        )
+        if role == "single" and not missing[0]
+        else (
+            f"運用PCで `ghostco harness check {role}` を実行してください。",
+            f"On the host, run `ghostco harness check {role}`.",
+        )
+    )
+    if role == "qa":
+        ja_tip += " 合否は登録検査で決まります。"
+        en_tip += " Registered checks still decide the verdict."
+    warning_ja = missing[0] + "。" if missing[0] else ""
+    warning_en = missing[1] + ". " if missing[1] else ""
+    return Brief(
+        f"**{name}のモデル設定を保存しました**\n"
+        f"新規の{ja_role}から適用します。ほかの担当と進行中の依頼は変わりません。\n\n"
+        f"- 接続先　`{alias}`\n- モデル　`{model}`\n\n"
+        f"**接続は未確認です**\n{warning_ja}{ja_tip}\n\n"
+        "全員の設定を見る　`!models`",
+        f"**Saved model settings for {display(name, 'en')}**\n"
+        f"Applies to new {en_role}. Other roles and ongoing work stay unchanged.\n\n"
+        f"- Connection　`{alias}`\n- Model　`{model}`\n\n"
+        f"**Connection not tested**\n{warning_en}{en_tip}\n\n"
+        "View all roles　`!models`",
+        "saved",
+    )
+
+
+def directory(roles, connections, document):
+    def build(en, short):
+        language = "en" if en else "ja"
+        lines = ["**Employee models**" if en else "**社員のモデル設定**"]
+        for role, name, alias in roles:
+            hint = (" · Check setup" if en else "　要設定") if connections[alias][1][en] else ""
+            lines.append(f"- **{display(name, language)}** ({role})　`{alias}`{hint}")
+        if not short:
+            lines.append("\n**Connections**" if en else "\n**登録済みの接続先**")
+            for alias, (model, warning) in connections.items():
+                hint = "　" + warning[en] if warning[en] else ""
+                lines.append(f"- `{alias}`　`{model}`{hint}")
+        else:
+            lines.append(
+                "\nOpen the private file for model IDs and setup details."
+                if en
+                else "\nモデルIDと設定の詳細は下の本人用資料にあります。"
+            )
+        lines.append("\n**Connections not tested**" if en else "\n**接続は未確認です**")
+        lines.append(
+            "New requests and permitted material go to the selected service. Registered checks decide QA."
+            if en
+            else "新しい依頼と許可した資料は選択先に送られます。QAの合否は登録検査で決まります。"
+        )
+        lines.append(
+            "\nReplace NAME with a listed connection　`!models set dev NAME`"
+            if en
+            else "\n変更例　`!models set dev 登録名`"
+        )
+        return "\n".join(lines)
+
+    ja, en = build(False, False), build(True, False)
+    if max(len(ja), len(en)) > 600:
+        return Brief(build(False, True), build(True, True), "directory", document)
+    return Brief(ja, en, "directory")
+
+
+def owner_menu(name):
+    return Brief(
+        "**本人用メニュー**\n"
+        "- `!models`　社員のモデルを選ぶ\n- `!usage`　この案件の利用量と費用\n"
+        "- `!consult 質問`　新しいDM投稿で並列相談\n\n"
+        "**設定と権限**\n- `!tools`　連携先と権限\n- `!identity show`　担当と人格\n"
+        "- `!memory`　記憶の許可・取消\n- `!skill`　指示の審査と復元\n- `!rule`　予定の判断を試す\n\n"
+        f"部屋の案件は{name}との該当DMで管理します。実行には別途承認が必要です。",
+        "**Owner tools**\n"
+        "- `!models`　Choose employee models\n- `!usage`　Usage and cost for this case\n"
+        "- `!consult QUESTION`　Ask several roles in a new DM post\n\n"
+        "**Settings and permissions**\n- `!tools`　Connections and permissions\n- `!identity show`　Employee identities\n"
+        "- `!memory`　Allow or revoke memory\n- `!skill`　Review or restore instructions\n- `!rule`　Try a schedule rule\n\n"
+        f"Manage room requests in the matching DM thread with {display(name, 'en')}. Execution needs separate approval.",
+        "menu",
+    )
+
+
+def fault(error, name, role, alias):
+    ja, en = error.notice.split("/ ", 1)
+    title = ja.strip().rstrip("。")
+    detail_ja, detail_en = {
+        "limited": (
+            "時間を置いてから、新しい依頼を送ってください。",
+            "Wait before sending a new request.",
+        ),
+        "authentication": (
+            "運用PCで認証設定と権限を確認してください。",
+            "Check credentials and permissions on the host.",
+        ),
+        "timeout": (
+            "運用PCでモデルの応答時間を確認してください。",
+            "Check model latency on the host.",
+        ),
+        "network": (
+            "運用PCで接続先の起動とネットワークを確認してください。",
+            "Check the service and network on the host.",
+        ),
+        "permission": (
+            "ツールの使用を求めない内容で依頼してください。",
+            "Try a request that needs no tools.",
+        ),
+        "unavailable": (
+            "運用PCでモデルの稼働状況を確認してください。",
+            "Check model availability on the host.",
+        ),
+    }[error.reason]
+    connection = f"　`{alias}`" if alias else ""
+    if alias and error.reason not in {"limited", "permission"}:
+        detail_ja += f" 接続の確認は `ghostco harness check {role}` で行えます。"
+        detail_en += f" To test the connection, run `ghostco harness check {role}`."
+    return Brief(
+        f"**{title}**\n{name} ({role}){connection}\n\n"
+        f"{detail_ja}\nほかのモデルには転送していません。\n\n"
+        "設定は `!models` で確認できます。変更は新しい依頼から適用されます。",
+        f"**{en.rstrip('.')}**\n{display(name, 'en')} ({role}){connection}\n\n"
+        f"{detail_en}\nNo other model received this request.\n\n"
+        "Check settings with `!models`. Changes apply to new requests.",
+        "warning",
+    )

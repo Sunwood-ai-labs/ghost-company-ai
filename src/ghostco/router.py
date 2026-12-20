@@ -12,11 +12,11 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import decisions, delegation, desk, meeting, usage
+from . import briefs, decisions, delegation, desk, meeting, usage
 from .browser import Browser, BrowserError, Selection
 from .config import Settings
 from .drive import DriveError
-from .harnesses import Registry
+from .harnesses import ROLES, Registry
 from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
@@ -74,6 +74,7 @@ def _reply_instructions(question: str) -> str:
         )
     return (
         "最新の質問に直接答える。実行や外部検索は行わない。"
+        "複数の要点には改行とMarkdownの箇条書き、重要な箇所には太字を使える。"
         "前の回答をそのまま繰り返さない。「日付だけ」なら月と日だけ、"
         "「会場名だけ」なら名前だけにし、文や補足や句点を加えない。"
     )
@@ -213,6 +214,7 @@ class Run:
     def __init__(self, router: Router, scope: Scope, job: Job, assignment: str = ""):
         self.assignment = assignment
         self.role = "single"
+        self.request_role = "single"
         self.routes = router.harnesses.snapshot() if getattr(router, "harnesses", None) else None
         self.router, self.scope, self.job_id = router, scope, job.job_id
         self.home, self.workspace = router.settings.home, router.settings.workspace
@@ -275,7 +277,16 @@ class Run:
             text,
             approval=kind == "approval",
             report=answer,
-            failure=failure,
+            failure=(
+                briefs.fault(
+                    failure,
+                    self.router.names.name(ROLES[self.request_role]),
+                    self.request_role,
+                    self.routes.alias(self.request_role) if self.routes else "",
+                )
+                if failure is not None
+                else None
+            ),
             kind=kind,
             files=files,
             job_id=self.job_id,
@@ -314,6 +325,7 @@ class Run:
         return self.router.model
 
     def _meter(self, role=None, name=None):
+        self.request_role = role or self.role
         if self.routes:
             name = self.routes.label(role or self.role)
         model = name or getattr(getattr(self.router.model, "config", None), "model", None)
@@ -437,9 +449,17 @@ class Run:
                     else ("修正案を作成" if self.assignment == "team" else "作業先で実行")
                 )
                 version = proof.revisions[0].version
+                destination = (
+                    "提出版のコピーを読み取るだけです。"
+                    if readonly
+                    else "変更できるのは作業コピーだけです。元の作業先は変わりません。"
+                    if self.assignment == "team"
+                    else "固定作業先のファイルを変更できます。"
+                )
                 body = (
                     f"承認待ち　{role} · {self.router.names.name(role)}　{action}（第{version}版）\n"
-                    f"{'読み取り専用' if readonly else '変更可能'}。原文と実行条件を開いてから、この返信欄で判断してください。"
+                    f"案件 {_ticket(self.scope)}　{destination}\n"
+                    "原文と実行条件の両方を開いてください。今回の実行だけを許可するか拒否するか、下の1行を選んで返信します。"
                 )
             else:
                 # The terminal demo has no server. It is the only local execution surface.
@@ -682,7 +702,9 @@ class Run:
             await self.guard_room()
             roster.employee(role)
             answer = task.result()
-            await router.speakers.respond(role, scope.channel, scope.root, answer)
+            await router.speakers.respond(
+                role, scope.channel, scope.root, answer, discussion=not meeting.value_only(question)
+            )
             router.meetings.append(scope, role, question, answer, target=targets[role])
 
     async def drive(self, conversation: Conversation, text: str):
@@ -860,33 +882,38 @@ class Router:
     async def reply(
         self,
         scope: Scope,
-        text: str,
+        text: str | briefs.Brief,
         *,
         approval: bool = False,
         report: str | None = None,
-        failure: ProviderError | None = None,
+        failure: briefs.Brief | None = None,
         kind="",
         files=(),
         job_id="",
     ) -> bool:
         try:
             target, origin = self._private(scope)
+            brief = text if isinstance(text, briefs.Brief) else None
+            if brief and (approval or report is not None or kind or files):
+                return False
             if not isinstance(self.transport, Mattermost):
+                if brief:
+                    text = brief.document or brief.ja
                 options = {"origin": origin} if origin else {}
                 await self.transport.send(*target, text, approval=approval, **options)
                 return True
-            if approval:
+            if brief:
+                if not brief.document:
+                    await self.transport.send(*target, brief, origin=origin)
+                    return True
+                kind, text = "details", brief.document
+            elif approval:
                 if not files or kind != "approval":
                     return False
             elif report and len(report) <= 600 and not _DOCUMENT.search(report):
                 # A normal question has neither an execution report nor a progress post.
                 await self.transport.send(*target, text, report=report)
                 return True
-            elif kind == "models" and len(text) <= 600 and not _DOCUMENT.search(text):
-                await self.transport.send(*target, text, origin=origin, kind=kind)
-                return True
-            elif kind == "models":
-                kind = "details"
             elif kind == "received":
                 text = (
                     f"案件 {_ticket(scope)} を受け付けました。進み具合は !status で確認できます。"
@@ -907,8 +934,10 @@ class Router:
                 if not job_id:
                     job_id = job.job_id if job else scope.root
                 filename, caption = _file_note(kind, text)
-                if kind == "result" and failure is not None:
-                    caption = failure.notice
+                if brief:
+                    caption = brief
+                elif kind == "result" and failure is not None:
+                    caption = failure
                 try:
                     channel, drive = await self.library(scope)
                     item = await save_document(
@@ -1162,13 +1191,7 @@ class Router:
             return await self.reply(
                 target,
                 answer,
-                kind=(
-                    "models"
-                    if verb == "!models"
-                    else "usage"
-                    if verb == "!usage" and answer.startswith("モデル呼び出し")
-                    else ""
-                ),
+                kind=("usage" if verb == "!usage" and answer.startswith("モデル呼び出し") else ""),
             )
         review_command = verb in {
             "!review",

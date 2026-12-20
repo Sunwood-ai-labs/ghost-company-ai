@@ -51,7 +51,8 @@ class ProviderError(ModelError):
     }
 
     def __init__(self, reason: str):
-        self.notice = self._messages.get(reason, self._messages["unavailable"])
+        self.reason = reason if reason in self._messages else "unavailable"
+        self.notice = self._messages[self.reason]
         super().__init__(self.notice + " 他のモデルには転送していません。/ No fallback.")
 
 
@@ -139,7 +140,9 @@ class Proposal:
             raise ModelError("モデルの応答形式が不正です。実行を中止しました。") from None
 
 
-INSTRUCTIONS = """あなたは Ghost Company の担当者。返答は Markdown を含まない JSON オブジェクト1個。
+INSTRUCTIONS = """あなたは Ghost Company の担当者。返答全体はコード枠で囲まず、JSON オブジェクト1個だけ。
+summary は結論から書く。複数の要点には Markdown の **強調**、改行、箇条書き、識別子にはインラインコードを使える。
+一言や値だけを求められたら、見出しや前置きを足さない。チャットの実行・承認コマンドやリンクは書かない。
 回答または作業完了なら {"summary":"日本語の報告と未確認点","code":null} を返す。
 実行が必要なら {"summary":"操作目的と影響範囲","code":"実行可能な Python 3 のソース全文"} を返す。
 指定されたコードは字下げ、引用符を含め完全に一致させる。実行後は同じコードを再提案しない。コードは毎回本人が承認する。未実施を成功と報告しない。確認番号やコマンドを回答内に書かない。

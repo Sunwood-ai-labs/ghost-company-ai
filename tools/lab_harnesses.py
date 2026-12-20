@@ -2,14 +2,16 @@
 
 import asyncio
 import json
+import os
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from ghostco import cli, harnesses
+from ghostco import briefs, cli, harnesses
 from ghostco.config import Settings
 from ghostco.ledger import Ledger, Scope
+from ghostco.names import DEFAULT_NAMES
 from tools.acceptance import require
 from tools.drive_evidence import record
 from tools.lab_office import until
@@ -20,14 +22,16 @@ QA = "zhipu/glm-4.5"
 ROUTES = {"research": OPEN, "dev": DEV, "qa": QA}
 SPEC = {
     "version": 1,
-    "instances": {"free": OPEN, "pro": DEV, "check": QA},
+    "instances": {"free": OPEN, "pro": DEV, "check": QA, **{f"reserve{i}": DEV for i in range(16)}},
     "default": "free",
     "roles": {"dev": "pro", "qa": "check"},
 }
 
 
 async def _scenario(mm, settings, calls):
-    async def ask(text, *markers, root=""):
+    screens = {}
+
+    async def ask(text, *markers, root="", expected=None):
         previous = {p["id"] for p in await mm.posts()} if root else set()
         post = await mm.post(text, root)
         require(post["user_id"] == mm.owner and post["channel_id"] == mm.dm)
@@ -43,6 +47,36 @@ async def _scenario(mm, settings, calls):
                     and p["user_id"] == mm.bot
                 ):
                     body = await record(mm, p)
+                    if expected:
+                        owner_post = await mm.api(f"/posts/{p['id']}")
+                        require(
+                            all(
+                                owner_post[key] == p[key]
+                                for key in (
+                                    "id",
+                                    "channel_id",
+                                    "user_id",
+                                    "root_id",
+                                    "message",
+                                    "props",
+                                )
+                            )
+                        )
+                        props = owner_post["props"]
+                        require(0 < len(p["message"]) <= 600 and p["message"].startswith("**"))
+                        lang = props["ghostco_lang"]
+                        require(lang in ("ja", "en"))
+                        require(props["ghostco_reader"] == mm.owner)
+                        require(props["ghostco_brief"] == expected.layout)
+                        require((p["message"], props["ghostco_alt"]) == expected.localize(lang))
+                        if expected.document:
+                            require(props["ghostco_kind"] == "details")
+                            require(body == expected.document and len(body) > 600)
+                            require(all(model in body for model in (OPEN, DEV, QA)))
+                        else:
+                            require(body == p["message"] and not props.get("ghostco_drive"))
+                        screens[expected.layout] = (p, expected)
+                        return True
                     if all(marker in body for marker in markers):
                         return True
             return False
@@ -50,11 +84,32 @@ async def _scenario(mm, settings, calls):
         await until(received, 8)
         return topic
 
-    await ask("!models", "(single)  free", "(research)", "(dev)", "(qa)", OPEN, DEV, QA)
+    async def directory(single):
+        registry = harnesses.Registry.load(settings.home)
+        require(
+            {role: registry.label(role) for role in harnesses.ROLES}
+            == {"single": DEV if single == "pro" else OPEN, **ROUTES}
+        )
+        expected = registry.reply("!models", DEFAULT_NAMES)
+        require(expected.document and expected.layout == "directory")
+        for role, alias in (
+            ("single", single),
+            ("research", "free"),
+            ("dev", "pro"),
+            ("qa", "check"),
+        ):
+            name = DEFAULT_NAMES.name(harnesses.ROLES[role])
+            for lang, body in (("ja", expected.ja), ("en", expected.en)):
+                require(f"**{briefs.display(name, lang)}** ({role})　`{alias}`" in body)
+        await ask("!models", expected=expected)
+
+    await directory("free")
+    await ask("!desk", expected=briefs.owner_menu("リン"))
     require(not calls)
     first = await ask("最初の確認です。", "LAB-1")
     require(calls == [OPEN])
-    await ask("!models set single pro", "保存しました", "(single)  pro", DEV)
+    saved = briefs.saved("リン", "single", "pro", DEV, harnesses._prerequisites(DEV))
+    await ask("!models set single pro", expected=saved)
     require(harnesses.Registry.load(settings.home).label("single") == DEV and calls == [OPEN])
     await ask("続きの確認です。", "LAB-2", root=first)
     require(calls == [OPEN, OPEN])
@@ -73,18 +128,25 @@ async def _scenario(mm, settings, calls):
 
     guest = await mm.post("!models set single free", channel=mm.foreign, token=mm.other)
     require(guest["user_id"] == mm.third and guest["channel_id"] == mm.foreign)
+    listing = await mm.post("!models", channel=mm.foreign, token=mm.other)
+    require(listing["user_id"] == mm.third and listing["channel_id"] == mm.foreign)
     # The subsequent owner command crosses the same bot WebSocket.
-    await ask("!models", "(single)  pro", DEV)
+    await directory("pro")
     require(
         not any(
-            p["root_id"] == guest["id"] and p["user_id"] == mm.bot
+            p["root_id"] in (guest["id"], listing["id"]) and p["user_id"] == mm.bot
             for p in await mm.posts(mm.foreign)
         )
     )
     require(harnesses.Registry.load(settings.home).label("single") == DEV and len(calls) == 6)
-    await ask("!models set single unregistered", "Choose a role and a listed connection")
-    await ask("!models", "(single)  pro", DEV)
+    await ask("!models set single unregistered", expected=briefs.models_help("alias"))
+    await directory("pro")
     require(harnesses.Registry.load(settings.home).label("single") == DEV and len(calls) == 6)
+
+    if destination := os.getenv("GHOSTCO_SCREEN_DIR"):
+        from tools.lab_briefs import capture
+
+        await capture(mm, screens, Path(destination).resolve(), DEV)
 
 
 async def exercise(mm, folder: Path):
@@ -111,7 +173,7 @@ async def exercise(mm, folder: Path):
     async def opencode(model, messages):
         return response(model, model)
 
-    async with asyncio.timeout(60):
+    async with asyncio.timeout(120 if os.getenv("GHOSTCO_SCREEN_DIR") else 60):
         folder.mkdir(mode=0o700)
         try:
             with TemporaryDirectory(dir=folder) as scratch:

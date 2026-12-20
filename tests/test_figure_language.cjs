@@ -51,7 +51,7 @@ test("live language changes remount the diagram and release subscriptions", () =
     const entities = {posts:{posts:{p:{user_id:"u", message:"```sysml\npackage Demo { part x; part y; connect x to y; }\n```"}}},
         users:{profiles:{u:{}}}, channels:{channels:{}}};
     const store = {getState:() => ({entities}), subscribe:() => () => { stopped = true; }};
-    const register = vm.runInNewContext(["sysml","rich","diagrams"].map(source).join("\n") + "\nregisterRich",
+    const register = vm.runInNewContext(["sysml","rich","replies","diagrams"].map(source).join("\n") + "\nregisterRich",
         {window, ghostLanguage:() => lang, setTimeout:() => 1, clearTimeout() {}});
     Object.assign(window.React, hooks);
     register({registerPostMessageAttachmentComponent:fn => { Post = fn; }}, store, "/frame");
@@ -69,6 +69,8 @@ test("live language changes remount the diagram and release subscriptions", () =
     assert.equal(fallback.props.tabIndex, 0);
     assert.equal(status.props.role, "status");
     assert.equal(fallback.props["aria-description"], status.props.children[0]);
+    assert.equal(raw.props.tabIndex, 0);
+    assert.equal(raw.props["aria-label"], "図の原文");
     assert.equal(raw.props.children[0].props.children[0], "notADiagram");
     assert.ok(!label.props.children[1] && !iframe);
     const positions = [];

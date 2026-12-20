@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 
+from ghostco import briefs
 from ghostco.mattermost import Mattermost, Post, approval_code, format_message
 
 OWNER, BOT, CHANNEL, ROOT, REPLY = (c * 26 for c in "obcrp")
@@ -54,11 +55,48 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(self.status, json=dict(data, id="s" * 26, user_id=BOT))
         routes = {
             "users/me": self.me,
+            f"users/{OWNER}": {"id": OWNER, "locale": getattr(self, "locale", "ja")},
             f"channels/{CHANNEL}": self.channel,
             f"channels/{CHANNEL}/members": self.members,
             **{f"posts/{key}": value for key, value in self.posts.items()},
         }
         return httpx.Response(200, json=routes[path])
+
+    async def test_localized_reply_is_readable_with_or_without_the_plugin(self):
+        brief = briefs.saved("リン", "single", "local", "opencode-local/qwen2.5:3b", ("", ""))
+        for self.locale, lang in (("ja", "ja"), ("en-GB", "en")):
+            with self.subTest(locale=self.locale):
+                await self.mm.send(CHANNEL, ROOT, brief)
+                sent = self.sent[-1]
+                primary, alternate = brief.localize(lang)
+                self.assertEqual(sent["message"], primary)
+                self.assertIn("`opencode-local/qwen2.5:3b`", primary)
+                self.assertEqual(
+                    sent["props"],
+                    {
+                        "ghostco_reader": OWNER,
+                        "ghostco_lang": lang,
+                        "ghostco_brief": "saved",
+                        "ghostco_alt": alternate,
+                    },
+                )
+        for kwargs in (
+            {"approval": True},
+            {"report": "a"},
+            {"kind": "approval"},
+            {"kind": "models"},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                await self.mm.send(CHANNEL, ROOT, brief, **kwargs)
+        self.assertEqual(len(self.sent), 2)
+
+    async def test_conversation_inline_examples_cannot_become_commands_or_links(self):
+        report = "**選択**\n- `qwen2.5:3b`\n- `@all` `https://example.test` `!models`"
+        await self.mm.send(CHANNEL, ROOT, "DONE　J-" + "1" * 32 + "\n" + report, report=report)
+        message = self.sent[-1]["message"]
+        self.assertIn("**選択**\n- `qwen2.5:3b`", message)
+        for risky in ("@all", "https:", "`!models`"):
+            self.assertNotIn(risky, message)
 
     async def test_owner_model_tags_survive_display_escaping(self):
         await self.mm._login()

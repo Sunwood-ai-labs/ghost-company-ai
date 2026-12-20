@@ -3,7 +3,7 @@
 import sqlite3
 from typing import TYPE_CHECKING
 
-from . import integrations, people, rules, skillbook, usage
+from . import briefs, integrations, people, rules, skillbook, usage
 from .ledger import Scope
 
 if TYPE_CHECKING:
@@ -12,19 +12,9 @@ if TYPE_CHECKING:
 COMMANDS = frozenset(
     {"!models", "!desk", "!tools", "!identity", "!memory", "!rule", "!skill", "!usage"}
 )
-GUIDE = """本人用メニュー / Owner tools
-!models　社員の実行先と切替 / Employee runtimes
-!tools　接続先と権限 / Integrations and permissions
-!identity show　社員と人格 / Employee identities
-!memory　記憶の確認・許可・取消 / Memory controls
-!skill　指示の審査・差分・復元 / Skill history and review
-!rule　予定の判断を試す / Simulate a rule
-!usage　この案件の実測と費用 / Usage and estimates
-!consult 質問　新規DMで並列相談 / Consult several roles in a new DM
-部屋の案件はリンとの該当DMの返信で管理します。実行の承認は別に必要です。"""
 
 
-def respond(router: "Router", scope: Scope, text: str) -> str:
+def respond(router: "Router", scope: Scope, text: str) -> str | briefs.Brief:
     cfg = router.settings
     if not scope.owner or (scope.site, scope.owner) != (cfg.site, cfg.owner):
         raise ValueError("unverified owner")
@@ -33,9 +23,13 @@ def respond(router: "Router", scope: Scope, text: str) -> str:
     try:
         if command == "!models":
             if not router.harnesses:
-                return "共通モデルを使用中です。担当別の登録は運用PCで ghostco harness install を使います。/ One shared model. Configure employee runtimes on the host."
+                return briefs.Brief(
+                    "**全員が共通モデルを使用中です**\n担当ごとに選ぶには、運用PCで `ghostco harness install` を使って接続先を登録してください。",
+                    "**Everyone uses one shared model**\nTo choose by role, register connections on the host with `ghostco harness install`.",
+                    "help",
+                )
             try:
-                return router.harnesses.command(text, router.names)
+                return router.harnesses.reply(text, router.names)
             except ValueError as error:
                 return str(error)
         if command == "!usage":
@@ -70,6 +64,6 @@ def respond(router: "Router", scope: Scope, text: str) -> str:
                     return "再利用を許可した記憶がありません。"
                 return "依頼用の下書き（未送信）\n" + note
             return people.handle(*args, actors)
-        return GUIDE.replace("リンとの", router.names.Coordinator + "との")
+        return briefs.owner_menu(router.names.Coordinator)
     except (OSError, ValueError, sqlite3.Error):
         return "管理情報を確認できません。!desk で操作方法を確認してください。"

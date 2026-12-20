@@ -150,6 +150,54 @@ async def proxy(base, private):
                 require(not failures and len(calls) == len(answers) == 4)
 
 
+async def check_discussion(thread, posts, *, english):
+    titles = (
+        {"Research": "Research", "Dev": "Development", "QA": "QA"}
+        if english
+        else {"Research": "調査", "Dev": "開発", "QA": "検査"}
+    )
+    suffix = " proposal · No action taken" if english else "の提案 · 未実施"
+    await thread.wait_for()
+    for post in posts[1:4]:
+        role = post["props"]["ghostco_role"]
+        card = thread.locator(f'[id$="{post["id"]}"].post-message__text ~ .gc-discussion:visible')
+        label = card.locator(".gc-discussion-label:visible")
+        expected = titles[role] + suffix
+        await label.filter(has_text=expected).wait_for()
+        require((await label.inner_text()).strip() == expected)
+        visible = (await card.inner_text()).strip()
+        require(
+            visible.startswith(expected) and visible[len(expected) :].strip() == post["message"]
+        )
+        require(
+            await label.evaluate("""label => {
+            const el = label.closest('.gc-discussion');
+            const panel = el.closest('#threadViewerScrollContainer');
+            const bounds = panel.getBoundingClientRect();
+            return [el, label].every(n => {
+                const r = n.getBoundingClientRect();
+                return n.checkVisibility({checkOpacity:true, checkVisibilityCSS:true})
+                    && r.left >= Math.max(0, bounds.left) - 1
+                    && r.right <= Math.min(innerWidth, bounds.right) + 1
+                    && r.top >= Math.max(0, bounds.top) - 1
+                    && r.bottom <= Math.min(innerHeight, bounds.bottom) + 1
+                    && n.scrollWidth <= n.clientWidth + 1 && n.scrollHeight <= n.clientHeight + 1;
+            });
+        }""")
+        )
+    require(await thread.locator(".gc-discussion:visible").count() == 3)
+    if len(posts) == 6:
+        short = thread.locator(f'[id$="{posts[-1]["id"]}"]:visible').filter(
+            has_text=posts[-1]["message"]
+        )
+        await short.last.wait_for()
+        require(not await short.locator(".gc-discussion:visible").count())
+    require(
+        await thread.evaluate("""el => el.scrollWidth <= el.clientWidth + 1 &&
+        document.documentElement.scrollWidth <= innerWidth + 1""")
+    )
+
+
 async def capture(mm, posts, output):
     from playwright.async_api import async_playwright
 
@@ -188,7 +236,11 @@ async def capture(mm, posts, output):
                     await button.click()
             await page.evaluate("document.fonts.ready.then(() => true)")
             for post in posts:
-                node = thread.locator(f'[id$="{post["id"]}"]').filter(has_text=post["message"]).last
+                node = (
+                    thread.locator(f'[id$="{post["id"]}"]:visible')
+                    .filter(has_text=post["message"])
+                    .last
+                )
                 await node.wait_for()
                 require(
                     await node.evaluate("""el => new Promise(resolve => {
@@ -198,7 +250,18 @@ async def capture(mm, posts, output):
                 })""")
                 )
             output.mkdir(parents=True, exist_ok=True)
+            await check_discussion(thread, posts, english=False)
             await _shot(page, mm, output / "office-meeting.png")
+            await mm.api(f"/users/{mm.owner}/patch", {"locale": "en"}, method="PUT")
+            try:
+                await page.set_viewport_size({"width": 820, "height": 1180})
+                await page.reload(wait_until="domcontentloaded", timeout=15000)
+                await thread.wait_for()
+                await page.evaluate("document.fonts.ready.then(() => true)")
+                await check_discussion(thread, posts, english=True)
+                await _shot(page, mm, output / "office-meeting-tablet-en.png")
+            finally:
+                await mm.api(f"/users/{mm.owner}/patch", {"locale": "ja"}, method="PUT")
         finally:
             await browser.close()
 
@@ -229,6 +292,7 @@ async def exercise(mm, channel, speakers, revision, answers, failures, task):
                 answer = answers[role if i < 3 else "followup"]
                 body = post["message"]
                 if i < 3:
+                    require(post["props"].get("ghostco_discussion") == "1")
                     require(body == format_message(" ".join(answer.split())))
                     match = on_topic(role, body)
                     print(
@@ -239,6 +303,7 @@ async def exercise(mm, channel, speakers, revision, answers, failures, task):
                         await capture(mm, [parent, *items], Path(destination))
                     require(match)
                 else:
+                    require("ghostco_discussion" not in post["props"])
                     exact = body.strip(" 。．.") == ROOM
                     print(f"Observed follow-up exact={exact} chars={len(body)}", flush=True)
                     if not exact and (destination := os.getenv("GHOSTCO_SCREEN_DIR")):

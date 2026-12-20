@@ -209,3 +209,29 @@ def test_explicit_split_preserves_question_and_highlights_only_one_topic(role, t
 def test_ambiguous_or_absent_assignments_cannot_add_a_focus(split):
     body = meeting.prompt("Research", "前の計画です。" + split, ())
     assert "対象は「" not in body.splitlines()[-1]
+
+
+@pytest.mark.parametrize(
+    "role,topic", list(zip(ALL, ("attendance", "projection", "audio"), strict=True))
+)
+@pytest.mark.parametrize("sep", ["; ", ", ", "\n"])
+def test_english_duties(role, topic, sep):
+    question = "Include the venue. " + sep.join(
+        ["Research: attendance", "Dev: projection", "QA: audio."]
+    )
+    closing = meeting.prompt(role, question, (), "Research: travel; QA: food").split("\n", 2)[2]
+    assert topic in closing and "Include the venue." in closing
+    assert "travel" not in closing and "food" not in closing
+    assert "English" in meeting.instructions(role, question)
+
+
+@pytest.mark.parametrize("question", ["準備案は？", "調査は人数、開発は機材を担当してください。"])
+def test_proposals_only(question):
+    request = meeting.instructions("Research", question)
+    assert "提案" in request and "決定" in request and "実施" in request
+
+
+def test_short_followup_and_ambiguous_list():
+    assert "値だけ" in meeting.prompt("Research", "Just the venue", ("earlier",)).splitlines()[-1]
+    for question in ("Research: one; Research: two", "Dev: one; QA: two", "Research: one; QA: "):
+        assert meeting._assignment("Research", question) is None
