@@ -189,3 +189,39 @@ test("emphasize the verified original summary and preserve exact vote lines", ()
         assert.equal(hint(head+rest,{props,...change}),head+rest);
     }
 });
+
+test("receipt headings keep the version together and never inherit command styling", () => {
+    const title = "承認待ち　Dev · タクミ　修正案を作成（第1版）";
+    const span = textContent => {
+        const classes = new Set();
+        return {textContent, classes, closest:()=>null, querySelector:()=>null,
+            classList:{add:name=>classes.add(name),remove:name=>classes.delete(name)}};
+    };
+    const heading = span(title), vote = span("!approve 12345678"), other = span(title);
+    const body = {id:"rhsPostMessageText_reply", querySelectorAll:()=>[heading, vote, other]};
+    let cleanup, sync;
+    const React = {
+        useRef:()=>({current:{parentElement:{querySelector:()=>body}}}),
+        useLayoutEffect:fn=>{cleanup=fn();}, createElement:()=>null,
+    };
+    class MutationObserver {
+        constructor(callback){sync=callback;}
+        observe(){}
+        disconnect(){}
+    }
+    const mark = vm.runInNewContext(source+"\nGhostCommandMarker", {window:{React}, MutationObserver});
+    mark({postId:"reply", tokens:[vote.textContent], privateReport:true, title});
+    assert.deepEqual([...heading.classes], ["gc-receipt-title"]);
+    assert.deepEqual([...vote.classes], ["gc-chat-command"]);
+    assert.equal(other.classes.size,0);
+    heading.textContent="Another title";
+    sync();
+    assert.equal(heading.classes.size,0);
+    assert.equal(other.classes.size,0);
+    cleanup();
+    assert.equal(vote.classes.size,0);
+    heading.textContent=title;
+    mark({postId:"reply", tokens:[]});
+    assert.equal(heading.classes.size,0);
+    cleanup();
+});

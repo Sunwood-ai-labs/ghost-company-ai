@@ -136,24 +136,30 @@ function formatGhostCommand(post, message, store) {
 
 // The host owns the text nodes. Add only a class, and only to a matching
 // strong in this post. Never wrap controls or replace the site's clipboard.
-function GhostCommandMarker({postId, tokens, privateReport}) {
+function GhostCommandMarker({postId, tokens, privateReport, title}) {
     const marker=window.React.useRef(null);
     window.React.useLayoutEffect(() => {
         const body=marker.current?.parentElement?.querySelector(".post-message__text");
         if (!body || !["postMessageText_"+postId,"rhsPostMessageText_"+postId].includes(body.id)) return;
         const excluded="a, button, pre, code, blockquote, [role=button], [role=link]";
-        const active=new Set();
+        const active=new Map();
         function clear() {
-            for (const el of active) el.classList.remove("gc-chat-command");
+            for (const [el,name] of active) el.classList.remove(name);
             active.clear();
         }
         function sync() {
             clear();
             let i=0;
-            for (const el of body.querySelectorAll("strong")) {
+            const marks=body.querySelectorAll("strong");
+            const first=marks[0];
+            if (title && first?.textContent===title && !first.closest(excluded) && !first.querySelector(excluded)) {
+                active.set(first,"gc-receipt-title");
+                first.classList.add("gc-receipt-title");
+            }
+            for (const el of marks) {
                 if (i===tokens.length) break;
                 if (el.textContent!==tokens[i] || el.closest(excluded) || el.querySelector(excluded)) continue;
-                active.add(el);
+                active.set(el,"gc-chat-command");
                 el.classList.add("gc-chat-command");
                 i++;
             }
@@ -162,7 +168,7 @@ function GhostCommandMarker({postId, tokens, privateReport}) {
         const watch=new MutationObserver(sync);
         watch.observe(body,{childList:true,subtree:true});
         return () => { watch.disconnect(); clear(); };
-    },[postId,tokens]);
+    },[postId,tokens,title]);
     return window.React.createElement("span",{
         hidden:true, ref:marker, className:privateReport ? "gc-private-marker" : undefined,
     });

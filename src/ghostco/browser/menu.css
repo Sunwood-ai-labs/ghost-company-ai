@@ -79,6 +79,19 @@ button.gc-thread-help:focus-visible { outline: 3px solid currentColor; outline-o
     #ghostco-guide nav, #ghostco-guide ul { grid-template-columns: 1fr; }
 }
 
+/* Keep the revision next to its action on narrow approval posts. */
+.post-message__text strong.gc-receipt-title {
+    display:inline-block;
+    max-width:100%;
+    vertical-align:top;
+    white-space:normal;
+    text-wrap:balance;
+    line-break:strict;
+    word-break:keep-all;
+    overflow-wrap:anywhere;
+    font-weight:700;
+}
+
 /* A sent command is readable, selectable text. It is never a button. */
 :is(.post-message__text, .gc-brief, #gc-workspace p) strong.gc-chat-command {
     background: #eae6ff;

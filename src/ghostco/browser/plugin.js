@@ -128,8 +128,9 @@
             const commands = postCommands(p, store);
             const privateReport = p?.props?.ghostco_root && e.channels.channels[p.channel_id]?.type === "D" &&
                 e.users.profiles[p.user_id]?.is_bot;
-            if (commands.length) return h(GhostCommandMarker, {
-                postId, tokens:commands.map(c=>c.value), privateReport,
+            const title = receiptTitle(p, store);
+            if (commands.length || title) return h(GhostCommandMarker, {
+                postId, tokens:commands.map(c=>c.value), privateReport, title,
             });
             if (privateReport) {
                 return h("span", {hidden: true, className: "gc-private-marker"});

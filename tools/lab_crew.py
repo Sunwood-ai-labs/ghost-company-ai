@@ -122,6 +122,20 @@ async def check_command(ui, post_id, original, *, instructions=False, capture=No
                         if (!title || title.innerText !== lines[0] ||
                             !lines[0].startsWith("承認待ち") || !lines[1].startsWith("案件 G-") ||
                             !lines[2].includes("原文と実行条件の両方")) return false;
+                        if (!title.matches('.gc-receipt-title') ||
+                            title.scrollWidth > title.clientWidth + 1 ||
+                            title.firstChild?.nodeType !== Node.TEXT_NODE) return false;
+                        const revision = title.innerText.match(/（第[0-9]+版）$/);
+                        if (!revision) return false;
+                        const version = document.createRange();
+                        version.setStart(title.firstChild, revision.index);
+                        version.setEnd(title.firstChild, title.innerText.length);
+                        // A fallback font can split Japanese glyphs and digits into
+                        // separate rectangles even when they share a line.
+                        const rects = [...version.getClientRects()];
+                        const line = parseFloat(getComputedStyle(title).lineHeight);
+                        if (!rects.length || !Number.isFinite(line) || rects.some(r =>
+                            Math.abs(r.top+r.bottom-rects[0].top-rects[0].bottom) >= line)) return false;
                         if (!expected.every((cmd,i) => lines.at(i-2) === cmd &&
                             body.innerText.split(cmd.split(' ')[0]).length === 2)) return false;
                     } else if (body.textContent !== expected[0] ||
