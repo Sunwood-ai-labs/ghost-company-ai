@@ -57,6 +57,7 @@ class Chat:
         self.available = True
 
     async def open_topic(self, text):
+        self.parent = text
         if not self.available:
             raise RuntimeError("DM unavailable")
         self.trust_topic(D, P)
@@ -65,12 +66,14 @@ class Chat:
     def trust_topic(self, channel, root):
         self.topics.append((channel, root))
 
-    async def send(self, channel, root, text, *, approval=False):
+    async def send(self, channel, root, text, *, approval=False, origin=None):
+        self.origin = origin
         self.private.append((channel, root, text))
         if approval:
             self.tickets.put_nowait(re.search(r"!approve ([a-f0-9]{8})", text)[1])
 
-    async def announce(self, channel, root, text):
+    async def announce(self, channel, root, text, *, owner_entry=False):
+        self.owner_entry = owner_entry
         assert channel == C
         if not self.valid:
             raise RuntimeError("membership changed")
@@ -225,6 +228,97 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
         self.browser.ask.assert_not_called()
         self.model.propose.assert_not_called()
         self.assertNotIn("private token", str(self.chat.private))
+        self.clean_room()
+
+    async def test_case_shortcut_and_wrong_thread_recovery(self):
+        await self.group("@all 修正依頼")
+        token = await self.ticket()
+        case = re.search(r"G-[0-9A-F]{4}-[0-9A-F]{4}", self.chat.parent)
+        self.assertIsNotNone(case)
+        self.assertIn("修正と検査", self.chat.parent)
+        self.assertEqual(self.chat.origin, (C, R))
+        for action in ("approval", "status"):
+            if action == "status":
+                await self.group("!status", "room-check")
+            note = self.chat.notices[-1][1]
+            self.assertIn(case[0], note)
+            self.assertIn("リン（受付）", note)
+            self.assertIn("依頼主", note)
+            self.assertTrue(self.chat.owner_entry)
+            self.assertNotIn(P, note)
+            self.assertNotIn(D, note)
+        await self.dm("!approve " + token, "wrong-place", M)
+        recovery = self.chat.private.pop()[-1]
+        self.assertIn(case[0], recovery)
+        self.assertIn("返信", recovery)
+        self.assertNotIn(token, recovery)
+        self.assertEqual(self.db.latest(self.scope).state, "WAITING")
+        await self.dm("!stop", "stop")
+
+    async def test_review_and_record_in_dedicated_dm_only(self):
+        source = """from pathlib import Path
+Path('settings.json').write_bytes(b'{"login_timeout_seconds":30}')"""
+        self.model.propose.side_effect = [
+            Proposal("設定を修正", source),
+            Proposal("待機時間を変更", None),
+        ]
+        execute_dev = self.host.execute
+
+        async def with_qa_double(request, seconds):
+            if not request.readonly:
+                return await execute_dev(request, seconds)
+            self.assertEqual(
+                json.loads((request.workspace / "settings.json").read_bytes()),
+                {"login_timeout_seconds": 30},
+            )
+            self.assertEqual(request.code, json.loads(self.team[1].read_bytes())["LOGIN_TIMEOUT"])
+            return Result("DONE")
+
+        self.host.execute = with_qa_double
+        await self.group("@all 待機時間を変更")
+        task = self.router.active.task
+        for step in ("dev", "qa"):
+            await self.dm("!approve " + await self.ticket(), step)
+        await asyncio.wait_for(task, 8)
+        job = self.db.latest(self.scope)
+        self.assertEqual(job.state, "DONE")
+        _, ref, qa = self.db.artifacts(job.job_id)
+        self.assertIn("未反映", self.chat.notices[-1][-1])
+        self.assertIn("!review", self.chat.private[-1][-1])
+        count = len(self.chat.notices), len(self.chat.private)
+        await self.group("!review", "public-read")
+        await self.group("!adopt " + ref, "public-vote")
+        self.assertEqual(count, (len(self.chat.notices), len(self.chat.private)))
+        await self.dm("!review", "wrong-review", M)
+        self.assertNotIn(ref, self.chat.private.pop()[-1])
+        await self.dm("!review", "review")
+        reply = self.chat.private[-1][-1]
+        for fragment in (
+            '+{"login_timeout_seconds":30}',
+            "QA 合格 " + qa,
+            "!adopt " + ref,
+            "!revise ",
+            "!decline ",
+        ):
+            self.assertIn(fragment, reply)
+        await self.dm("!review 2", "missing-page")
+        self.assertIn("ページ", self.chat.private[-1][-1])
+        await self.dm("!adopt P" + "0" * 63, "wrong-version")
+        self.assertIn("提出版", self.chat.private[-1][-1])
+        await self.dm("!adopt " + ref, "adopt")
+        self.assertIn("採用を記録", self.chat.private[-1][-1])
+        self.assertIn("未反映", self.chat.private[-1][-1])
+        self.start()
+        await self.dm("!status", "read-after-start")
+        self.assertIn("判断　採用", self.chat.private[-1][-1])
+        await self.dm("!revise " + ref, "override")
+        self.assertIn("変更できません", self.chat.private[-1][-1])
+        self.assertEqual(self.db.latest(self.scope).job_id, job.job_id)
+        self.assertEqual(self.model.propose.await_count, 2)
+        self.assertEqual(
+            (self.cfg.workspace / "settings.json").read_bytes(), b'{"login_timeout_seconds":1}'
+        )
+        self.assertNotIn(ref, str(self.chat.notices))
         self.clean_room()
 
     async def test_group_commands_and_rejection(self):

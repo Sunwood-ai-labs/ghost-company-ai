@@ -242,6 +242,9 @@ async def exercise(mm, transport, repo, qa):
     require(all(p["root_id"] == dm_root or p["id"] == dm_root for p in private))
     require(sum("!approve " in p["message"] for p in private) == 2)
     require(not await bot_posts(mm.foreign) and not await bot_posts(mm.public))
+    from tools.lab_speakers import request_review
+
+    await request_review(mm, mm.group, root, dm_root, refs, '+{"login_timeout_seconds"：30}')
     return root
 
 

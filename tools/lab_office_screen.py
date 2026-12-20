@@ -87,20 +87,26 @@ async def _posts(mm, channel, root, speakers):
         ):
             raise _Failure("office_reply")
         targets.append((match["id"], word))
-    await mm.api(f"/users/{mm.owner}/patch", {"locale": "ja"}, method="PUT")
+    await _prepare_user(mm, mm.owner, mm.admin)
+    await _prepare_user(mm, mm.third, mm.other)
+    return targets
+
+
+async def _prepare_user(mm, uid, token):
+    await mm.api(f"/users/{uid}/patch", {"locale": "ja"}, method="PUT", token=token)
     await mm.api(
-        f"/users/{mm.owner}/preferences",
+        f"/users/{uid}/preferences",
         [
-            {"user_id": mm.owner, "category": category, "name": name, "value": value}
+            {"user_id": uid, "category": category, "name": name, "value": value}
             for category, name, value in (
-                ("tutorial_step", mm.owner, "999"),
+                ("tutorial_step", uid, "999"),
                 ("onboarding_task_list", "show", "false"),
                 ("display_settings", "collapsed_reply_threads", "on"),
             )
         ],
         method="PUT",
+        token=token,
     )
-    return targets
 
 
 # Measure the actual glyphs against the viewport and nested scroll/clip boundaries.
@@ -228,7 +234,65 @@ async def _theme(page, mm, path):
     print("PASS guide links=6 toggle=ok escape=ok", flush=True)
 
 
+async def _private_link(page, mm, targets, path):
+    notice = targets[-1][0]
+    entry = page.locator(f'[id$="{notice}"] .gc-private-open:visible').last
+    await entry.wait_for()
+    if await page.locator("#threadViewerScrollContainer .gc-private-open:visible").count() != 1:
+        raise _Failure("office_repeated_action")
+    box = await entry.bounding_box()
+    if not box or box["height"] < 44 or box["width"] < 44:
+        raise _Failure("office_button_size")
+    reviews = [
+        p
+        for p in await mm.posts()
+        if p["user_id"] == mm.bot
+        and p["props"].get("ghostco_root") == targets[0][0]
+        and "変更と検査　1/" in p["message"]
+    ]
+    if len(reviews) != 1:
+        raise _Failure("office_review_missing")
+    reply = reviews[0]
+    expected = f"{mm.site}/labteam/pl/{reply['id']}"
+    async with page.expect_request(expected, timeout=10000):
+        if path.stem == "office-mobile":
+            await entry.tap()
+        else:
+            await entry.focus()
+            await page.keyboard.press("Enter")
+    node = (
+        page.locator(f'#threadViewerScrollContainer [id$="{reply["id"]}"]')
+        .filter(has_text="変更と検査")
+        .last
+    )
+    await node.wait_for(timeout=14500)
+    await node.scroll_into_view_if_needed()
+    body = await node.inner_text()
+    layout = await node.evaluate("""element => {
+        const blocks = Array.from(element.querySelectorAll("pre, code"));
+        return [blocks.length, Math.max(0, ...blocks.filter(n => n.clientWidth).map(n => n.scrollWidth-n.clientWidth)),
+            !!element.parentElement.querySelector(".gc-private-marker"), document.documentElement.scrollWidth-innerWidth];
+    }""")
+    print(f"Review layout {path.stem}: {layout}", flush=True)
+    if (
+        "合格" not in body
+        or "!adopt " not in body
+        or any(token in body for token in ("!approve ", "!reject ", mm.admin, mm.other, mm.token))
+    ):
+        raise _Failure("office_private_contents")
+    if (
+        not page.url.startswith(mm.site + "/")
+        or await page.locator(".gc-private-open:visible").count()
+    ):
+        raise _Failure("office_private_target")
+    await node.screenshot(path=path.with_stem(path.stem + "-review"), scale="device", timeout=7500)
+    if not layout[2] or max(layout[1], layout[3]) > 2:
+        raise _Failure("office_review_wrap")
+    print(f"PASS {path.stem} exact DM reply from room, private diff visible", flush=True)
+
+
 async def _view(page, mm, targets, path, metrics):
+    private = False
     page.set_default_timeout(5000)
     try:
         await page.goto(
@@ -285,6 +349,22 @@ async def _view(page, mm, targets, path, metrics):
         await page.evaluate(
             "Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations < Infinity).map(a => a.finished.catch(() => {})))"
         )
+        if path.stem == "office-guest":
+            guest_post = (
+                page.locator(f'#threadViewerScrollContainer [id$="{targets[-1][0]}"]')
+                .filter(has_text="未反映")
+                .last
+            )
+            await guest_post.wait_for(state="visible", timeout=7000)
+            await guest_post.scroll_into_view_if_needed()
+            if (
+                await page.locator(".gc-private-open").count()
+                or not await page.locator("#ghostco-guide").count()
+            ):
+                raise _Failure("office_guest_access")
+            await _shot(page, mm, path)
+            print("PASS guest sees progress, no private action", flush=True)
+            return
         failed = False
         for index, (post_id, word) in enumerate(targets):
             # Mattermost uses different ID prefixes in the channel and thread.
@@ -308,7 +388,22 @@ async def _view(page, mm, targets, path, metrics):
         if failed:
             raise _Failure("office_layout")
         await _theme(page, mm, path)
+        private = True
+        await _private_link(page, mm, targets, path)
     except (Exception, asyncio.CancelledError):
+        if private:
+            with suppress(Exception):
+                print(
+                    "Private navigation diagnostics",
+                    await page.evaluate("""() => [
+                    document.querySelectorAll('.gc-private-open').length,
+                    !!document.querySelector('.gc-private [role=status]'),
+                    !!document.querySelector('#threadViewerScrollContainer'),
+                    document.body.innerText.includes('変更と検査'),
+                ]"""),
+                    flush=True,
+                )
+            raise
         with suppress(Exception):
             counts = [
                 [
@@ -355,10 +450,16 @@ async def _run(mm, channel, root, output, metrics, speakers):
             ],
         )
         try:
-            for name, width, height in (("desktop", 1440, 1080), ("mobile", 390, 844)):
+            for name, width, height in (
+                ("desktop", 1440, 1080),
+                ("mobile", 390, 844),
+                ("guest", 1220, 940),
+            ):
+                uid, token = (mm.third, mm.other) if name == "guest" else (mm.owner, mm.admin)
                 context = await browser.new_context(
                     viewport={"width": width, "height": height},
                     device_scale_factor=3 if width < 500 else 2,
+                    has_touch=name == "mobile",
                     locale="ja-JP",
                     service_workers="block",
                 )
@@ -370,16 +471,18 @@ async def _run(mm, channel, root, output, metrics, speakers):
                             {
                                 "url": mm.site,
                                 "name": "MMAUTHTOKEN",
-                                "value": mm.admin,
+                                "value": token,
                                 "httpOnly": True,
                             },
-                            {"url": mm.site, "name": "MMUSERID", "value": mm.owner},
+                            {"url": mm.site, "name": "MMUSERID", "value": uid},
                         ]
                     )
                     page = await context.new_page()
                     rows = metrics[name] = []
-                    async with asyncio.timeout(44):
+                    async with asyncio.timeout(60):
                         await _view(page, mm, targets, output / f"office-{name}.png", rows)
+                    if name == "guest":
+                        continue
                     print(
                         f"PASS {name} {width}x{height} targets={len(rows)} min_font={min(row[1] for row in rows)} max_overflow={max(max(row[2:]) for row in rows)}",
                         flush=True,
@@ -405,7 +508,7 @@ async def capture(
     metrics = {}
     try:
         output.mkdir(parents=True, exist_ok=True)
-        async with asyncio.timeout(115):
+        async with asyncio.timeout(190):
             await _run(mm, channel, root, output, metrics, speakers or {})
     except _Failure as exc:
         raise RuntimeError(str(exc)) from None

@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+from . import decisions
 from .browser import Browser, BrowserError, Selection
 from .config import Settings
 from .host import PYTEST_IMAGE, Host, Request, Result
@@ -26,6 +27,7 @@ from .team import RosterError, progress
 HELP = """新規 DM に依頼を書き、返信で追記できます。
 !approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
 !status　直近の状態を確認　!stop　作業を停止
+!review　検査済みの差分をこのDMに表示して採否を記録
 !profile work|personal|public　新規DMで閲覧専用に設定
 !check　登録先を照合　!ask 質問　許可済みの本文を要約"""
 _NAMES_ONLY = re.compile(
@@ -33,6 +35,44 @@ _NAMES_ONLY = re.compile(
     re.IGNORECASE,
 )
 _VOTE = re.compile(r"!(approve|reject) ([0-9a-fA-F]{8})")
+
+
+_REVIEW = re.compile(r"!review(?: ([1-9][0-9]?))?")
+_DECIDE = re.compile(r"!(adopt|decline|revise) (P[0-9a-f]{63})")
+_CHOICES = {"adopt": "採用", "decline": "見送り", "revise": "再修正"}
+
+
+def _ticket(scope: Scope) -> str:
+    """A display hint only. Rely on the full room and root for routing."""
+    digest = hashlib.sha256(f"{scope.channel}/{scope.root}".encode()).hexdigest().upper()
+    return f"G-{digest[:4]}-{digest[4:8]}"
+
+
+def _review_page(patch: str, text: str, page: int, choice: str) -> str:
+    # Quote every line, including injected chat commands in the proposed patch.
+    size = 3000
+    pages = max(1, (len(text) + size - 1) // size)
+    if not 1 <= page <= pages:
+        return f"ページは1〜{pages}です。!review で最初のページに戻れます。"
+    chunk = text[(page - 1) * size : page * size]
+    body = "\n".join("│ " + line for line in chunk.split("\n"))
+    if page < pages:
+        action = f"次のページ　!review {page + 1}"
+    elif choice:
+        action = f"記録済みの判断　{_CHOICES[choice]}（変更不可）"
+    else:
+        action = (
+            "判断は1つだけ記録できます。確定後の上書きはできません。\n"
+            f"採用　!adopt {patch}\n見送り　!decline {patch}\n再修正　!revise {patch}"
+        )
+    return (
+        f"変更と検査　{page}/{pages}　元の作業先には未反映\n"
+        "以下は表示用です。記号の一部は全角になります。\n"
+        + body
+        + "\n\n"
+        + action
+        + "\n採否を記録しても実行・反映・再依頼は行いません。"
+    )
 
 
 class Halt(Exception):
@@ -107,12 +147,10 @@ class Run:
                 raise Halt("FAILED", "専用DMに配信できませんでした。")
             if kind in ("stop", "result"):
                 state = self.router.ledger.get(self.job_id).state
-                suffix = (
-                    f"詳細は{self.router.names.Coordinator}とのDMへ。"
-                    if ok
-                    else "CEOのDMへの配信を確認できません。"
-                )
-                await self.router.notice(self.scope, f"**{LABEL[state]}**　{suffix}")
+                suffix = self.router.destination(ok)
+                if state == "DONE" and self.assignment == "team":
+                    suffix = "修正案の検査が終了。元の作業先には未反映です。\n" + suffix
+                await self.router.notice(self.scope, f"**{LABEL[state]}**　{suffix}", entry=ok)
         if not ok and kind == "approval":
             raise Halt("FAILED", "承認依頼を配信できず、実行を中止しました。")
 
@@ -218,7 +256,7 @@ class Run:
                 "approval",
             )
             if self.assignment:
-                await self.router.notice(self.scope, self.router.names.approval(role))
+                await self.router.notice(self.scope, self.router.names.approval(role), entry=True)
             try:
                 allowed = await asyncio.wait_for(wait.choice, max(0, expiry - db.clock()))
             except TimeoutError:
@@ -341,7 +379,7 @@ class Run:
             async with asyncio.timeout(self.time_left()):
                 if self.assignment:
                     await self.guard_room()
-                    await self.router.connect_topic(self.scope)
+                    await self.router.connect_topic(self.scope, self.assignment)
                 await self.say(
                     f"受付　{self.case_id} / J-{self.job_id}　{self.router.names.label('Coordinator')}\n!status で経過を確認できます。",
                     "received",
@@ -425,18 +463,28 @@ class Router:
         except (RuntimeError, OSError, ValueError):
             return False
 
-    async def connect_topic(self, scope: Scope) -> None:
+    def destination(self, ok=True):
+        target = f"依頼主と{self.names.Coordinator}のDM"
+        return f"詳細は{target}で確認できます。" if ok else f"{target}への配信を確認できません。"
+
+    async def connect_topic(self, scope: Scope, assignment: str) -> None:
         if not self.office:
             raise ValueError("部屋が登録されていません。")
         if not self.office.private(scope):
+            kind = {"team": "修正と検査", "research": "調査", "qa": "基準版の検査"}[assignment]
             direct = await self.transport.open_topic(
-                "グループで依頼した作業です。\nこのスレッドで承認・拒否してください。\n!status で確認　!stop で停止"
+                f"案件 {_ticket(scope)}　{kind}　{self.names.label('Coordinator')}\n"
+                "この投稿の「返信」を開き、承認・拒否を送ってください。\n!status で確認　!stop で停止"
             )
             self.office.bind(scope, *direct)
 
-    async def notice(self, scope: Scope, text: str):
+    async def notice(self, scope: Scope, text: str, *, entry=False):
         try:
-            await self.transport.announce(scope.channel, scope.root, text)
+            if entry:
+                text = f"{self.names.label('Coordinator')}　{_ticket(scope)}\n{text}"
+                await self.transport.announce(scope.channel, scope.root, text, owner_entry=True)
+            else:
+                await self.transport.announce(scope.channel, scope.root, text)
         except (RuntimeError, OSError, ValueError):
             # Never redirect a failed group notice to another room.
             return
@@ -448,7 +496,11 @@ class Router:
                 target = self.office.private(scope)
                 if not target:
                     return False
-            await self.transport.send(*target, text, approval=approval)
+                await self.transport.send(
+                    *target, text, approval=approval, origin=(scope.channel, scope.root)
+                )
+            else:
+                await self.transport.send(*target, text, approval=approval)
             return True
         except (RuntimeError, OSError, ValueError):
             return False
@@ -482,6 +534,9 @@ class Router:
         refs = self.ledger.artifacts(job.job_id)
         if refs:
             details += "\n" + progress(refs, job.step)
+        if job.state == "DONE" and len(refs) in (3, 5):
+            choice = decisions.decision(self.ledger, scope)
+            details += f"\n判断　{_CHOICES.get(choice, '未記録')}　差分を見るには !review"
         if receipt:
             details += f"\n直近のプログラム {receipt.state}\n{receipt.changes}"
         if job.state == "UNKNOWN":
@@ -563,12 +618,44 @@ class Router:
                     await self.host.refresh(job.run_id)
                     self.status(scope)
                     job = self.ledger.get(job.job_id)
-                message = f"**{LABEL[job.state]}**　詳細はCEOのDMで確認してください。"
+                bound = bool(self.office.private(scope))
+                message = f"**{LABEL[job.state]}**　{self.destination(bound)}"
+                return await self.notice(scope, message, entry=bound)
         elif self.office.paused(scope.channel):
             message = "この部屋の受付は停止中です。!resume で再開できます。"
         else:
             message = "別の作業が進行中です。完了後にもう一度依頼してください。"
         await self.notice(scope, message)
+
+    async def _review(self, scope: Scope, text: str):
+        if self.office and scope.channel in self.office.rooms and not await self.room_valid(scope):
+            return await self.reply(
+                scope, "依頼元を再確認できないため、差分の表示と採否の記録を保留します。"
+            )
+        args = self.ledger, self.settings.home, scope
+        try:
+            if match := _REVIEW.fullmatch(text):
+                patch, report = await asyncio.to_thread(decisions.inspect_patch, *args)
+                choice = decisions.decision(self.ledger, scope)
+                message = _review_page(patch, report, int(match[1] or 1), choice)
+            elif match := _DECIDE.fullmatch(text):
+                choice = await asyncio.to_thread(decisions.decide, *args, match[2], match[1])
+                next_step = {
+                    "adopt": "担当者が提出版の差分を確認して、手動で反映してください。",
+                    "decline": "この修正案の作業はここまでです。",
+                    "revise": "変更点を添えて、新しい依頼を送ってください。",
+                }
+                message = (
+                    f"{_CHOICES[choice]}を記録しました。元の作業先には未反映です。\n"
+                    f"提出版 {match[2]}\n{next_step[choice]}"
+                )
+            else:
+                message = (
+                    "!review で差分と提出版を確認し、表示された判断のコマンドを1つ送ってください。"
+                )
+        except ValueError as error:
+            message = str(error) + " この依頼の返信欄で !review を確認してください。"
+        return await self.reply(scope, message)
 
     async def handle(self, post: Post):
         scope = Scope(self.settings.site, self.settings.owner, post.channel, post.root)
@@ -578,13 +665,23 @@ class Router:
             return
         source = self.office.source(post.channel, post.root) if self.office else None
         text = post.text.strip()
+        review_command = bool(text) and text.split(maxsplit=1)[0] in {
+            "!review",
+            "!adopt",
+            "!decline",
+            "!revise",
+        }
         if source:
             scope = source
-            if text not in ("!status", "!stop") and not _VOTE.fullmatch(text):
+            if (
+                text not in ("!status", "!stop")
+                and not _VOTE.fullmatch(text)
+                and not review_command
+            ):
                 if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                     await self.reply(
                         scope,
-                        "ここは承認・拒否・状況確認・停止専用です。新規の依頼は元の部屋から送ってください。",
+                        "ここでは承認・拒否、!status、!stop、検査後の !review と採否の記録ができます。新規の依頼は元の部屋から送ってください。",
                     )
                 return
         run = self.active
@@ -600,6 +697,8 @@ class Router:
         if text.startswith("!") and not browser_job:
             if not self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                 return
+            if review_command:
+                return await self._review(scope, text)
             if text == "!status":
                 job = self.ledger.latest(scope)
                 if job and job.state == "UNKNOWN" and job.run_id:
@@ -620,7 +719,15 @@ class Router:
                         scope, "依頼元を再確認できず、承認を保留しました。!stop で取り消せます。"
                     )
                 if not current or not current.decide(match[2].lower(), match[1] == "approve"):
-                    await self.reply(scope, "このスレッドに有効な確認番号がありません。")
+                    parent = (
+                        f"案件 {_ticket(run.scope)}"
+                        if run and run.assignment and run.pending
+                        else "元の依頼"
+                    )
+                    await self.reply(
+                        scope,
+                        f"このスレッドに有効な確認番号がありません。{parent}の「返信」を開き、最新の承認依頼と期限を確認してください。",
+                    )
                 return
             if text.startswith("!profile "):
                 if not post.is_root or run:

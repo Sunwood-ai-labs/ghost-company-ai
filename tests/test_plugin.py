@@ -11,7 +11,7 @@ import pytest
 from ghostco.plugin import ID, bundle, export
 
 
-def test_manifest_and_offline_script():
+def test_manifest_and_site_scoped_script():
     data = bundle()
     assert data == bundle()
     with tarfile.open(mode="r:gz", fileobj=io.BytesIO(data)) as tar:
@@ -31,15 +31,23 @@ def test_manifest_and_offline_script():
         for forbidden in (
             "document.cookie",
             "localStorage",
-            "fetch(",
             "XMLHttpRequest",
             "WebSocket",
-            "/api/v4",
             "innerHTML",
         ):
             assert forbidden not in script
         assert "https://github.com/Sunwood-ai-labs/ghost-company-ai/" in script
         assert "127.0.0.1" not in script
+        assert "registerPostMessageAttachmentComponent" in script
+        assert script.count("fetch(") == script.count("/api/v4/") == 1
+        assert "/api/v4/channels/" in script
+        for setting in (
+            'mode: "same-origin"',
+            'credentials: "same-origin"',
+            'redirect: "error"',
+            'method: "GET"',
+        ):
+            assert setting in script
 
 
 def test_plugin_export_preserves_user_output(tmp_path):

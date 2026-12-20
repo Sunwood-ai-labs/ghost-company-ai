@@ -1,4 +1,4 @@
-// Web App only. No service credentials, message access or external resources.
+// Web App only. No service credentials or remote assets.
 (() => {
     "use strict";
     const pluginId = __GHOST_ID__;
@@ -14,6 +14,114 @@
         ["最新版を入手", "releases/latest"],
     ];
 
+    const isId = value => typeof value === "string" && /^[a-z0-9]{26}$/.test(value);
+
+    function entry(entities, postId) {
+        const post = entities.posts.posts[postId];
+        const uid = entities.users.currentUserId;
+        if (!post || !isId(uid) || post.props?.ghostco_owner !== uid ||
+            !isId(post.channel_id) || !isId(post.root_id) || !isId(post.user_id) ||
+            post.edit_at || post.delete_at || post.props.from_webhook ||
+            !entities.users.profiles[post.user_id]?.is_bot) return null;
+        const parent = entities.posts.posts[post.root_id];
+        if (parent && (parent.user_id !== uid || parent.channel_id !== post.channel_id ||
+            parent.root_id || parent.delete_at || parent.edit_at)) return null;
+        return post;
+    }
+
+    // Only an explicit click reads recent replies in the signed-in owner's DM.
+    // Never put a private permalink in a room post, or build one from message text.
+    async function openPrivate(store, postId) {
+        const e = store.getState().entities;
+        const post = entry(e, postId);
+        const team = e.teams.teams[e.teams.currentTeamId]?.name;
+        if (!post || !team || !/^[a-z0-9_-]+$/.test(team)) return false;
+        const offset = location.pathname.lastIndexOf("/" + team + "/");
+        if (offset < 0) return false;
+        const base = location.origin + location.pathname.slice(0, offset);
+        const pair = [post.user_id, e.users.currentUserId].sort().join("__");
+        const rooms = Object.values(e.channels.channels).filter(c =>
+            c.type === "D" && c.name === pair && isId(c.id) && !c.delete_at);
+        if (rooms.length !== 1) return false;
+        const dm = rooms[0].id;
+        const response = await window.fetch(base + "/api/v4/channels/" + dm + "/posts?per_page=100", {
+            method: "GET", credentials: "same-origin", mode: "same-origin", redirect: "error",
+            cache: "no-store", signal: AbortSignal.timeout(6000),
+        });
+        if (!response.ok) return false;
+        const {order, posts} = await response.json();
+        const replies = order.map(id => posts[id]).filter(p =>
+            p && isId(p.id) && isId(p.root_id) && p.user_id === post.user_id &&
+            p.channel_id === dm && !p.edit_at && !p.delete_at && !p.props?.from_webhook &&
+            p.props?.ghostco_room === post.channel_id && p.props?.ghostco_root === post.root_id);
+        const current = store.getState().entities;
+        if (!replies.length || replies.some(p => p.root_id !== replies[0].root_id) ||
+            !entry(current, postId) || current.users.currentUserId !== e.users.currentUserId ||
+            current.teams.currentTeamId !== e.teams.currentTeamId) return false;
+        location.assign(base + "/" + team + "/pl/" + replies[0].id);
+        return true;
+    }
+
+    function registerPrivate(registry, store) {
+        const {createElement: h, useEffect, useState} = window.React;
+        // Collapse past approval notices to one action per loaded room thread.
+        const byPosts = new WeakMap();
+        const key = p => [p.channel_id, p.root_id, p.user_id, p.props.ghostco_owner].join("/");
+        function latest(postId) {
+            const e = store.getState().entities;
+            const notice = entry(e, postId);
+            if (!notice) return false;
+            const posts = e.posts.posts;
+            if (!byPosts.has(posts)) {
+                const list = new Map();
+                for (const p of Object.values(posts)) {
+                    if (!p?.props?.ghostco_owner || p.edit_at || p.delete_at || p.props.from_webhook) continue;
+                    const previous = list.get(key(p));
+                    if (!previous || p.create_at >= previous.create_at) list.set(key(p), p);
+                }
+                byPosts.set(posts, list);
+            }
+            return byPosts.get(posts).get(key(notice))?.id === postId;
+        }
+        function Attachment({postId}) {
+            const e = store.getState().entities;
+            const p = e.posts.posts[postId];
+            if (p?.props?.ghostco_root && e.channels.channels[p.channel_id]?.type === "D" &&
+                e.users.profiles[p.user_id]?.is_bot) {
+                return h("span", {hidden: true, className: "gc-private-marker"});
+            }
+            return entry(e, postId) ? h(OpenThread, {postId}) : null;
+        }
+        function OpenThread({postId}) {
+            const [state, setState] = useState("idle");
+            const [visible, setVisible] = useState(() => latest(postId));
+            useEffect(() => {
+                const refresh = () => setVisible(latest(postId));
+                const unsubscribe = store.subscribe(refresh);
+                refresh();
+                return unsubscribe;
+            }, [postId]);
+            if (!visible) return null;
+            async function open(event) {
+                event.preventDefault();
+                event.stopPropagation();
+                setState("loading");
+                try {
+                    if (await openPrivate(store, postId)) return;
+                } catch { /* Account or server may have changed. Do not expose details. */ }
+                setState("unavailable");
+            }
+            return h("div", {className: "gc-private"},
+                h("button", {
+                    type: "button", className: "gc-private-open", onClick: open,
+                    disabled: state === "loading",
+                }, state === "loading" ? "DMを確認中…" : "この案件のDMを開く"),
+                state === "unavailable" && h("span", {role: "status"},
+                    "受付のDMで案件番号を探し、その投稿の「返信」を開いてください。"));
+        }
+        registry.registerPostMessageAttachmentComponent(Attachment);
+    }
+
     function put(parent, tag, text, cls) {
         const el = document.createElement(tag);
         if (cls) el.className = cls;
@@ -23,7 +131,8 @@
     }
 
     window.registerPlugin(pluginId, {
-        initialize(registry) {
+        initialize(registry, store) {
+            registerPrivate(registry, store);
             const background = put(document.head, "style", wallpaper);
             background.id = "ghostco-wallpaper";
             const css = put(document.head, "style", sheet);
@@ -43,7 +152,7 @@
             for (const name of ["リン　受付", "シオリ　調査", "タクミ　開発", "ミオ　検査（QA）"]) {
                 put(roles, "li", name);
             }
-            put(main, "p", "承認と結果は依頼主とリンのDMへ。依頼主は !members で今の担当名を確認できます。");
+            put(main, "p", "依頼主は通知の「この案件のDMを開く」からリンとの返信欄へ。検査後は !review で差分を確認できます。ほかの参加者は部屋で進捗を追えます。");
             put(main, "h3", "使い方と設定");
             const links = put(main, "nav");
             links.setAttribute("aria-label", "GitHubの公開資料を別タブで開く");
