@@ -10,7 +10,7 @@
 
 Ghost Company is a self-hosted coding assistant for one human decision-maker and four AI teammates. A request in a registered room starts a sequence of research, development and independent QA. Teammates can follow progress in the room. Only the configured owner can authorize execution.
 
-[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.1.12](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.1.12) · [What changed](docs/releases/v0.1.12.md) · [Test results](docs/self-checks.md) · [Roadmap](docs/roadmap.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
+[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.1.12](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.1.12) · [What changed](docs/releases/v0.1.12.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
 
 <p align="center">
   <a href="assets/screens/en/room.png"><img src="assets/screens/en/room.png" alt="Mint workspace with the CEO's login-timeout request and six replies on the right"></a>
