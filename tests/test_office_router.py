@@ -148,6 +148,8 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
         task = self.router.active.task
         token = await self.ticket()
         self.assertEqual(self.db.latest(self.scope).state, "WAITING")
+        self.assertIn("Dev", self.chat.notices[-1][1])
+        self.assertIn("承認待ち", self.chat.notices[-1][1])
         await self.group("!approve " + token, "wrong")
         await self.dm("!approve " + token, "cross", M)
         self.chat.private.clear()
@@ -205,6 +207,8 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
         t = await self.ticket()
         req = run.pending.request
         self.assertTrue(req.readonly)
+        self.assertIn("QA", self.chat.notices[-1][1])
+        self.assertIn("承認待ち", self.chat.notices[-1][1])
         self.assertNotEqual(self.cfg.workspace, req.workspace)
         self.model.propose.assert_not_called()
         self.browser.ask.assert_not_called()

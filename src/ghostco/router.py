@@ -204,7 +204,8 @@ class Run:
                 "approval",
             )
             if self.assignment:
-                await self.router.notice(self.scope, "**承認待ち**　CEOのDMに実行案を送りました。")
+                role = "QA" if readonly else "Dev"
+                await self.router.notice(self.scope, f"**{role} の承認待ち**　CEOのDMへ")
             try:
                 allowed = await asyncio.wait_for(wait.choice, max(0, expiry - db.clock()))
             except TimeoutError:
