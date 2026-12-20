@@ -64,6 +64,14 @@ def runtime(method):
     return node("team_runtime", "TeamRuntimeTests", method)
 
 
+def assignment(method):
+    return node("role_selection", "RoleSelectionTests", method)
+
+
+def limits(method):
+    return node("team_limits", "TeamLimits", method)
+
+
 CHECKS = {
     "AT-01": Check(
         (
@@ -234,28 +242,58 @@ CHECKS = {
         (
             team("ambiguous_or_unknown_role_never_echoes_input"),
             team("roster"),
+            assignment("unknown_english_role"),
+            assignment("retired_name"),
+            assignment("two_specialists"),
+            assignment("dev_must_not_override_qa"),
+            assignment("custom_name_must_not_be_overridden_by_dev"),
+            assignment("team_and_qa_are_distinct_targets"),
+            assignment("same_specialist_alias_is_unambiguous"),
+            assignment("one_private_rejection_on_replay"),
+            assignment("disabled_research"),
+            assignment("custom_name_direct_research"),
             runtime("roster_error_identifies_the_field_without_private_values"),
             transport("rejected_events"),
         ),
         "曖昧・未知・無効な担当の拒否、設定値の非開示と投稿制限を検査",
-        "実DMへの確認返信と公開・グループ宛の割当・開示件数を照合",
+        "本人DM限定時の拒否とグループ経由の明示的な受付は別の試験で照合",
         ("runtime", "transport", "team"),
     ),
     "AT-19": Check(
-        (runtime("independent_readonly_qa"), host("live_container")),
+        (
+            runtime("independent_readonly_qa"),
+            host("live_container"),
+            node("role_mounts", "RoleMountTests", "private_mounts_and_sealed_patch"),
+        ),
         "Dockerで作業先分離、QAの読取専用マウントと書込拒否を検査",
-        "全担当間の非共有領域とログイン保存先に対する実権限の相互検査",
+        "他担当・ブラウザの既知のパスを検査。任意のホスト構成での隔離は未評価",
         ("runtime", "team"),
     ),
     "AT-20": Check(
-        (team("scope"), ledger("binding_submissions_atomically")),
-        "旧版・別案件・承認付き参照と原文や秘密の例を拒否し工程を拘束",
+        (
+            team("scope"),
+            ledger("binding_submissions_atomically"),
+            limits("at23_rework_and_at20_fresh_prompt"),
+            limits("at20_swapped_packets_before_first_dev_call"),
+            limits("at20_stale_packet_before_second_dev_call"),
+            limits("at20_page"),
+            limits("at20_auth"),
+            limits("at20_approval"),
+            limits("at20_approval_embedded_in_japanese"),
+            limits("at20_approval_inside_label"),
+        ),
+        "旧版・別案件・本文・認証情報と日本語に接する承認番号の拒否を検査",
         "実資料から全担当への引継ぎ内容と権限非継承を追跡",
         ("runtime", "team"),
     ),
     "AT-21": Check(
-        (team("version"), team("pass_closes_and_binds_patch"), runtime("independent_readonly_qa")),
-        "改変版の拒否、QA独立承認と結果の修正版への紐付けを検査",
+        (
+            team("version"),
+            team("pass_closes_and_binds_patch"),
+            runtime("independent_readonly_qa"),
+            runtime("changed_qa_copy_after_prompt_never_executes"),
+        ),
+        "QAの独立承認と提出版への紐付けを検査。承認待ちに変更したコピーの実行は0件",
         "実DMで版違いとDev番号再利用の各条件で検証開始数を計測",
         ("runtime", "team"),
     ),
@@ -268,6 +306,10 @@ CHECKS = {
     "AT-23": Check(
         (
             ledger("budgets"),
+            limits("at23_total_calls_survive_role_changes"),
+            limits("at23_rework_and_at20_fresh_prompt"),
+            limits("at23_deadline_during_pending_dev_approval"),
+            limits("at23_deadline_before_dev_model"),
             ledger("deadlines"),
             runtime("budget_expiry_reports_confirmed_work_and_remaining_roles"),
         ),
@@ -276,8 +318,15 @@ CHECKS = {
         ("runtime", "team"),
     ),
     "AT-24": Check(
-        (node("crash_recovery", "CrashRecoveryTests", "at24"),),
-        "Dev追記後に子プロセスを終了し、追記1回・QA未開始・UNKNOWN保留を検査",
+        (
+            node("crash_recovery", "CrashRecoveryTests", "at24"),
+            node(
+                "crash_recovery",
+                "CrashRecoveryTests",
+                "at24_docker_crash_after_dev_append_before_qa",
+            ),
+        ),
+        "DockerでのDev追記直後に受信側を終了し、追記1回・QA未開始・旧承認拒否を検査",
         "実ホストと実DMの再接続・再配送で旧承認拒否と保留を確認",
     ),
 }
