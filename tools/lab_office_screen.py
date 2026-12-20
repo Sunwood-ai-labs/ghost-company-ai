@@ -535,15 +535,52 @@ async def _diagram_sample(mm):
 
 
 async def _figures(page, mm, target, path):
-    await page.goto(f"{mm.site}/labteam/pl/{target}", wait_until="domcontentloaded", timeout=15000)
+    policy_hits = []
+    page.on(
+        "console", lambda m: policy_hits.append(1) if "Content Security Policy" in m.text else None
+    )
+    try:
+        await _render_figures(page, mm, target, path)
+    except (BrowserError, TimeoutError, _Failure):
+        with suppress(Exception):
+            print(
+                "Diagram diagnostics",
+                path.stem,
+                len(policy_hits),
+                await page.evaluate("""() => [
+                document.body.innerText.includes("リリースの確認"),
+                ...[".gc-rich", ".gc-figure", ".gc-figure iframe", ".gc-figure [role=status]",
+                    ".gc-bar", ".post-message__text pre", ".gc-rich strong"].map(s=>document.querySelectorAll(s).length),
+                Array.from(document.querySelectorAll(".gc-figure iframe")).map(f=>f.offsetHeight),
+            ]"""),
+                flush=True,
+            )
+            await _shot(page, mm, path.with_stem(path.stem + "-diagram-error"))
+        raise
+
+
+async def _render_figures(page, mm, target, path):
+    response = await page.goto(
+        f"{mm.site}/labteam/pl/{target}", wait_until="domcontentloaded", timeout=15000
+    )
+    policy = (await response.header_value("content-security-policy")) or ""
+    print(
+        "Diagram policy",
+        bool(policy),
+        "script-src" in policy,
+        "'unsafe-inline'" in policy,
+        flush=True,
+    )
     block = page.locator(".gc-rich").filter(has_text="リリースの確認").first
     await block.wait_for(timeout=15000)
+    print("Diagram post formatted", flush=True)
     if not await block.locator("strong").count() or await block.locator("tbody tr").count() != 2:
         raise _Failure("office_formatted_answer")
     for lang, expected in (("mermaid", "ミオの検査"), ("sysml", "Sensor")):
         figure = block.locator(f'figure[data-language="{lang}"]')
         svg = figure.frame_locator("iframe").locator("svg").first
-        await svg.wait_for(timeout=13000)
+        print("Diagram checking", lang, flush=True)
+        await svg.wait_for(timeout=11500)
         if expected not in await svg.text_content():
             raise _Failure("office_figure_label")
         if not await figure.evaluate("""el => {

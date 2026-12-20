@@ -66,6 +66,24 @@ function registerRich(registry, store, frameText) {
                 referrerPolicy:"no-referrer", hidden:original, style:{height:height+"px"}}));
     }
     function RichPost({postId, onHeightChange}) {
+        const [, refresh] = useState(0);
+        useEffect(() => {
+            const read = () => {
+                const e = store.getState().entities;
+                const p = e.posts.posts[postId];
+                return [p, e.users.profiles[p?.user_id], e.channels.channels[p?.channel_id],e.users.currentUserId];
+            };
+            let before = read();
+            const stop = store.subscribe(() => {
+                const next = read();
+                if (next.some((v,i) => before[i] !== v)) {
+                    before = next;
+                    refresh(value => value+1);
+                }
+            });
+            refresh(value => value+1);
+            return stop;
+        },[postId]);
         const e = store.getState().entities;
         const p = e.posts.posts[postId];
         if (!p || p.type || p.edit_at || p.delete_at || p.props?.from_webhook || typeof p.message !== "string") return null;
