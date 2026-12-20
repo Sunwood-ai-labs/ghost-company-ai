@@ -41,7 +41,8 @@ function diagramAddress(src, origin, id, file) {
 
 function registerRich(registry, store, frameUrl) {
     const {createElement:h, useRef, useState, useEffect} = window.React;
-    function Figure({language, code}) {
+    function Figure({language, code, lang}) {
+        const english = lang === "en";
         const frame = useRef(null);
         const [original, showText] = useState(false);
         const [bad, fail] = useState(false);
@@ -59,7 +60,7 @@ function registerRich(registry, store, frameUrl) {
                 if (!frame.current || e.source !== frame.current.contentWindow || e.origin !== "null") return;
                 if (!sent && e.data?.type === "gc-ready") {
                     sent = true;
-                    e.source.postMessage(input, "*");
+                    e.source.postMessage({input, lang}, "*");
                 } else if (sent && e.data?.type === "gc-drawn" && Number.isFinite(e.data.height)) {
                     clearTimeout(timer);
                     setHeight(Math.min(475, Math.max(90, Math.round(e.data.height))));
@@ -68,17 +69,21 @@ function registerRich(registry, store, frameUrl) {
             window.addEventListener("message", receive);
             ready(true);
             return () => { window.removeEventListener("message", receive); clearTimeout(timer); };
-        }, [input, raw]);
-        const title = language === "sysml" ? "SysML v2 · 部品と接続" : "Mermaid";
+        }, [input, raw, lang]);
+        const title = language === "sysml"
+            ? (english ? "SysML v2 · Parts and connections" : "SysML v2 · 部品と接続") : "Mermaid";
+        const toggle = english ? (original ? "Show diagram" : "Show source") : (original ? "図を表示" : "原文を表示");
         return h("figure", {className:"gc-figure", "data-language":language},
             h("figcaption", null, title, !raw && h("button", {type:"button",
-                onClick: e => { e.stopPropagation(); showText(!original); }}, original ? "図を表示" : "原文を表示")),
-            raw && h("p", {role:"status"}, "この図を表示できません。対応する構文を確認してください。"),
+                onClick: e => { e.stopPropagation(); showText(!original); }}, toggle)),
+            raw && h("p", {role:"status"}, english
+                ? "Unable to display this diagram. Check that the syntax is supported."
+                : "この図を表示できません。対応する構文を確認してください。"),
             (raw || original) && h("pre", null, h("code", null, code)),
             !raw && loaded && h("iframe", {sandbox:"allow-scripts", src:frameUrl, title, ref:frame,
                 referrerPolicy:"no-referrer", hidden:original, style:{height:height+"px"}}));
     }
-    function MeasuredArticle({onHeightChange, children}) {
+    function MeasuredArticle({onHeightChange, children, lang}) {
         const node = useRef(null);
         useEffect(() => {
             if (!node.current || typeof onHeightChange !== "function") return;
@@ -91,7 +96,7 @@ function registerRich(registry, store, frameUrl) {
             observer.observe(node.current);
             return () => observer.disconnect();
         },[onHeightChange]);
-        return h("article", {className:"gc-rich", lang:"ja", ref:node}, children);
+        return h("article", {className:"gc-rich", lang, ref:node}, children);
     }
     function RichPost({postId, onHeightChange}) {
         const [, refresh] = useState(0);
@@ -109,8 +114,13 @@ function registerRich(registry, store, frameUrl) {
                     refresh(value => value+1);
                 }
             });
-            refresh(value => value+1);
-            return stop;
+            const redraw = () => refresh(value => value+1);
+            window.addEventListener("ghostco-language", redraw);
+            redraw();
+            return () => {
+                window.removeEventListener("ghostco-language", redraw);
+                stop();
+            };
         },[postId]);
         const e = store.getState().entities;
         const p = e.posts.posts[postId];
@@ -119,13 +129,14 @@ function registerRich(registry, store, frameUrl) {
         if (!answer && (!e.users.profiles[p.user_id] || e.users.profiles[p.user_id].is_bot ||
             !/^```(?:mermaid|sysml)\r?$/m.test(p.message) || /!(?:approve|reject)\b/i.test(p.message))) return null;
         const text = answer || p.message;
+        const lang = ghostLanguage();
         let figures = 0;
         const blocks = renderRichText(h, text, (language, code, key) => {
             figures++;
-            return h(Figure, {key, language, code});
+            return h(Figure, {key:key + "-" + lang, language, code, lang});
         });
         if (!answer && !figures || blocks.length === 1 && typeof blocks[0] === "string") return null;
-        return h(MeasuredArticle, {onHeightChange},
+        return h(MeasuredArticle, {onHeightChange, lang},
             answer && h("div", {className:"gc-report-label"}, p.message.split("\n")[1] + "　Dev"),
             ...blocks);
     }

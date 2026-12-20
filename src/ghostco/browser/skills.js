@@ -1,5 +1,53 @@
-function ghostSkills() {
+function ghostSkills(language = 'ja') {
+    const english = language === 'en' ? {
+        'fix-bug': [
+            'Reproduce and fix a bug',
+            'Describe the feature and the symptom to request an investigation, a fix and a test run.',
+            'In [feature], when I [action], I get [actual result]. I expected [expected result]. Check the registered documents for reproduction steps. In a dedicated copy, fix only the code causing the bug and report the results of the registered checks.',
+        ],
+        'retry-fix': [
+            'Revise a proposed fix',
+            'Describe the remaining issue and the behavior to preserve without relying on earlier messages.',
+            'In [feature], I still see [remaining issue]. Please preserve [behavior to keep]. Review the registered documents for evidence. Start from a dedicated copy of the current baseline, revise the fix and run the registered checks.',
+        ],
+        reproduction: [
+            'Document steps to reproduce an issue',
+            'Identify the conditions that trigger a symptom and flag missing information.',
+            'I see [symptom] in [feature]. Use the registered documents to list prerequisites, steps in order and observed behavior. Mark undocumented steps as unknown. Do not fill in gaps.',
+        ],
+        requirements: [
+            'Find the relevant requirements',
+            'Look up expected behavior and exceptions in the registered documents.',
+            'What should happen when I [action] in [feature]? Use the registered documents to describe normal behavior and exceptions separately. Cite the relevant section headings for each where available.',
+        ],
+        compare: [
+            'Compare behavior across conditions',
+            'See how settings or usage conditions affect a feature.',
+            'Compare how [feature] behaves under [condition A] and [condition B] using only the registered documents. List similarities, differences and questions the documents leave open.',
+        ],
+        timeout: [
+            'Fix a timeout',
+            'Check how long the operation should wait, then fix it and send it to QA.',
+            'The operation [operation name] times out under [conditions]. Check the registered documents for the intended wait conditions. In a dedicated copy, fix only that operation and send the change to QA for the registered checks.',
+        ],
+        validation: [
+            'Fix input validation',
+            'Specify which inputs to accept or reject. Include research and QA.',
+            'The field [field name] should accept [allowed input] and reject [invalid input]. Confirm the rules in the registered documents. In a dedicated copy, fix the validation logic and have QA run the registered checks.',
+        ],
+        message: [
+            'Improve an error message',
+            'Explain what went wrong and what to do next, then send the wording to QA.',
+            'On [screen], improve the message shown when [failure condition]. Confirm the recovery steps in the registered documents. In a dedicated copy, change only the message and preserve the existing behavior. Send the change to QA for the registered checks.',
+        ],
+        baseline: [
+            'Test the current baseline',
+            'Run checks against Git HEAD. Uncommitted changes are excluded.',
+            'Run all required registered checks on a read-only copy of the current Git baseline. Identify the baseline and report the result of each check.',
+        ],
+    } : null;
     function skill(id, role, title, brief, instructions, source = 'docs/office.md') {
+        if (english) [title, brief, instructions] = english[id];
         return Object.freeze({id, role, title, brief, instructions, source, version: 1});
     }
 
@@ -24,7 +72,8 @@ function ghostSkills() {
             '現在のGit基準版の読み取り専用コピーで、登録済みの必須検査を行ってください。基準版と検査ごとの結果を教えてください。'),
     ]);
 
-    const labels = {all: '全員 みんな チーム team', research: '調査 リサーチ', dev: '開発', qa: '品質保証 テスト'};
+    const labels = english ? {all: 'everyone whole team', research: 'researcher investigation', dev: 'developer development engineering', qa: 'quality assurance testing'}
+        : {all: '全員 みんな チーム team', research: '調査 リサーチ', dev: '開発', qa: '品質保証 テスト'};
     const normalize = value => String(value ?? '').normalize('NFKC').toLowerCase().trim()
         .replace(/[ァ-ヶ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 96));
     const index = all.map(item => normalize([

@@ -3,12 +3,14 @@
     "use strict";
     const send = (type, height = 0) => parent.postMessage({type, height}, "*");
     async function receive(event) {
-        if (parent === window || event.source !== parent || event.origin !== new URL(location.href).origin ||
-            typeof event.data !== "string") return;
+        if (parent === window || event.source !== parent || event.origin !== new URL(location.href).origin) return;
+        // Older callers send only the diagram source.
+        const {input, lang} = typeof event.data === "string" ? {input:event.data, lang:"ja"} : event.data || {};
+        if (typeof input !== "string" || (lang !== "ja" && lang !== "en")) return;
         window.removeEventListener("message", receive);
         try {
-            const input = event.data;
             if (!input || input.length > 8192) throw Error();
+            document.documentElement.lang = lang;
             mermaid.initialize({
                 startOnLoad: false, securityLevel: "strict", htmlLabels: false,
                 flowchart: {htmlLabels: false, useMaxWidth: true, curve: "basis", nodeSpacing: 24},
@@ -42,7 +44,9 @@
             picture.style.height = "auto";
             const zoom = document.createElement("button");
             zoom.type = "button";
-            zoom.textContent = "拡大";
+            const zoomIn = lang === "en" ? "Zoom in" : "拡大";
+            const fit = lang === "en" ? "Fit to width" : "全体表示";
+            zoom.textContent = zoomIn;
             zoom.setAttribute("aria-pressed", "false");
             zoom.style.cssText = "position:sticky;left:4px;top:0;z-index:1;min-height:44px;padding:5px 18px;margin:0 auto 4px;background:#eeedff;color:#383876;border:1px solid #aaa6d4;border-radius:10px;font:bold 14px system-ui;cursor:pointer";
             picture.before(zoom);
@@ -50,7 +54,7 @@
             zoom.addEventListener("click", () => {
                 expanded = !expanded;
                 picture.style.width = expanded ? nativeWidth + "px" : "100%";
-                zoom.textContent = expanded ? "全体表示" : "拡大";
+                zoom.textContent = expanded ? fit : zoomIn;
                 zoom.setAttribute("aria-pressed", String(expanded));
                 if (!expanded) window.scrollTo(0,0);
                 size();
