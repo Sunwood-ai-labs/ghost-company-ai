@@ -35,6 +35,17 @@ _NAMES_ONLY = re.compile(
     r"(?:ファイル(?:の)?(?:名(?:前)?|パス)|相対パス)\s*(?:だけ|のみ)|\b(?:only|just) (?:the )?(?:file ?names?|paths?)\b",
     re.IGNORECASE,
 )
+# A request for a line of prose must not become a program proposal. Explicit
+# execution, workspaces and follow-ups about changes keep their original flow.
+_SHORT_ANSWER = re.compile(
+    r"一文で|(?:だけ|のみ)(?:を)?(?:短く|簡潔に)?(?:教えて|答えて|で返して|お願い)|"
+    r"\b(?:reply|respond|answer|summarize|write) (?:only |in )?(?:a |one )?(?:short )?(?:sentence|line|word)\b",
+    re.IGNORECASE,
+)
+_WORK = re.compile(
+    r"実行|操作|ファイル|書き込|保存|テスト|変更|修正|読み込|検索|スクリプト|プログラム|\b(?:file|run|test|python|execute|write to|save)\b",
+    re.IGNORECASE,
+)
 _VOTE = re.compile(r"!(approve|reject) ([0-9a-fA-F]{8})")
 
 
@@ -356,6 +367,14 @@ class Run:
                     raise Halt("FAILED", "ファイル名の回答にプログラムを含めることはできません。")
             elif not turn and conversation.changes:
                 proposal = await self.propose(instructions, messages, changes=conversation.changes)
+            elif not turn and _SHORT_ANSWER.search(text) and not _WORK.search(text):
+                proposal = await self.propose(
+                    "会話で尋ねられたことに、そのまま読める簡潔な文章で答える。実行や外部検索は行わない。",
+                    messages,
+                    report=True,
+                )
+                if proposal.code is not None:
+                    raise Halt("FAILED", "回答だけを求める依頼で実行の提案を拒否しました。")
             else:
                 proposal = await self.propose(instructions, messages)
             if verbatim and not turn and proposal.code != verbatim:

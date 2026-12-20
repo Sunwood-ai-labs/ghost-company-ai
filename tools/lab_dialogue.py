@@ -73,7 +73,16 @@ async def observe(base):
                 require(answer and not FORBIDDEN.search(answer))
                 answers.append(answer)
                 return web.Response(body=response.content, content_type="application/json")
-            except Exception:  # noqa: BLE001 - redact HTTP errors
+            except Exception as exc:  # noqa: BLE001 - redact HTTP errors
+                lines = [
+                    f.lineno
+                    for f in traceback.extract_tb(exc.__traceback__)
+                    if f.filename == __file__
+                ]
+                print(
+                    f"FAIL relay turn={len(answers) + 1} class={type(exc).__name__} lines={lines}",
+                    flush=True,
+                )
                 return web.Response(status=502)
 
         app = web.Application()
@@ -131,6 +140,9 @@ async def dialogue(mm, answers):
                     p for p in await mm.posts() if p["user_id"] == mm.bot and p["id"] not in seen
                 ]
                 if fresh:
+                    print(
+                        f"DM turn={n + 1} posts={len(fresh)} completions={len(answers)}", flush=True
+                    )
                     require(len(fresh) == 1 and len(answers) == n + 1)
                     reply = fresh[0]
                     require(
@@ -149,6 +161,10 @@ async def dialogue(mm, answers):
                             and not DATE.search(body)
                         )
                     pairs.append((owner, reply))
+                    print(
+                        f"PASS DM turn={n + 1} chars={len(body)} date={bool(DATE.search(body))}",
+                        flush=True,
+                    )
                     seen.add(reply["id"])
                     break
                 await asyncio.sleep(0.5)
