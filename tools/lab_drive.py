@@ -59,16 +59,11 @@ async def exercise(mm):
         "PASS second author, two revisions, stale write, multi-chunk file and private bot output",
         flush=True,
     )
-    await mm.api(f"/plugins/{ID}/disable", method="POST")
-    await mm.api(f"/plugins/{ID}/enable", method="POST")
-    require(await support.list(channel) == [c, b, a])
-    require(await ceo.read(a) == source)
-    require(await support.read(b) == "移行日は金曜日。事前連絡は木曜まで。".encode())
-    require(await bot.read(c) == b"check,pass\n" + bytes(range(256)) * 2100)
-    print("PASS service restart retained exact revision bytes and author history", flush=True)
     from tools.lab_drive_ui import exercise as exercise_ui
 
     output = Path(os.environ["GHOSTCO_SCREEN_DIR"])
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "office-layout.json").write_text('{"passed":false}', encoding="utf8")
     await exercise_ui(mm, mm.site + "/labteam/channels/handover", channel, output)
     saved = await ceo.list(channel)
     require(len(saved) == 5 and saved[2:] == [c, b, a])
@@ -77,6 +72,14 @@ async def exercise(mm):
         await support.read(saved[0])
         == "展示会の設営メモ\n金曜の朝9時に正面入口で集合します。".encode()
     )
+    await mm.api(f"/plugins/{ID}/disable", method="POST")
+    await mm.api(f"/plugins/{ID}/enable", method="POST")
+    require(await support.list(channel) == saved)
+    require(any(row["id"] == ID for row in await mm.api("/plugins/webapp")))
+    require(await ceo.read(a) == source)
+    require(await support.read(b) == "移行日は金曜日。事前連絡は木曜まで。".encode())
+    require(await bot.read(c) == b"check,pass\n" + bytes(range(256)) * 2100)
+    print("PASS service restart retained exact revision bytes and author history", flush=True)
     (output / "office-layout.json").write_text(
         json.dumps(
             {"browser": "Chrome", "desktop": [1440, 900], "mobile": [390, 844], "versions": 2}

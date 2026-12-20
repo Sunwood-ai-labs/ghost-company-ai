@@ -37,7 +37,7 @@ async def _target(mm, room_url, channel):
 
 
 @asynccontextmanager
-async def _session(browser, mm, room_url, phone):
+async def _session(browser, mm, room_url, phone, output):
     context = await browser.new_context(
         viewport={"width": 390, "height": 844} if phone else {"width": 1440, "height": 900},
         device_scale_factor=3 if phone else 2,
@@ -46,14 +46,34 @@ async def _session(browser, mm, room_url, phone):
         accept_downloads=True,
         service_workers="block",
     )
+    page = None
     try:
         await lab_session(mm, context)
         page = await context.new_page()
         page.set_default_timeout(10000)
+        observed = []
+        page.on(
+            "response",
+            lambda r: (
+                observed.append((r.request.method, r.status, r.request.resource_type))
+                if f"/{ID}/" in r.url or "/plugins/webapp" in r.url
+                else None
+            ),
+        )
+        errors = []
+        page.on(
+            "pageerror",
+            lambda e: errors.append(
+                e.name if e.name in ("ReferenceError", "SyntaxError", "TypeError") else "other"
+            ),
+        )
         await page.goto(room_url, wait_until="domcontentloaded", timeout=15000)
         control = page.locator(
             "#navbar .gc-pocket:visible" if phone else "#global-header [data-gc-drive-open]:visible"
         ).first
+        await page.locator("#navbar" if phone else "#global-header").first.wait_for(
+            state="attached", timeout=15000
+        )
         await control.wait_for(timeout=15000)
         require(page.url == room_url)
         for label in ("了解", "いいえ、自分で調べます"):
@@ -70,6 +90,40 @@ async def _session(browser, mm, room_url, phone):
             await control.click()
         await page.locator("[data-drive=folder]:visible").wait_for()
         yield page
+    except Exception:
+        if page and not page.is_closed():
+            info = await page.evaluate("""() => Object.fromEntries([
+            '#navbar', '#global-header', '#RightControlsContainer', '#searchFormContainer',
+            '#ghostco-wallpaper', '#gc-workspace', '.gc-bar', '.gc-pocket', '.gc-drive',
+            '[data-gc-drive-open]', 'dialog[open]', '.gc-drive-warning', '.gc-library', '.gc-drive-saved'
+            ].map(q => [q, Array.from(document.querySelectorAll(q)).map(e =>
+                [e.clientWidth,e.clientHeight])]))""")
+            print(
+                "Drive diagnostics",
+                phone,
+                page.url == room_url,
+                info,
+                observed[-10:],
+                errors[:6],
+                flush=True,
+            )
+            if (
+                page.url == room_url
+                and not await page.locator(
+                    "input[type=password]:visible, input[type=email]:visible"
+                ).count()
+            ):
+                await _shot(
+                    page,
+                    mm,
+                    output
+                    / (
+                        "office-drive-error-phone.png"
+                        if phone
+                        else "office-drive-error-desktop.png"
+                    ),
+                )
+        raise
     finally:
         await context.close()
 
@@ -166,7 +220,7 @@ async def _capture(page, mm, room_url, output, label, preview):
 
 
 async def _run(browser, mm, room_url, channel, output):
-    async with _session(browser, mm, room_url, False) as page:
+    async with _session(browser, mm, room_url, False, output) as page:
         for version, text in ((1, _FIRST), (2, _LATEST)):
             if version == 2:
                 await page.locator("[data-drive=back]:visible").click()
@@ -174,7 +228,7 @@ async def _run(browser, mm, room_url, channel, output):
             preview = await _preview(page, version, text)
             await _capture(page, mm, room_url, output, f"desktop-v{version}", preview)
 
-    async with _session(browser, mm, room_url, True) as page:
+    async with _session(browser, mm, room_url, True, output) as page:
         await _open(page, phone=True)
         await _preview(page, 2, _LATEST)
         versions = page.locator("[data-drive=version]:visible")
