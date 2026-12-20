@@ -20,10 +20,11 @@ from ghostco.ledger import Scope
 from ghostco.mattermost import Mattermost
 from ghostco.model import ModelConfig
 from ghostco.review import review
-from tools.acceptance import approval, require
+from tools.acceptance import require
+from tools.drive_evidence import approval_files, checked_vote
 from tools.lab_inference import MODEL, completions, ollama, phase
 from tools.lab_mattermost import docker, lab
-from tools.lab_team import DEV, INITIAL, QUESTION, document, fixture
+from tools.lab_team import DEV, INITIAL, QUESTION, dm_body, document, fixture
 
 REQUEST = "@all " + QUESTION + "\n```python exact\n" + DEV + "\n```"
 
@@ -133,12 +134,10 @@ async def exercise(mm, transport, repo, qa):
                     continue
                 require(p["root_id"] == dm_root)
                 seen.add(p["id"])
-                message = p["message"]
-                require(message.startswith("```\n") and message.endswith("\n```"))
-                body = message[4:-4]
+                body = await dm_body(mm, p)
 
                 if body.startswith(prefix):
-                    return message
+                    return p, body
                 require(
                     "!approve " not in body
                     and not re.match(r"^(?:FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-", body)
@@ -147,7 +146,8 @@ async def exercise(mm, transport, repo, qa):
 
         return await until(read)
 
-    dev = approval(await receive("承認待ち　Dev "), DEV)
+    dev_post, _ = await receive("承認待ち　Dev ")
+    dev = await checked_vote(mm, dev_post, DEV)
     require(ledger.latest(scope).state == "WAITING")
     (work,) = (router.settings.home / "cases").glob("case-*/Dev-*/settings.json")
     require(work.read_bytes() == INITIAL)
@@ -168,8 +168,9 @@ async def exercise(mm, transport, repo, qa):
             baseline.add(post["id"])
     phase("Dev approval in owner DM")
     await mm.post("!approve " + dev, dm_root)
-    prompt = await receive("承認待ち　QA ")
-    vote = approval(prompt, qa)
+    qa_post, _ = await receive("承認待ち　QA ")
+    vote = await checked_vote(mm, qa_post, qa)
+    _, prompt = await approval_files(mm, qa_post)
     job = ledger.latest(scope)
     refs = ledger.artifacts(job.job_id)
     require(vote != dev and "読み取り専用" in prompt and len(refs) == 2 and refs[1] in prompt)
@@ -179,7 +180,7 @@ async def exercise(mm, transport, repo, qa):
     require(ledger.latest(scope).state == "WAITING")
     phase("QA approval in same DM and sealed review")
     await mm.post("!approve " + vote, dm_root)
-    result = await receive("DONE　J-" + job.job_id)
+    _, result = await receive("DONE　J-" + job.job_id)
     refs = ledger.artifacts(job.job_id)
     require(len(refs) == 3 and all(ref in result for ref in refs))
     require(all(word in result for word in ("未確認事項", "本人の判断", "LOGIN_TIMEOUT　DONE")))
@@ -206,6 +207,7 @@ async def exercise(mm, transport, repo, qa):
     posts = await until(completed, 15)
     require(all(p["root_id"] == root for p in posts))
     messages = [p["message"] for p in posts]
+    require(all("```" not in msg for msg in messages))
     forbidden = (
         dev,
         vote,
@@ -244,7 +246,9 @@ async def exercise(mm, transport, repo, qa):
     require(not await bot_posts(mm.foreign) and not await bot_posts(mm.public))
     from tools.lab_speakers import request_review
 
-    await request_review(mm, mm.group, root, dm_root, refs, '+{"login_timeout_seconds"：30}')
+    await request_review(
+        mm, mm.group, root, dm_root, refs, '+{"login_timeout_seconds"：30}', explicit_page=True
+    )
     return root
 
 

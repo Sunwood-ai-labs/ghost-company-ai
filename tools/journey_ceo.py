@@ -16,7 +16,8 @@ from ghostco.config import Settings
 from ghostco.ledger import Ledger, Scope
 from ghostco.model import Model, ModelConfig, Proposal
 from ghostco.review import review
-from tools.acceptance import approval, require
+from tools.acceptance import require
+from tools.drive_evidence import approval_files, checked_vote, record
 from tools.lab_crew import QA
 from tools.lab_office import until
 from tools.lab_office_screen import _shot
@@ -34,6 +35,8 @@ SUMMARY = "timeout.txt に30秒の値を改行なしで記録しました。"
 async def _capture(ui, mm, output, name, tickets):
     # Mask only synthetic vote strings, then restore the exact text before continuing.
     page = ui.page
+    if name != "02-answer":
+        require(not await page.locator(".gc-drive:visible").count())
     restore = await page.evaluate_handle(
         """tickets => {
         const saved = [];
@@ -87,20 +90,44 @@ async def _journey(mm, cfg, channel, speakers, output, docs, ui):
                 result = db.execute("SELECT state FROM receipts WHERE run_id=?", (rid,)).fetchall()
                 require(result == ([("DONE",)] if d else []))
 
-    async def reply(root, word, *, room=False, topic=None):
+    async def details(post, kind):
+        props = post["props"]
+        require(props.get("ghostco_kind") == kind and props.get("ghostco_drive"))
+        message = post["message"]
+        require(0 < len(message) <= 1000 and "```" not in message and "~~~" not in message)
+        body = await record(mm, post)
+        require(body and body != message)
+        if kind == "result":
+            require(message == "作業が完了しました。")
+        return body
+
+    async def reply(root, word, *, room=False, topic=None, kind=None):
         async def read():
             hits = []
             for p in await mm.posts(channel if room else mm.dm):
-                if p["user_id"] != mm.bot or word not in p["message"]:
+                if p["user_id"] != mm.bot:
                     continue
+                message = p["message"]
                 if room:
-                    if p["root_id"] != root:
+                    if p["root_id"] != root or word not in message:
                         continue
-                elif p["props"].get("ghostco_root") != root:
+                elif p["props"].get("ghostco_root") != root or not p["root_id"]:
                     continue
                 else:
-                    require(p["props"]["ghostco_room"] == channel and p["root_id"])
+                    if kind:
+                        if p["props"].get("ghostco_kind") != kind:
+                            continue
+                        require((await details(p, kind)).startswith(word))
+                    elif word not in message:
+                        continue
+                    require(p["props"]["ghostco_room"] == channel)
                     require(not topic or topic == p["root_id"])
+                    require("```" not in message and "~~~" not in message)
+                    if word.startswith("承認待ち"):
+                        require(
+                            message.startswith(word)
+                            and p["props"].get("ghostco_kind") == "approval"
+                        )
                 require(not p["edit_at"] and not p["delete_at"])
                 hits.append(p)
             require(len(hits) <= 1)
@@ -114,7 +141,17 @@ async def _journey(mm, cfg, channel, speakers, output, docs, ui):
         done = await reply(root, "**完了**", room=True)
         j = job(root)
         require(j.state == "DONE")
-        await reply(root, "DONE　J-" + j.job_id, topic=topic)
+        await reply(root, "DONE　J-" + j.job_id, topic=topic, kind="result")
+        progress = []
+        for post in reversed(await mm.posts(mm.dm)):
+            props = post["props"]
+            if post["user_id"] != mm.bot or post["root_id"] != topic:
+                continue
+            if props.get("ghostco_kind") == "progress":
+                require(props.get("ghostco_root") == root and props.get("ghostco_room") == channel)
+                require(not post["edit_at"] and not post["delete_at"])
+                progress.append(await details(post, "progress"))
+        require(all(any(body.startswith(role + " ") for body in progress) for role in roles))
         parent = await mm.api(f"/posts/{topic}")
         require(
             parent["channel_id"] == mm.dm and parent["user_id"] == mm.bot and not parent["root_id"]
@@ -126,7 +163,7 @@ async def _journey(mm, cfg, channel, speakers, output, docs, ui):
             [p["user_id"] for p in posts if p["user_id"] != mm.bot] == [speakers[k] for k in roles]
         )
         for p in posts:
-            require(not p.get("file_ids"))
+            require(not p.get("file_ids") and not p["props"].get("ghostco_drive"))
             text = p["message"].replace(number, "")
             require(
                 not any(
@@ -157,9 +194,10 @@ async def _journey(mm, cfg, channel, speakers, output, docs, ui):
         root = await ui.send(REQUEST, channel=channel)
         dev = await reply(root, "承認待ち　Dev ")
         topic = dev["root_id"]
-        token = approval(dev["message"], DEV)
+        token = await checked_vote(mm, dev, DEV)
+        _, terms = await approval_files(mm, dev)
         tickets.append(token)
-        require("変更可能" in dev["message"] and "期限" in dev["message"])
+        require("変更可能" in terms and "期限" in terms + dev["message"])
         j = job(root)
         # FakeBrowser supplies the finding directly, without a Model.read call.
         require(j.state == "WAITING" and j.step == 2 and j.calls == 1)
@@ -188,13 +226,14 @@ async def _journey(mm, cfg, channel, speakers, output, docs, ui):
         require(not target.exists() and job(root) == j)
         await ui.vote(topic, dev, token)
         prompt = await reply(root, "承認待ち　QA ", topic=topic)
-        qa = approval(prompt["message"], QA)
-        require(qa != token and "読み取り専用" in prompt["message"])
+        qa = await checked_vote(mm, prompt, QA)
+        _, terms = await approval_files(mm, prompt)
+        require(qa != token and "読み取り専用" in terms)
         tickets.append(qa)
         waiting = job(root)
         require(waiting.state == "WAITING" and waiting.run_id != j.run_id)
         refs = ledger.artifacts(j.job_id)
-        require(len(refs) == 2 and refs[1] in prompt["message"] and target.read_bytes() == b"30")
+        require(len(refs) == 2 and refs[1] in terms and target.read_bytes() == b"30")
         runs(waiting, ["APPROVE", None])
         await ui.visible(prompt, "!approve")
         if old:
@@ -208,25 +247,27 @@ async def _journey(mm, cfg, channel, speakers, output, docs, ui):
         else:
             await _capture(ui, mm, output, "01-qa", tickets)
         await ui.vote(topic, prompt, qa)
-        outcome = await reply(root, "DONE　J-" + j.job_id, topic=topic)
-        await ui.visible(outcome, "DONE")
+        outcome = await reply(root, "DONE　J-" + j.job_id, topic=topic, kind="result")
+        await ui.visible(outcome, outcome["message"])
+        result = await details(outcome, "result")
         final = await audit(root, topic, ("Research", "Dev", "QA"))
         runs(final, ["APPROVE", "APPROVE"])
         refs = ledger.artifacts(j.job_id)
-        require(final.calls == 2 and len(refs) == 3 and "TIMEOUT　DONE" in outcome["message"])
+        require(final.calls == 2 and len(refs) == 3 and "TIMEOUT　DONE" in result)
         diff = review(cfg.home, j.job_id, refs[1], require_submitted=True)
         require("合格 " + refs[2] in diff and "+30" in diff and "timeout.txt" in diff)
         require(target.read_bytes() == b"30" and not (cfg.workspace / "timeout.txt").exists())
         require((cfg.workspace / "settings.json").read_bytes() == INITIAL)
         if old:
             await ui.send("!status", topic)
-            status = await reply(root, "J-" + j.job_id + " DONE", topic=topic)
-            await ui.visible(status, "DONE")
+            status = await reply(root, "J-" + j.job_id + " DONE", topic=topic, kind="status")
+            await ui.visible(status, status["message"])
             require(await audit(a, at, ("Research", "Dev", "QA")) == previous)
             runs(previous, ["APPROVE", "APPROVE"])
         else:
             report = await request_review(mm, channel, root, topic, refs, "+30", ui=ui)
-            require("QA 合格" in await ui.visible(report, "変更と検査"))
+            await ui.visible(report, "変更と検査")
+            require("QA 合格" in await details(report, "review"))
         cases.append((root, topic, final))
         mark(tag + " Dev=1 QA=1 DONE")
 
@@ -242,12 +283,15 @@ async def _journey(mm, cfg, channel, speakers, output, docs, ui):
     counts(1)
     await ui.open(room=True)
     root = await ui.send("＠シオリ、" + QUESTION, channel=channel)
-    answer = await reply(root, "DONE　J-")
+    answer = await reply(root, "DONE　J-", kind="result")
     topic = answer["root_id"]
     j = await audit(root, topic, ("Research",))
     await ui.private(root, answer["id"])
-    require(FINDING in await ui.visible(answer, "30秒"))
-    await _capture(ui, mm, output, "02-answer", tickets)
+    await ui.visible(answer, answer["message"])
+    result = await details(answer, "result")
+    require(FINDING in result)
+    async with ui.preview(answer, result):
+        await _capture(ui, mm, output, "02-answer", tickets)
     runs(j, [])
     require(len(docs.questions) == 2)
     cases.append((root, topic, j))
@@ -256,9 +300,9 @@ async def _journey(mm, cfg, channel, speakers, output, docs, ui):
     counts(3)
     require(len(docs.questions) == 3 and len({t for _, t, _ in cases}) == 3)
     require([p["id"] for p in await mm.posts(channel) if p["root_id"] == bad] == [guide["id"]])
-    for r, t, record in cases:
-        require(job(r) == record)
-        await reply(r, "DONE　J-" + record.job_id, topic=t)
+    for r, t, final_job in cases:
+        require(job(r) == final_job)
+        await reply(r, "DONE　J-" + final_job.job_id, topic=t, kind="result")
         await reply(r, "**完了**", room=True)
     with closing(
         sqlite3.connect((cfg.home / "host" / "host.sqlite3").as_uri() + "?mode=ro", uri=True)

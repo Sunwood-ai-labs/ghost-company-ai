@@ -18,7 +18,8 @@ from ghostco import cli, decisions, router
 from ghostco.config import Settings
 from ghostco.ledger import Ledger, Scope
 from ghostco.model import Model, ModelConfig, Proposal
-from tools.acceptance import approval, require
+from tools.acceptance import require
+from tools.drive_evidence import approval_files, checked_vote, record
 from tools.journey_ui import observed, walkthrough
 from tools.lab_crew import QA
 from tools.lab_mattermost import local_site
@@ -142,13 +143,15 @@ async def prepare(mm, ledger, channel, label, edits, proposals):
                     continue
                 seen.add(p["id"])
                 require(p["channel_id"] == mm.dm and p["props"]["ghostco_room"] == channel)
-                if p["message"].startswith("```\n" + prefix):
+                kind = p["props"].get("ghostco_kind")
+                body = await record(mm, p) if kind == "result" else p["message"]
+                if body.removeprefix("```\n").startswith(prefix):
                     return p
                 require(
                     "!approve " not in p["message"]
                     and not re.search(
                         r"^(?:FAILED|UNKNOWN|EXPIRED|CANCELLED|DONE)　J-",
-                        p["message"],
+                        body,
                         re.MULTILINE,
                     )
                 )
@@ -161,17 +164,22 @@ async def prepare(mm, ledger, channel, label, edits, proposals):
             p = await receive("承認待ち　" + role + " ")
             topic = topic or p["root_id"]
             require(topic and topic == p["root_id"] and ledger.latest(scope).state == "WAITING")
+            vote = await checked_vote(mm, p, code)
+            require(re.fullmatch(r"[0-9a-f]{8}", vote))
             if role == "QA":
-                require("読み取り専用" in p["message"])
-                require(ledger.artifacts(ledger.latest(scope).job_id)[-1] in p["message"])
-            await mm.post("!approve " + approval(p["message"], code), topic)
+                _, terms = await approval_files(mm, p)
+                require("読み取り専用" in terms)
+                require(ledger.artifacts(ledger.latest(scope).job_id)[-1] in terms)
+            await mm.post("!approve " + vote, topic)
     job = ledger.latest(scope).job_id
     result = await receive("DONE　J-" + job)
+    require(result["props"]["ghostco_kind"] == "result" and result["props"]["ghostco_drive"])
+    report = await record(mm, result)
     refs = ledger.artifacts(job)
     require(not proposals and len(refs) == 1 + 2 * len(edits))
-    require(result["root_id"] == topic and all(ref in result["message"] for ref in refs))
-    require(result["message"].count("TIMEOUT　FAILED") == len(edits) - 1)
-    require("TIMEOUT　DONE" in result["message"] and ledger.get(job).state == "DONE")
+    require(result["root_id"] == topic and all(ref in report for ref in refs))
+    require(report.count("TIMEOUT　FAILED") == len(edits) - 1)
+    require("TIMEOUT　DONE" in report and ledger.get(job).state == "DONE")
     require(not decisions.decision(ledger, scope))
 
     async def finished():
@@ -301,12 +309,40 @@ async def open_case(mm, browser, case, label, output, latest=None):
     async with page.expect_request(f"{mm.site}/labteam/pl/{case.done}"):
         await entry.click()
     await page.locator("#reply_textbox:visible").wait_for(timeout=15000)
-    await rendered(page, case.done, "DONE")
+    result = await mm.api("/posts/" + case.done)
+    require(result["root_id"] == case.topic)
+    await open_record(page, result, await record(mm, result))
+    await close_record(page)
     await rendered(page, case.topic, case.ticket)
     return page, start, latest_ok
 
 
+async def open_record(page, post, body):
+    refs = post["props"].get("ghostco_drive")
+    if not refs:
+        return await rendered(page, post["id"], body.splitlines()[0])
+    fid = json.loads(refs)[0]["id"]
+    require(re.fullmatch("[0-9a-f]{32}", fid))
+    button = page.locator(
+        f'#threadViewerScrollContainer [id$="{post["id"]}"] button[data-gc-file="{fid}"]'
+    ).filter(has_text="資料を開く")
+    await button.click()
+    preview = page.locator('.gc-drive [data-drive="preview"]:visible')
+    await preview.wait_for()
+    require(await preview.text_content() == body)
+    return preview
+
+
+async def close_record(page):
+    drive = page.locator(".gc-drive:visible")
+    if await drive.count():
+        await page.keyboard.press("Escape")
+        await drive.wait_for(state="hidden")
+
+
 async def command(mm, page, case, text, expected, *, copy_from=None):
+    if copy_from is None:
+        await close_record(page)
     editor = page.locator("#reply_textbox:visible")
     require(not await editor.input_value())
     seen = {p["id"] for p in await mm.posts()}
@@ -327,6 +363,7 @@ async def command(mm, page, case, text, expected, *, copy_from=None):
         }""")
         require(selected == text)
         await page.keyboard.press("Control+c")
+        await close_record(page)
         await editor.click()
         await page.keyboard.press("Control+v")
     else:
@@ -354,8 +391,15 @@ async def command(mm, page, case, text, expected, *, copy_from=None):
         reply["props"]["ghostco_root"] == case.scope.root
         and reply["props"]["ghostco_room"] == case.scope.channel
     )
-    require(expected in reply["message"] and not reply["edit_at"] and not reply["delete_at"])
-    return await rendered(page, reply["id"], expected)
+    kind = {"!review": "review", "!status": "status"}.get(text.split()[0], "decision")
+    require(reply["props"]["ghostco_kind"] == kind and reply["channel_id"] == mm.dm)
+    body = await record(mm, reply)
+    require(expected in body and not reply["edit_at"] and not reply["delete_at"])
+    if kind == "review":
+        require(reply["message"].startswith(expected) and reply["props"]["ghostco_drive"])
+    if kind == "status" or expected == "採用を記録":
+        require(reply["props"]["ghostco_drive"])
+    return await open_record(page, reply, body)
 
 
 async def status(mm, page, case, choice="未記録"):
@@ -453,6 +497,7 @@ async def journey(mm, browser, cfg, channel, proposals, output):
     )
     require(all(s not in text for s in (other.refs[-2], final.refs[1], "省略", "welcome.txt")))
     require((await last.evaluate(_MEASURE, "!adopt"))[0])
+    await evidence(page, mm, output, "03-review")
     adopt = "!adopt " + revision
     accepted = await command(mm, page, final, adopt, "採用を記録", copy_from=last)
     text = await accepted.inner_text()
@@ -484,6 +529,8 @@ async def journey(mm, browser, cfg, channel, proposals, output):
                         case.topic,
                         case.job,
                         *case.refs,
+                        "ghostco_drive",
+                        "!reject",
                         "!approve",
                         "!adopt",
                         "http",

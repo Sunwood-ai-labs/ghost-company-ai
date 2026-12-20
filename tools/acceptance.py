@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import re
@@ -9,6 +10,7 @@ import secrets
 import time
 from datetime import UTC, date, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 
@@ -116,7 +118,7 @@ def exercise(
     before_approval=None,
 ) -> None:
     def api(method, path, body=None):
-        response = client.request(method, path, json=body)
+        response = client.request(method, path, json=body, auth=None, follow_redirects=False)
         response.raise_for_status()
         return response.json()
 
@@ -125,6 +127,7 @@ def exercise(
 
     empty()
     require(owner != bot and all(re.fullmatch("[a-z0-9]{26}", i) for i in (owner, bot)))
+    require(re.fullmatch(r"Bearer [!-~]+", client.headers.get("authorization", "")))
     me = api("GET", "users/me")
     other = api("GET", "users/" + bot)
     require(me["id"] == owner and not me.get("is_bot") and other["id"] == bot and other["is_bot"])
@@ -154,10 +157,12 @@ def exercise(
         + "\n```"
     )
     seen = set()
-    jobs = set()
+    progressed = False
+    job_id = None
     deadline = time.monotonic() + 240
 
     def wait(stage, request):
+        nonlocal progressed, job_id
         for _ in range(120):
             require(time.monotonic() < deadline)
             if stage == "approval":
@@ -172,34 +177,77 @@ def exercise(
                     and post["root_id"] == root["id"]
                     and not post.get("edit_at")
                     and not post.get("delete_at")
+                    and not post.get("type")
+                    and not post.get("file_ids")
+                    and not post.get("filenames")
+                    and not (post.get("metadata") or {}).get("files")
+                    and not (post.get("props") or {}).get("attachments")
                     and not (post.get("props") or {}).get("from_webhook")
                 )
-                if post["id"] in seen or post["create_at"] < request["create_at"]:
+                if post["id"] in seen:
                     continue
+                require(post["create_at"] >= request["create_at"])
                 seen.add(post["id"])
                 msg = post["message"]
-                state = re.match(
-                    r"^`{3}\n(FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-([a-f0-9]{32})\n", msg
+                props = post.get("props") or {}
+                kind = props.get("ghostco_kind")
+                require(
+                    isinstance(msg, str)
+                    and msg.strip()
+                    and len(msg) <= 1000
+                    and "```" not in msg
+                    and "~~~" not in msg
+                    and not msg.startswith("受付")
                 )
-                if state:
-                    report["terminal"] = state[1]
-                    require(state[1] == "DONE" and stage != "approval" and state[2] not in jobs)
-                    jobs.add(state[2])
-                    answer = msg[state.end() :]
-                    require(answer.startswith("Dev　") and msg.endswith("\n```"))
-                    if stage == "followup":
-                        require(
-                            re.search(
-                                r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])",
-                                answer.replace("．", "."),
-                            )
-                        )
+                if stage == "followup":
+                    require(not kind and "ghostco_drive" not in props)
+                    require(msg.strip().replace("．", ".") == name)
                     found.append(True)
-                if "!approve" in msg:
-                    require(stage == "approval")
-                    found.append(approval(msg, code))
+                    continue
+                if stage == "approval":
+                    require(kind == "approval")
+                    source, terms = documents(client, owner, bot, channel, post)
+                    found.append(approval(msg, code, source, terms))
+                    continue
+                require(
+                    (kind == "status" if stage == "status" else kind in ("progress", "result"))
+                    and "!approve" not in msg
+                    and "!reject" not in msg
+                )
+                (body,) = documents(client, owner, bot, channel, post)
+                require(
+                    body not in msg
+                    and "J-" not in msg
+                    and name not in msg
+                    and "プログラムの結果" not in msg
+                )
+                if kind == "status":
+                    require(body.startswith(f"J-{job_id} DONE　") and "配送 result 成功" in body)
+                    found.append(True)
+                    continue
+                if kind == "progress":
+                    require(
+                        not progressed
+                        and body.startswith("Dev　プログラムの結果 DONE\n")
+                        and name in body.replace("．", ".")
+                    )
+                    progressed = True
+                    continue
+                state = re.match(
+                    r"^(FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-([a-f0-9]{32})\n", body
+                )
+                require(state)
+                report["terminal"] = state[1]
+                job_id = state[2]
+                require(
+                    state[1] == "DONE"
+                    and msg == "作業が完了しました。"
+                    and body[state.end() :].startswith("Dev　")
+                    and body[state.end() + 4 :].strip()
+                )
+                found.append(True)
             if found:
-                require(len(found) == 1)
+                require(len(found) == 1 and (stage != "write" or progressed))
                 return found[0]
             time.sleep(1)
         raise TimeoutError
@@ -219,10 +267,13 @@ def exercise(
     report.update(preapproval_entries=0, exact_code=True)
     if before_approval is not None:
         before_approval()
+    empty()
     approved = send("!approve " + ticket, root["id"])
     wait("write", approved)
     verify_file()
     report.update(files=1, content_matches=True)
+    wait("status", send("!status", root["id"]))
+    verify_file()
     question = send(
         "先ほど作成したファイルの名前だけを答えてください。実行は不要です。", root["id"]
     )
@@ -231,19 +282,94 @@ def exercise(
     report.update(same_thread_followup=True)
 
 
-def approval(message: str, code: str) -> str:
+def documents(client, owner, bot, channel, post):
+    """Resolve posted revisions with the already authenticated synchronous owner client."""
+    from ghostco.drive import _INDEX, DriveError, _decode, _revision, _site
+    from ghostco.records import _latest
+
+    if __package__:
+        from .drive_evidence import _references
+    else:
+        from drive_evidence import _references
+
+    require(re.fullmatch(r"Bearer [!-~]+", client.headers.get("authorization", "")))
+    base = str(client.base_url)
+    require(base.endswith("/api/v4/"))
+    site = base.removesuffix("/api/v4/")
+    url = site + "/plugins/ai.sunwood.ghost-company/drive/" + channel
+
+    def read(suffix, limit):
+        headers = {
+            "X-Ghost-Drive": "1",
+            "X-Requested-With": "XMLHttpRequest",
+            "Accept-Encoding": "identity",
+        }
+        with client.stream(
+            "GET", url + suffix, headers=headers, auth=None, follow_redirects=False, timeout=10
+        ) as response:
+            require(
+                response.status_code == 200
+                and response.headers.get("content-encoding", "identity").lower() == "identity"
+            )
+            length = response.headers.get("content-length")
+            require(length is None or (length.isdecimal() and int(length) <= limit))
+            data = bytearray()
+            for chunk in response.iter_bytes():
+                require(len(chunk) <= limit - len(data))
+                data.extend(chunk)
+            return bytes(data)
+
+    try:
+        _site(site)
+        refs = _references(SimpleNamespace(owner=owner, bot=bot, dm=channel), post)
+        approval_post = post["props"]["ghostco_kind"] == "approval"
+        if approval_post:
+            require([r["name"] for r in refs] == ["Dev.py", "Dev-実行条件.txt"])
+        raw = _decode(read("", _INDEX))
+        require(isinstance(raw, list) and len(raw) <= 300)
+        items = [_revision(row, channel) for row in raw]
+        rows = {r.id: r for r in items}
+        require(len(rows) == len(items))
+        selected = []
+        for ref in refs:
+            item = rows.get(ref["id"])
+            require(
+                item
+                and item.author == bot
+                and item.name == ref["name"]
+                and item.version == ref["version"]
+            )
+            selected.append(item)
+        if approval_post:
+            require(selected[0].case == selected[1].case)
+            for item in selected:
+                require(_latest(items, item.case, item.name, bot) == item)
+        texts = []
+        for item in selected if approval_post else selected[:1]:
+            data = read("/" + item.id, item.size)
+            require(len(data) == item.size and hashlib.sha256(data).hexdigest() == item.digest)
+            text = data.decode("utf-8")
+            require(text.strip())
+            texts.append(text)
+        return texts
+    except DriveError:
+        raise ValueError("Drive 照合失敗") from None
+
+
+def approval(message: str, code: str, source: str, terms: str) -> str:
     require(
-        message.startswith("```\n")
-        and message.endswith("\n```")
-        and message.count("```") == 2
-        and message.count("!approve") == 1
+        source == code and "固定作業先" in terms and "Python 3.12" in terms and "変更可能" in terms
     )
-    literals = re.findall(r'"(?:[^"\\\n]|\\.)*"', message)
-    require(len(literals) == 1 and json.loads(literals[0]) == code)
-    outside = message.replace(literals[0], "")
-    require('"' not in outside and "open(" not in outside and "exec(" not in outside)
+    require("読み取り専用" not in terms and "!approve" not in terms and "!reject" not in terms)
+    require(
+        message.startswith("承認待ち　Dev ")
+        and "Python 全文" not in message
+        and message.count("!approve") == message.count("!reject") == 1
+    )
+    require(not any(x in message for x in ('"', "open(", "exec(", "f.write(")))
     tickets = re.findall(r"!approve ([a-f0-9]{8})(?=\s|$)", message)
     require(len(tickets) == 1)
+    require(message.splitlines()[-2:] == [f"!approve {tickets[0]}", f"!reject {tickets[0]}"])
     return tickets[0]
 
 

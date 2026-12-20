@@ -11,6 +11,7 @@ from ghostco import cli, harnesses
 from ghostco.config import Settings
 from ghostco.ledger import Ledger, Scope
 from tools.acceptance import require
+from tools.drive_evidence import record
 from tools.lab_office import until
 
 OPEN = "opencode/zero"
@@ -34,14 +35,17 @@ async def _scenario(mm, settings, calls):
         topic = root or post["id"]
 
         async def received():
-            return any(
-                p["id"] not in previous
-                and p["channel_id"] == mm.dm
-                and p["root_id"] == topic
-                and p["user_id"] == mm.bot
-                and all(marker in p["message"] for marker in markers)
-                for p in await mm.posts()
-            )
+            for p in await mm.posts():
+                if (
+                    p["id"] not in previous
+                    and p["channel_id"] == mm.dm
+                    and p["root_id"] == topic
+                    and p["user_id"] == mm.bot
+                ):
+                    body = await record(mm, p)
+                    if all(marker in body for marker in markers):
+                        return True
+            return False
 
         await until(received, 8)
         return topic

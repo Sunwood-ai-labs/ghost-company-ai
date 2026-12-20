@@ -19,6 +19,7 @@ from tools.acceptance import require
 from tools.lab_inference import MODEL, completions, ollama, run_cli
 from tools.lab_mattermost import lab
 from tools.lab_observe import observe_directory
+from tools.lab_speakers import provision
 from tools.lab_touch import phone
 
 ASK = "青葉商店の利用開始日は4月17日です。お客様への案内を日付入りの一文で考えて。"
@@ -152,8 +153,10 @@ async def dialogue(mm, answers):
                     body = reply["message"]
                     require(len(body) <= 120 and not FORBIDDEN.search(body))
                     require(answers[n] in body)
-                    if n < 2:
+                    if n == 0:
                         require(DATE.search(answers[n]))
+                    elif n == 1:
+                        require(DATE.fullmatch(body.strip(" 。.．")))
                     else:
                         require(
                             "若葉会議室" in answers[n]
@@ -198,6 +201,7 @@ async def run():
     with tempfile.TemporaryDirectory(prefix="dialogue-") as tmp, ollama() as (cid, base):
         folder = Path(tmp).resolve()
         async with lab() as mm, observe(base) as (endpoint, answers):
+            await provision(mm)
 
             async def exercise(instance, work, report):
                 with observe_directory(work) as confirm_empty:

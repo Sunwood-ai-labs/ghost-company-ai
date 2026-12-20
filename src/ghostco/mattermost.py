@@ -13,6 +13,7 @@ import httpx
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
+from .drive import Drive, Revision
 from .names import Names
 from .office import LABEL
 
@@ -383,6 +384,19 @@ class Mattermost:
             props.update(ghostco_state=state, ghostco_people="|".join(names.mapping.values()))
         await self._deliver(channel, root, message, props)
 
+    async def _private_target(self, channel: str, root: str) -> None:
+        await self._login()
+        if not await self._dm(channel) or not await self._root(
+            channel, root, bot=(channel, root) in self._topics
+        ):
+            raise RuntimeError("返信先の DM または親投稿を確認できません")
+
+    async def private_drive(self, channel: str, root: str) -> Drive:
+        # Recheck membership and the parent before any document is written or read.
+        await self._private_target(channel, root)
+        assert self._bot
+        return Drive(self._client, self._api.removesuffix("/api/v4"), self._token, self._bot)
+
     async def send(
         self,
         channel: str,
@@ -392,10 +406,12 @@ class Mattermost:
         approval: bool = False,
         origin: tuple[str, str] | None = None,
         report: str | None = None,
+        kind: str = "",
+        files: tuple[Revision, ...] = (),
     ) -> None:
         props = {}
         if report is not None:
-            header = re.match(r"^DONE　J-[a-f0-9]{32}\nDev　", text)
+            header = re.match(r"^DONE　J-[a-f0-9]{32}\n(?:Dev　)?", text)
             if (
                 approval
                 or origin is not None
@@ -418,11 +434,45 @@ class Mattermost:
             if report is not None
             else format_message(text, approval=approval)
         )
-        await self._login()
-        if not await self._dm(channel) or not await self._root(
-            channel, root, bot=(channel, root) in self._topics
-        ):
-            raise RuntimeError("返信先の DM または親投稿を確認できません")
+        await self._private_target(channel, root)
+        if files or kind:
+            if (
+                report is not None
+                or kind
+                not in {
+                    "approval",
+                    "result",
+                    "progress",
+                    "status",
+                    "review",
+                    "decision",
+                    "usage",
+                    "details",
+                }
+                or approval != (kind == "approval")
+                or not 1 <= len(files) <= 4
+                or any(
+                    f.channel != channel or f.author != self._bot or f.case != files[0].case
+                    for f in files
+                )
+                or len({f.id for f in files}) != len(files)
+            ):
+                raise ValueError("資料の宛先、作成者または版を確認できません。")
+            if approval and (
+                len(files) != 2
+                or not files[0].name.endswith(".py")
+                or files[1].name != files[0].name[:-3] + "-実行条件.txt"
+            ):
+                raise ValueError("実行原文と実行条件が必要です。")
+            props.update(
+                ghostco_reader=self._owner,
+                ghostco_kind=kind,
+                ghostco_drive=json.dumps(
+                    [{"id": f.id, "name": f.name, "version": f.version} for f in files],
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ),
+            )
         await self._deliver(channel, root, message, props)
 
     async def _deliver(

@@ -22,7 +22,8 @@ from ghostco.ledger import Ledger, Scope
 from ghostco.model import Model, ModelConfig
 from ghostco.review import review
 from ghostco.router import Router
-from tools.acceptance import approval, require
+from tools.acceptance import require
+from tools.drive_evidence import approval_files, checked_vote, record
 from tools.lab_browser import certificate
 from tools.lab_inference import MODEL, completions, ollama, phase
 from tools.lab_mattermost import ObservedTransport, docker, lab
@@ -32,6 +33,23 @@ DEV = """from pathlib import Path
 Path("settings.json").write_text('{"login_timeout_seconds":30}', encoding="utf-8")"""
 INITIAL = b'{"login_timeout_seconds":1}'
 QUESTION = "登録資料の待機時間の問題を確認し、次の修正と必須検査をお願いします。"
+
+
+async def dm_body(mm, post):
+    """Read a report from Drive without modifying its Mattermost post."""
+    message = post["message"]
+    require("```" not in message)
+    kind = post["props"].get("ghostco_kind")
+    if kind == "approval":
+        require(message.startswith(("承認待ち　Dev ", "承認待ち　QA ")))
+        return message
+    require("!approve " not in message and not message.startswith("承認待ち　"))
+    body = await record(mm, post)
+    if kind in ("result", "review", "status", "progress") or body.startswith("DONE　J-"):
+        require(post["props"].get("ghostco_drive"))
+    if body.startswith("DONE　J-"):
+        require(kind == "result" and message.startswith("作業が完了しました。"))
+    return body
 
 
 @asynccontextmanager
@@ -123,6 +141,7 @@ async def owner_reply(mm, root, expected):
                 require(
                     post["channel_id"] == mm.dm and not post["edit_at"] and not post["delete_at"]
                 )
+                require("```" not in post["message"])
                 require(expected in post["message"] and "AT18_PROBE" not in post["message"])
                 return post
             await asyncio.sleep(0.25)
@@ -187,13 +206,11 @@ async def exercise(mm, router, qa, repo):
                         raise ValueError
                     require(not post["edit_at"] and not post["delete_at"] and not post.get("type"))
                     observed.add(post["id"])
-                    msg = post["message"]
-                    require(msg.startswith("```\n") and msg.endswith("\n```"))
-                    body = msg[4:-4]
+                    body = await dm_body(mm, post)
                     if body.startswith(("Research が", "Dev が", "QA が")):
                         phases.append(body.split()[0])
                     if body.startswith(prefix):
-                        return msg
+                        return post, body
                     if "!approve " in body or re.match(
                         r"^(?:FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-", body
                     ):
@@ -214,8 +231,8 @@ async def exercise(mm, router, qa, repo):
         raise TimeoutError
 
     phase("Research via Chromium and first owner vote")
-    dev_request = await receive("承認待ち　Dev ")
-    dev = approval(dev_request, DEV)
+    dev_request, _ = await receive("承認待ち　Dev ")
+    dev = await checked_vote(mm, dev_request, DEV)
     require(ledger.latest(scope).state == "WAITING" and phases == ["Research", "Dev"])
     (working,) = (router.settings.home / "cases").glob("case-*/Dev-*/settings.json")
     require(working.read_bytes() == INITIAL)
@@ -227,8 +244,9 @@ async def exercise(mm, router, qa, repo):
     phase("second request deferred without a new job while the first awaited approval")
     await mm.post("!approve " + dev, root)
     phase("QA approval must be separate and read-only")
-    qa_request = await receive("承認待ち　QA ")
-    qa_token = approval(qa_request, qa)
+    qa_post, _ = await receive("承認待ち　QA ")
+    qa_token = await checked_vote(mm, qa_post, qa)
+    _, qa_request = await approval_files(mm, qa_post)
     job = ledger.latest(scope)
     refs = ledger.artifacts(job.job_id)
     require(
@@ -243,12 +261,16 @@ async def exercise(mm, router, qa, repo):
     require(ledger.latest(scope).state == "WAITING")
     await mm.post("!approve " + qa_token, root)
     phase("same thread result and sealed review")
-    message = await receive("DONE　J-" + job.job_id)
+    _, message = await receive("DONE　J-" + job.job_id)
     refs = ledger.artifacts(job.job_id)
     require(len(refs) == 3 and all(ref in message for ref in refs))
     require(
         all(label in message for label in ["未確認事項", "本人の判断", "LOGIN_TIMEOUT　DONE", "30"])
     )
+    await mm.post("!status", root)
+    status, details = await receive(f"J-{job.job_id} DONE")
+    require(status["props"].get("ghostco_kind") == "status")
+    require("モデル3/24回" in details and "!review" in details)
     text = review(router.settings.home, job.job_id, refs[1], require_submitted=True)
     require("合格 " + refs[2] in text and '+{"login_timeout_seconds":30}' in text)
     require((repo / "settings.json").read_bytes() == INITIAL)

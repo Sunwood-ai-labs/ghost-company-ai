@@ -1,6 +1,7 @@
 """Real touch input in the disposable lab. Never connect this client to a configured site."""
 
 import asyncio
+import json
 import os
 import re
 from contextlib import asynccontextmanager
@@ -9,6 +10,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 
 from tools.acceptance import require
+from tools.drive_evidence import approval_files, checked_vote
 from tools.lab_inference import phase
 from tools.lab_mattermost import Lab, local_site
 from tools.lab_office_screen import _prepare_user, _shot, lab_chrome, lab_session
@@ -43,9 +45,14 @@ def matching_post(rows, seen, uid, channel, root, text):
 
 
 def check_prompt(mm, post, root, message, ticket, rendered):
-    require(root and ticket and message.startswith("```\n") and message.endswith("\n```"))
+    require(root and re.fullmatch("[0-9a-f]{8}", ticket))
     require(matching_post([post], set(), mm.bot, mm.dm, root, message) is post)
-    require(message[4:-4] in rendered and f"!approve {ticket}\n!reject {ticket}" in message)
+    require(post["props"].get("ghostco_kind") == "approval" and post["props"].get("ghostco_drive"))
+    require(message.startswith(("承認待ち　Dev ", "承認待ち　QA ")))
+    require("```" not in message and "~~~" not in message)
+    require(message.count("!approve") == message.count("!reject") == 1)
+    require(message.splitlines()[-2:] == [f"!approve {ticket}", f"!reject {ticket}"])
+    require(" ".join(message.split()) in " ".join(rendered.split()))
 
 
 @asynccontextmanager
@@ -234,10 +241,58 @@ class Phone:
         require(await self.page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"))
         return await node.inner_text()
 
+    @asynccontextmanager
+    async def preview(self, post, source):
+        """Tap the first file on this reply and inspect the exact posted revision."""
+        ref = json.loads(post["props"]["ghostco_drive"])[0]
+        require(re.fullmatch("[0-9a-f]{32}", ref["id"]))
+        require(post["channel_id"] == self.mm.dm and post["user_id"] == self.mm.bot)
+        require(re.fullmatch("[a-z0-9]{26}", post["id"]))
+        card = self.page.locator(f'#threadViewerScrollContainer [id$="{post["id"]}"]')
+        button = card.locator("button[data-gc-file]:visible").first
+        await button.wait_for()
+        require(await button.get_attribute("data-gc-file") == ref["id"])
+        require("資料を開く" in await button.inner_text())
+        dialog = self.page.locator(".gc-drive:visible")
+        require(not await dialog.count())
+        await button.tap()
+        await dialog.wait_for()
+        try:
+            preview = dialog.locator('pre[data-drive="preview"]')
+            await preview.wait_for()
+            await preview.scroll_into_view_if_needed()
+            require(await dialog.locator(".gc-library h3").inner_text() == ref["name"])
+            require(
+                await dialog.locator('[data-drive="version"]').input_value() == str(ref["version"])
+            )
+            require(await preview.inner_text() == source)
+            require(
+                await preview.evaluate("""el => {
+                const r = el.getBoundingClientRect();
+                return r.top < innerHeight && r.bottom > 0 && r.left < innerWidth && r.right > 0
+                    && document.documentElement.scrollWidth <= innerWidth + 1;
+            }""")
+            )
+            yield preview
+        finally:
+            await self.page.keyboard.press("Escape")
+            await dialog.wait_for(state="hidden")
+
     async def vote(self, root, prompt, ticket):
-        rendered = await self.visible(prompt, "!approve")
-        current = await self.mm.api(f"/posts/{prompt['id']}")
-        check_prompt(self.mm, current, root, prompt["message"], ticket, rendered)
+        async def current_prompt():
+            rendered = await self.visible(prompt, "!approve")
+            current = await self.mm.api(f"/posts/{prompt['id']}")
+            require(current["id"] == prompt["id"])
+            check_prompt(self.mm, current, root, prompt["message"], ticket, rendered)
+            require(current["props"]["ghostco_drive"] == prompt["props"]["ghostco_drive"])
+            return current
+
+        current = await current_prompt()
+        source, _ = await approval_files(self.mm, current)
+        require(await checked_vote(self.mm, current, source) == ticket)
+        async with self.preview(current, source):
+            phase("opened the posted source revision and checked the full preview")
+        await current_prompt()
         await self.send("!approve " + ticket, root)
         phase("matching bot prompt visible and vote confirmed in its DM thread")
 

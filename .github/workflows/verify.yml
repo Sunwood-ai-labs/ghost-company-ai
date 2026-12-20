@@ -67,18 +67,25 @@ jobs:
               data = json.load(stream)
           print("PASS development checks", data["development_passed_count"], "/ 24", data["commit"], "formal acceptance", data["formal_acceptance"])
           PY
+      - if: matrix.suite != 'runtime'
+        name: Build the same private storage plugin used for approvals
+        env:
+          SUITE: ${{ matrix.suite }}
+        working-directory: server
+        run: |
+          go version
+          go mod verify
+          if [ "$SUITE" = drive ]; then
+            timeout 210s go test -race -count=1 ./...
+          fi
+          CGO_ENABLED=0 timeout 210s go build -trimpath -buildvcs=false -ldflags="-s -w" -o "$RUNNER_TEMP/ghost-drive" .
+          echo "GHOSTCO_LAB_DRIVE=$RUNNER_TEMP/ghost-drive" >> "$GITHUB_ENV"
       - if: matrix.suite == 'drive'
         name: Exercise private project folders on a new Mattermost server
         env:
-          GHOSTCO_LAB_DRIVE: ${{ runner.temp }}/ghost-drive
+          GHOSTCO_BROWSER_CHANNEL: chrome
           GHOSTCO_SCREEN_DIR: ${{ runner.temp }}/office
         run: |
-          go version
-          cd server
-          go mod verify
-          timeout 210s go test -race -count=1 ./...
-          CGO_ENABLED=0 timeout 210s go build -trimpath -buildvcs=false -ldflags="-s -w" -o "$GHOSTCO_LAB_DRIVE" .
-          cd ..
           timeout -k 10s 300s python -B -m tools.lab_drive
       - if: matrix.suite == 'scenarios'
         name: Submit the twenty controlled requests in Chrome

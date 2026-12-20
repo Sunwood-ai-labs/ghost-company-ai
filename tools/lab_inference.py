@@ -18,8 +18,8 @@ from pathlib import Path
 import httpx
 
 from ghostco.host import IMAGE
-from ghostco.mattermost import format_message
 from tools.acceptance import exercise
+from tools.drive_evidence import record
 from tools.lab_mattermost import Lab, docker, lab, local_site
 from tools.lab_observe import observe_conversation, observe_directory
 
@@ -88,8 +88,12 @@ async def ready(mm: Lab, proc: asyncio.subprocess.Process) -> None:
         for _ in range(40):
             if proc.returncode is not None:
                 raise Failure(f"serve exited {proc.returncode}")
-            if any(p["user_id"] == mm.bot and p["root_id"] == root for p in await mm.posts()):
-                return
+            for post in await mm.posts():
+                if post["user_id"] == mm.bot and post["root_id"] == root:
+                    if "```" in post["message"]:
+                        raise Failure("fenced readiness response")
+                    await record(mm, post)
+                    return
             await asyncio.sleep(0.5)
     raise Failure("no bot reply to readiness command")
 
@@ -118,16 +122,27 @@ async def consult_and_meter(mm: Lab, ledger: Path) -> None:
                 for post in await mm.posts():
                     if post["user_id"] != mm.bot or post["root_id"] != root:
                         continue
-                    body = post["message"]
+                    message = post["message"]
+                    if "```" in message or "!approve " in message:
+                        raise Failure("unexpected consultation message")
+                    body = await record(mm, post)
                     if any(m in body for m in ("!approve ", "FAILED　", "EXPIRED　")):
                         raise Failure("unexpected approval or failed consultation")
                     if contains in body:
+                        if not post["props"].get("ghostco_drive") or body == message:
+                            raise Failure("missing stored report")
+                        if contains == "DONE　" and (
+                            post["props"].get("ghostco_kind") != "result"
+                            or message != "作業が完了しました。"
+                            or not body.startswith("DONE　J-")
+                        ):
+                            raise Failure("unexpected consultation delivery")
                         return body
                 await asyncio.sleep(0.5)
         raise Failure("missing owner DM report")
 
     result = await reply("DONE　", 105)
-    label = format_message("モデル=" + MODEL).splitlines()[1]
+    label = "モデル=" + MODEL
     if result.count("出力参照=") != 3 or result.count(label) != 3:
         raise Failure("missing role opinions")
     await mm.post("!usage", root=root)

@@ -15,6 +15,7 @@ from pathlib import Path
 from . import decisions, delegation, desk, usage
 from .browser import Browser, BrowserError, Selection
 from .config import Settings
+from .drive import DriveError
 from .harnesses import Registry
 from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
@@ -22,13 +23,14 @@ from .mattermost import Mattermost, Post, approval_code
 from .model import Model, ModelError, NextStep, Proposal, exact_source
 from .names import DEFAULT_NAMES, Names
 from .office import LABEL, Office, command, help_text, targeted
+from .records import save_approval, save_document
 from .speakers import Speakers
 from .team import Roster, RosterError, progress
 
 HELP = """新規 DM に依頼を書き、返信で追記できます。
-!approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
+!approve 番号 / !reject 番号　原文と実行条件を確認して1回だけ許可 / 拒否
 !status　直近の状態を確認　!stop　作業を停止
-!desk　本人用メニューと連携設定 / Owner tools\n!review　検査済みの差分をこのDMに表示して採否を記録
+!desk　本人用メニューと連携設定 / Owner tools\n!review　本人用の資料で差分を確認して採否を記録
 !profile work|personal|public　新規DMで閲覧専用に設定
 !check　登録先を照合　!ask 質問　許可済みの本文を要約"""
 _NAMES_ONLY = re.compile(
@@ -90,6 +92,51 @@ def _review_page(patch: str, text: str, page: int, choice: str) -> str:
         + action
         + "\n採否を記録しても実行・反映・再依頼は行いません。"
     )
+
+
+_DOCUMENT = re.compile(
+    r"[a-fA-F0-9]{24,}|```|^│ |^diff --git |^[{\[].*[}\]]$|.{601}", re.MULTILINE | re.DOTALL
+)
+
+
+def _file_note(kind, text):
+    first = text.partition("\n")[0]
+    if kind == "review":
+        match = re.match(r"変更と検査　([0-9]+)/([0-9]+)", first)
+        if not match:
+            raise DriveError("提出版を確認できません。")
+        page, total = map(int, match.groups())
+        action = (
+            f"次のページは !review {page + 1}"
+            if page < total
+            else "資料の末尾で採否の記録方法を確認できます。"
+        )
+        return f"変更と検査-{page}.txt", f"{first}\n{action}"
+    if kind == "decision":
+        return "採否の記録.txt", first
+    if kind == "usage":
+        return "利用量と費用.txt", "担当ごとの利用量と費用をまとめました。"
+    if kind == "status":
+        status = next(
+            (label for state, label in LABEL.items() if f" {state}　" in first),
+            "状況を確認しました",
+        )
+        return "進捗.txt", f"{status}。詳しい記録を開けます。"
+    if kind == "progress":
+        return "実行記録.txt", "実行結果と変更の記録を保存しました。"
+    if kind == "result":
+        status = first.split("　", 1)[0]
+        label = {
+            "DONE": "作業が完了しました。",
+            "FAILED": "作業を完了できませんでした。",
+            "EXPIRED": "期限が切れました。",
+            "CANCELLED": "作業を停止しました。",
+            "UNKNOWN": "実行結果を確認できません。再実行は保留中です。",
+        }.get(status, "結果を確認してください。")
+        if "本人の判断" in text and status == "DONE":
+            label += "修正案は未反映です。!review で差分を確認できます。"
+        return "報告.txt", label
+    return "詳細.txt", "詳細を本人用の資料に保存しました。"
 
 
 class Halt(Exception):
@@ -161,13 +208,26 @@ class Run:
             else:
                 await self.router.notice(self.scope, self.router.names.stage(role), role=role)
 
-    async def say(self, text: str, kind="progress"):
+    async def say(self, text: str, kind="progress", *, files=()):
         answer = (
             self.answer
-            if kind == "result" and text == f"DONE　J-{self.job_id}\nDev　{self.answer}"
+            if kind == "result"
+            and text
+            in (
+                f"DONE　J-{self.job_id}\nDev　{self.answer}",
+                f"DONE　J-{self.job_id}\n{self.answer}",
+            )
             else None
         )
-        ok = await self.router.reply(self.scope, text, approval=kind == "approval", report=answer)
+        ok = await self.router.reply(
+            self.scope,
+            text,
+            approval=kind == "approval",
+            report=answer,
+            kind=kind,
+            files=files,
+            job_id=self.job_id,
+        )
         self.router.ledger.delivery(self.job_id, kind, ok)
         if self.assignment:
             if kind == "received" and not ok:
@@ -216,6 +276,9 @@ class Run:
     async def propose(self, instructions, messages, **options):
         self.time_left()
         await self.guard_room()
+        if options.get("report"):
+            with self._meter():
+                return await self._agent().propose(instructions, messages, **options)
         if self.router.host.image == PYTEST_IMAGE:
             instructions += "\n実行環境は Python 3.12 と pytest。pytest.main で対象を絞り、終了コードと件数を確認。無関係な拡張機能の追加・取得は禁止。"
         else:
@@ -268,7 +331,7 @@ class Run:
         code = proposal.code
         if not code:
             raise ValueError("実行コードがありません。")
-        literal = approval_code(code)
+        approval_code(code)
         db, host = self.router.ledger, self.router.host
         if verify:
             verify()
@@ -279,12 +342,6 @@ class Run:
         req = host.prepare(workspace, code, binding, readonly=readonly)
         started = False
         try:
-            token = db.issue(self.job_id, req.run_id, req.request_id, code, binding)
-            wait = Pending(req, asyncio.get_running_loop().create_future())
-            self.pending = wait
-            expiry = db.get(self.job_id).approval_deadline
-            if expiry is None:
-                raise Halt("EXPIRED", "承認の期限に達しました。")
             summary = " ".join(proposal.summary.split()).replace("!", "！").replace('"', "＂")
             role = "QA" if readonly else "Dev"
             mode = (
@@ -294,11 +351,51 @@ class Run:
             )
             if self.assignment == "team" and not readonly:
                 mode += "・変更後はこの版をQAへ提出"
+            terms = f"承認待ち　{context}（{mode}）\n{summary}\n1度だけ実行できます。確認番号は最大300秒で失効します。"
+            proof = None
+            if isinstance(self.router.transport, Mattermost):
+                try:
+                    channel, drive = await self.router.library(self.scope)
+                    proof = await save_approval(
+                        drive,
+                        channel,
+                        self.router.folder(self.scope, self.job_id),
+                        role,
+                        code,
+                        terms,
+                    )
+                except (ValueError, RuntimeError, OSError):
+                    raise Halt(
+                        "FAILED", "実行原文と条件を本人用の資料に保管できず、中止しました。"
+                    ) from None
+                await self.guard_room()
+                self.time_left()
+                if verify:
+                    verify()
+            token = db.issue(self.job_id, req.run_id, req.request_id, code, binding)
+            wait = Pending(req, asyncio.get_running_loop().create_future())
+            self.pending = wait
+            expiry = db.get(self.job_id).approval_deadline
+            if expiry is None:
+                raise Halt("EXPIRED", "承認の期限に達しました。")
+            if proof:
+                action = (
+                    "提出版の検査"
+                    if readonly
+                    else ("修正案を作成" if self.assignment == "team" else "作業先で実行")
+                )
+                version = proof.revisions[0].version
+                body = (
+                    f"承認待ち　{role} · {self.router.names.name(role)}　{action}（第{version}版）\n"
+                    f"{'読み取り専用' if readonly else '変更可能'}。原文と実行条件を開いてから、この返信欄で判断してください。"
+                )
+            else:
+                # The terminal demo has no server. It is the only local execution surface.
+                body = terms + "\n" + approval_code(code)
             await self.say(
-                f"承認待ち　{context}（{mode}）\n{summary}\n"
-                f"Python 全文（JSON 表記）\n{literal}\n"
-                f"期限は発行から最大300秒です。\n!approve {token}\n!reject {token}",
+                body + f"\n期限は発行から最大300秒です。\n!approve {token}\n!reject {token}",
                 "approval",
+                files=proof.revisions if proof else (),
             )
             if self.assignment:
                 await self.router.notice(self.scope, self.router.names.approval(role), entry=True)
@@ -309,6 +406,17 @@ class Run:
             if not allowed:
                 await self.say("拒否を受け付けました。提示したコードは実行しません。")
                 return None
+            if proof:
+                try:
+                    channel, drive = await self.router.library(self.scope)
+                    await proof.verify(drive, channel)
+                except (ValueError, RuntimeError, OSError):
+                    raise Halt(
+                        "FAILED",
+                        "確認した原文または条件と現行の資料が一致しません。実行を中止しました。",
+                    ) from None
+                if db.clock() >= expiry:
+                    raise Halt("EXPIRED", "資料の再確認中に承認期限が切れました。")
             await self.guard_room()
             if verify:
                 verify()
@@ -369,7 +477,9 @@ class Run:
                 proposal = await self.propose(instructions, messages, changes=conversation.changes)
             elif not turn and _SHORT_ANSWER.search(text) and not _WORK.search(text):
                 proposal = await self.propose(
-                    "会話で尋ねられたことに、そのまま読める簡潔な文章で答える。実行や外部検索は行わない。",
+                    "最新の質問に直接答える。実行や外部検索は行わない。"
+                    "前の回答をそのまま繰り返さない。「日付だけ」なら月と日だけ、"
+                    "「会場名だけ」なら名前だけにし、文や補足や句点を加えない。",
                     messages,
                     report=True,
                 )
@@ -459,6 +569,8 @@ class Run:
             answer = await self.router.browser.ask(
                 conversation.selection, text[5:].strip(), self._answer
             )
+            if not re.search(r"!(?:approve|reject)\b", answer, re.IGNORECASE):
+                self.answer = answer
             return "DONE", answer
         if self.router.team:
             from .workflow import run_special, run_team
@@ -607,22 +719,83 @@ class Router:
             # Never redirect a failed group notice to another room.
             return
 
+    @staticmethod
+    def folder(scope, job_id):
+        return f"{_ticket(scope)} · {job_id}"
+
+    def _private(self, scope):
+        if self.office and scope.channel in self.office.rooms:
+            target = self.office.private(scope)
+            if not target:
+                raise DriveError("未登録の依頼です。")
+            return target, (scope.channel, scope.root)
+        return (scope.channel, scope.root), None
+
+    async def library(self, scope):
+        target, _ = self._private(scope)
+        return target[0], await self.transport.private_drive(*target)
+
     async def reply(
-        self, scope: Scope, text: str, *, approval: bool = False, report: str | None = None
+        self,
+        scope: Scope,
+        text: str,
+        *,
+        approval: bool = False,
+        report: str | None = None,
+        kind="",
+        files=(),
+        job_id="",
     ) -> bool:
         try:
-            target = (scope.channel, scope.root)
-            if self.office and scope.channel in self.office.rooms:
-                target = self.office.private(scope)
-                if not target:
+            target, origin = self._private(scope)
+            if not isinstance(self.transport, Mattermost):
+                options = {"origin": origin} if origin else {}
+                await self.transport.send(*target, text, approval=approval, **options)
+                return True
+            if approval:
+                if not files or kind != "approval":
                     return False
-                await self.transport.send(
-                    *target, text, approval=approval, origin=(scope.channel, scope.root)
+            elif report and len(report) <= 600 and not _DOCUMENT.search(report):
+                # A normal question has neither an execution report nor a progress post.
+                await self.transport.send(*target, text, report=report)
+                return True
+            elif kind == "received":
+                text = (
+                    f"案件 {_ticket(scope)} を受け付けました。進み具合は !status で確認できます。"
                 )
-            elif report is not None and isinstance(self.transport, Mattermost):
-                await self.transport.send(*target, text, approval=approval, report=report)
-            else:
-                await self.transport.send(*target, text, approval=approval)
+                kind = ""
+            elif (
+                kind == "progress"
+                and not text.startswith("Dev　プログラムの結果")
+                and not _DOCUMENT.search(text)
+            ):
+                kind = ""
+            elif kind == "stop":
+                kind = "status"
+            elif not kind and _DOCUMENT.search(text):
+                kind = "details"
+            if kind and not files:
+                job = self.ledger.latest(scope)
+                if not job_id:
+                    job_id = job.job_id if job else scope.root
+                filename, caption = _file_note(kind, text)
+                try:
+                    channel, drive = await self.library(scope)
+                    item = await save_document(
+                        drive, channel, self.folder(scope, job_id), filename, text
+                    )
+                    files = (item,)
+                    text = caption
+                except (OSError, ValueError, RuntimeError):
+                    await self.transport.send(
+                        *target,
+                        "資料を保存できませんでした。接続と空き容量を確認してください。",
+                        origin=origin,
+                    )
+                    return False
+            await self.transport.send(
+                *target, text, approval=approval, origin=origin, kind=kind, files=files
+            )
             return True
         except (RuntimeError, OSError, ValueError):
             return False
@@ -677,7 +850,7 @@ class Router:
             "EXPIRED",
         }:
             # A completed job can still be sending its final report.
-            return await self.reply(run.scope, self.status(run.scope))
+            return await self.reply(run.scope, self.status(run.scope), kind="status")
         run.stopping = True
         job = self.ledger.stop(run.job_id)
         if run.task and not run.task.done():
@@ -771,13 +944,17 @@ class Router:
                 scope, "依頼元を再確認できないため、差分の表示と採否の記録を保留します。"
             )
         args = self.ledger, self.settings.home, scope
+        kind = ""
         try:
             if match := _REVIEW.fullmatch(text):
                 patch, report = await asyncio.to_thread(decisions.inspect_patch, *args)
                 choice = decisions.decision(self.ledger, scope)
                 message = _review_page(patch, report, int(match[1] or 1), choice)
+                if message.startswith("変更と検査　"):
+                    kind = "review"
             elif match := _DECIDE.fullmatch(text):
                 choice = await asyncio.to_thread(decisions.decide, *args, match[2], match[1])
+                kind = "decision"
                 next_step = {
                     "adopt": "担当者が提出版の差分を確認して、手動で反映してください。",
                     "decline": "この修正案の作業はここまでです。",
@@ -793,7 +970,7 @@ class Router:
                 )
         except ValueError as error:
             message = str(error) + " この依頼の返信欄で !review を確認してください。"
-        return await self.reply(scope, message)
+        return await self.reply(scope, message, kind=kind)
 
     async def handle(self, post: Post):
         scope = Scope(self.settings.site, self.settings.owner, post.channel, post.root)
@@ -811,7 +988,11 @@ class Router:
                 return await self.reply(scope, "元の部屋を確認できません。")
             target = source or scope
             answer = await asyncio.to_thread(desk.respond, self, target, text)
-            return await self.reply(target, answer)
+            return await self.reply(
+                target,
+                answer,
+                kind="usage" if verb == "!usage" and answer.startswith("モデル呼び出し") else "",
+            )
         review_command = verb in {
             "!review",
             "!adopt",
@@ -861,11 +1042,15 @@ class Router:
                 job = self.ledger.latest(scope)
                 if job and job.state == "UNKNOWN" and job.run_id:
                     await self.host.refresh(job.run_id)
-                return await self.reply(scope, self.status(scope))
+                return await self.reply(
+                    scope, self.status(scope), kind="status" if self.ledger.latest(scope) else ""
+                )
             if text == "!stop":
                 if current:
                     return await self._stop(current)
-                return await self.reply(scope, self.status(scope))
+                return await self.reply(
+                    scope, self.status(scope), kind="status" if self.ledger.latest(scope) else ""
+                )
             if match := _VOTE.fullmatch(text):
                 if (
                     source

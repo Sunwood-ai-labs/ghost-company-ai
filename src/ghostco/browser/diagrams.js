@@ -39,7 +39,7 @@ function diagramAddress(src, origin, id, file) {
     } catch { return ""; }
 }
 
-function registerRich(registry, store, frameUrl) {
+function registerRich(registry, store, frameUrl, openFile) {
     const {createElement:h, useRef, useState, useEffect} = window.React;
     function Figure({language, code, lang}) {
         const english = lang === "en";
@@ -88,7 +88,7 @@ function registerRich(registry, store, frameUrl) {
             !raw && loaded && h("iframe", {sandbox:"allow-scripts", src:frameUrl, title, ref:frame,
                 referrerPolicy:"no-referrer", hidden:original, style:{height:height+"px"}}));
     }
-    function MeasuredArticle({onHeightChange, children, lang}) {
+    function MeasuredArticle({onHeightChange, lang, children, className="gc-rich"}) {
         const node = useRef(null);
         useEffect(() => {
             if (!node.current || typeof onHeightChange !== "function") return;
@@ -101,7 +101,7 @@ function registerRich(registry, store, frameUrl) {
             observer.observe(node.current);
             return () => observer.disconnect();
         },[onHeightChange]);
-        return h("article", {className:"gc-rich", lang, ref:node}, children);
+        return h("article", {className, lang, ref:node}, children);
     }
     function RichPost({postId, onHeightChange}) {
         const [, refresh] = useState(0);
@@ -109,7 +109,7 @@ function registerRich(registry, store, frameUrl) {
             const read = () => {
                 const e = store.getState().entities;
                 const p = e.posts.posts[postId];
-                return [p, e.users.profiles[p?.user_id], e.channels.channels[p?.channel_id],e.users.currentUserId];
+                return [p, e.users.profiles[p?.user_id], e.channels.channels[p?.channel_id],e.users.currentUserId,e.channels.currentChannelId];
             };
             let before = read();
             const stop = store.subscribe(() => {
@@ -130,6 +130,21 @@ function registerRich(registry, store, frameUrl) {
         const e = store.getState().entities;
         const p = e.posts.posts[postId];
         if (!p || p.type || p.edit_at || p.delete_at || p.props?.from_webhook || typeof p.message !== "string") return null;
+        if (openFile && p.props?.ghostco_drive) {
+            const links=fileLinks(e,p);
+            if (!links.length) return null;
+            const lang=ghostLanguage();
+            return h(MeasuredArticle,{onHeightChange,lang,className:"gc-file-links"},
+                ...links.map(file=>h("button", {
+                    type:"button", key:file.id, "aria-haspopup":"dialog", "data-gc-file":file.id,
+                    onClick:event=>{
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openFile(postId,file);
+                    },
+                }, h("span",null,lang==="en"?"Open file":"資料を開く"),
+                h("bdi",null,file.name), h("small",null,lang==="en"?"v"+file.version:"第"+file.version+"版"))));
+        }
         const answer = reportForPost(e, p);
         const author = e.users.profiles[p.user_id];
         const uid = e.users.currentUserId;

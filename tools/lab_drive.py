@@ -12,6 +12,7 @@ from ghostco.drive import Drive, DriveError
 from ghostco.plugin import ID
 from tools.acceptance import require
 from tools.lab_mattermost import lab
+from tools.lab_speakers import provision
 
 
 async def refused(call, status):
@@ -101,6 +102,7 @@ async def exercise(mm):
 async def run():
     require(sys.platform == "linux" and Path(os.environ["GHOSTCO_LAB_DRIVE"]).is_file())
     async with asyncio.timeout(265), lab() as mm:
+        await provision(mm)
         await exercise(mm)
 
 

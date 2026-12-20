@@ -199,7 +199,12 @@ def parser():
     plugin = cmd.add_parser(
         "plugin", help="Mattermost Web 全体に背景と案内を追加するプラグインを書き出す"
     )
-    plugin.add_argument("--server", type=Path, help="共有ストレージの Linux amd64 実行ファイル")
+    plugin.add_argument(
+        "--server",
+        type=Path,
+        metavar="PATH",
+        help="共有ドライブ用の Linux amd64 実行ファイルを同梱します。省略時はブラウザ版のみ",
+    )
     plugin.add_argument("--output", required=True, type=Path, help="新しい .tar.gz ファイル")
     plugin.add_argument("--brand-dir", type=Path, help="system.png と channel.png を含むフォルダ")
     theme = cmd.add_parser(

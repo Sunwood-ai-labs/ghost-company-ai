@@ -340,6 +340,12 @@ function mountWorkspace(registry, store, openGuide, logo) {
         }
         work.scrollTop = 0;
     }
+    registerRich(registry, store, localFrame, (postId, file) => {
+        if (work.open || !work.isConnected) return;
+        const state=entities();
+        const fresh=fileLinks(state,state.posts.posts[postId]);
+        if (linkedRow(fresh,file)) show("drive",file);
+    });
     function showGuide() {
         if (work.open) work.close();
         openGuide();

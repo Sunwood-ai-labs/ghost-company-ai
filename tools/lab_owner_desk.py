@@ -10,6 +10,7 @@ from unittest.mock import patch
 from ghostco.host import Host
 from ghostco.model import Model
 from tools.acceptance import require
+from tools.drive_evidence import record
 from tools.lab_office import until
 
 QUESTION = "!ask @タクミ 何を頼める？"
@@ -98,7 +99,7 @@ async def exercise(mm, channel, speakers, *, settings, browser):
         require(reply["channel_id"] == mm.dm and reply["user_id"] == mm.bot)
         require(not reply["edit_at"] and not reply["delete_at"])
         private.update((root, reply["id"]))
-        text = unicodedata.normalize("NFKC", reply["message"])
+        text = unicodedata.normalize("NFKC", await record(mm, reply))
         require(all(fragment in text for fragment in expected))
         require("!approve " not in text and "承認待ち" not in text)
         return text

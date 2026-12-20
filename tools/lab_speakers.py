@@ -22,11 +22,12 @@ from ghostco.ledger import Ledger, Scope
 from ghostco.model import Model, ModelConfig, Proposal
 from ghostco.names import Names
 from ghostco.review import review
-from tools.acceptance import approval, require
+from tools.acceptance import require
+from tools.drive_evidence import approval_files, checked_vote
 from tools.lab_mattermost import docker, lab
 from tools.lab_office import until
 from tools.lab_owner_desk import exercise as exercise_owner_desk
-from tools.lab_team import DEV, INITIAL, fixture
+from tools.lab_team import DEV, INITIAL, dm_body, fixture
 
 REQUEST = "@all ログインの待機時間が短くて失敗することがあります。原因を調べて、修正と検査までお願いします。"
 HANDLES = {"Research": "shiori", "Dev": "takumi", "QA": "mio"}
@@ -161,7 +162,7 @@ async def set_lab_avatars(mm, speakers):
     print("PASS six distinct avatars on four disposable bots, CEO and observer", flush=True)
 
 
-async def request_review(mm, channel, root, topic, refs, diff, *, ui=None):
+async def request_review(mm, channel, root, topic, refs, diff, *, ui=None, explicit_page=False):
     """Verify the same public case number and private sealed version, not just any DM."""
     room = [p for p in await mm.posts(channel) if p["root_id"] == root and p["user_id"] == mm.bot]
     latest = room[0]
@@ -171,24 +172,30 @@ async def request_review(mm, channel, root, topic, refs, diff, *, ui=None):
     require(latest["props"]["ghostco_owner"] == mm.owner)
     for item in room:
         require(not any(key in json.dumps(item["props"]) for key in (topic, mm.dm, *refs)))
+    previous = {p["id"] for p in await mm.posts()}
+    command = "!review 1" if explicit_page else "!review"
     if ui:
-        await ui.send("!review", topic)
+        await ui.send(command, topic)
     else:
-        await mm.post("!review", topic)
+        await mm.post(command, topic)
 
     async def reviewed():
         for p in await mm.posts():
             if (
                 p["user_id"] == mm.bot
                 and p["root_id"] == topic
-                and "変更と検査　1/" in p["message"]
+                and p["id"] not in previous
+                and p["props"].get("ghostco_kind") == "review"
+                and p["message"].startswith("変更と検査")
             ):
                 return p
         return None
 
     reply = await until(reviewed, 16)
     require(reply["props"]["ghostco_room"] == channel and reply["props"]["ghostco_root"] == root)
-    require(all(s in reply["message"] for s in (diff, "QA 合格 " + refs[2], "!adopt " + refs[1])))
+    body = await dm_body(mm, reply)
+    require("変更と検査　1/" in body)
+    require(all(s in body for s in (diff, "QA 合格 " + refs[2], "!adopt " + refs[1])))
     print("PASS case number + private review of sealed diff and QA", flush=True)
     return reply
 
@@ -251,13 +258,19 @@ async def exercise(mm, settings, channel, speakers, qa, browser):
     )
     scope = Scope(mm.site, mm.owner, channel, root)
 
+    seen = set()
+
     async def private(prefix):
         async def read():
             for p in await mm.posts():
                 if p["id"] in baseline or p["user_id"] != mm.bot:
                     continue
-                if p["message"].startswith("```\n" + prefix):
-                    return p
+                if not p["root_id"] or p["id"] in seen:
+                    continue
+                seen.add(p["id"])
+                body = await dm_body(mm, p)
+                if body.startswith(prefix):
+                    return p, body
             return None
 
         return await until(read, 90)
@@ -277,29 +290,31 @@ async def exercise(mm, settings, channel, speakers, qa, browser):
 
         return await until(read, 15)
 
-    prompt = await private("承認待ち　Dev ")
+    prompt, _ = await private("承認待ち　Dev ")
     topic = prompt["root_id"]
     require(topic and topic != root)
     parent = await mm.api(f"/posts/{topic}")
     require(parent["channel_id"] == mm.dm and parent["user_id"] == mm.bot and not parent["root_id"])
-    dev = approval(prompt["message"], DEV)
+    dev = await checked_vote(mm, prompt, DEV)
     require(ledger.latest(scope).state == "WAITING")
     (work,) = (settings.home / "cases").glob("case-*/Dev-*/settings.json")
     require(work.read_bytes() == INITIAL)
     await mm.post("!approve " + dev, topic)
-    prompt = await private("承認待ち　QA ")
-    require(prompt["root_id"] == topic and "読み取り専用" in prompt["message"])
-    vote = approval(prompt["message"], qa)
+    prompt, _ = await private("承認待ち　QA ")
+    require(prompt["root_id"] == topic)
+    vote = await checked_vote(mm, prompt, qa)
+    _, terms = await approval_files(mm, prompt)
+    require("読み取り専用" in terms)
     job = ledger.latest(scope)
     require(vote != dev and job.state == "WAITING")
-    require(ledger.artifacts(job.job_id)[1] in prompt["message"])
+    require(ledger.artifacts(job.job_id)[1] in terms)
     await mm.post("!approve " + vote, topic)
-    result = await private("DONE　J-" + job.job_id)
+    result, report_text = await private("DONE　J-" + job.job_id)
     require(result["root_id"] == topic)
     refs = ledger.artifacts(job.job_id)
     require(
         len(refs) == 3
-        and all(s in result["message"] for s in (*refs, FINDING, SUMMARY, "LOGIN_TIMEOUT　DONE"))
+        and all(s in report_text for s in (*refs, FINDING, SUMMARY, "LOGIN_TIMEOUT　DONE"))
     )
     report = review(settings.home, job.job_id, refs[1], require_submitted=True)
     require("合格 " + refs[2] in report and '+{"login_timeout_seconds":30}' in report)
@@ -349,8 +364,8 @@ async def exercise(mm, settings, channel, speakers, qa, browser):
         await capture(mm, channel, root, Path(destination), speakers=speakers)
 
     await mm.post("!adopt " + refs[1], topic)
-    recorded = await private("採用を記録")
-    require(recorded["root_id"] == topic and "未反映" in recorded["message"])
+    recorded, decision = await private("採用を記録しました。")
+    require(recorded["root_id"] == topic and "未反映" in decision and refs[1] in decision)
     with closing(sqlite3.connect(settings.ledger.as_uri() + "?mode=ro", uri=True)) as db:
         require(
             db.execute("SELECT job_id,patch_ref,qa_ref,choice FROM patch_decisions").fetchall()
@@ -385,8 +400,8 @@ async def exercise(mm, settings, channel, speakers, qa, browser):
     require(len(browser.questions) == 2 and "再現条件だけ" in browser.questions[-1])
     second = ledger.latest(scope)
     require(second.job_id != job.job_id and second.state == "DONE")
-    individual = await private("DONE　J-" + second.job_id)
-    require(individual["root_id"] == topic and FINDING in individual["message"])
+    individual, finding = await private("DONE　J-" + second.job_id)
+    require(individual["root_id"] == topic and FINDING in finding)
     before.update(p["id"] for p in more)
     await mm.post("@しおり、待機時間を再確認して", root, channel)
     kana = await completion(before)
@@ -395,8 +410,8 @@ async def exercise(mm, settings, channel, speakers, qa, browser):
     require(len(browser.questions) == 3 and "再確認" in browser.questions[-1])
     third = ledger.latest(scope)
     require(third.job_id not in (job.job_id, second.job_id) and third.state == "DONE")
-    kana_result = await private("DONE　J-" + third.job_id)
-    require(kana_result["root_id"] == topic and FINDING in kana_result["message"])
+    kana_result, finding = await private("DONE　J-" + third.job_id)
+    require(kana_result["root_id"] == topic and FINDING in finding)
     private_posts = [
         p for p in await mm.posts() if p["user_id"] == mm.bot and p["id"] not in baseline
     ]

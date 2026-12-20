@@ -1,6 +1,40 @@
+// The post is only a shortcut. The server still authorizes and verifies each file read.
+function fileLinks(e,post) {
+    const owner=e.users.currentUserId, meta=post?.props;
+    const dm=e.channels.channels[post?.channel_id], author=post?.user_id;
+    if (!meta || !isId(owner) || !isId(author) || owner===author ||
+        !isId(post.id) || !isId(post.root_id) || !isId(post.channel_id) ||
+        post.type || post.edit_at || post.delete_at || meta.from_webhook || post.file_ids?.length ||
+        meta.attachments?.length || post.metadata?.files?.length || meta.ghostco_reader!==owner ||
+        !e.users.profiles[author]?.is_bot || dm?.type!=="D" || dm.delete_at ||
+        dm.id!==post.channel_id || dm.id!==e.channels.currentChannelId ||
+        dm.name!==[owner,author].sort().join("__") ||
+        !["approval","result","progress","status","review","decision","usage","details"].includes(meta.ghostco_kind) ||
+        typeof meta.ghostco_drive!=="string" || meta.ghostco_drive.length>4096) return [];
+    let refs;
+    try { refs=JSON.parse(meta.ghostco_drive); } catch { return []; }
+    const voting=meta.ghostco_kind==="approval";
+    if (!Array.isArray(refs) || refs.length!==(voting?2:1) || refs.some(r=>
+        !r || Object.keys(r).sort().join(",")!=="id,name,version" ||
+        typeof r.id!=="string" || !/^[0-9a-f]{32}$/.test(r.id) ||
+        !Number.isInteger(r.version) || r.version<1 || r.version>300 ||
+        typeof r.name!=="string" || !/^[\p{L}\p{N}_.\- ]{1,255}$/u.test(r.name))) return [];
+    if (voting) {
+        const role=/^承認待ち　(Dev|QA) /.exec(post.message)?.[1];
+        if (!role || refs[0].name!==role+".py" || refs[1].name!==role+"-実行条件.txt" ||
+            refs[0].id===refs[1].id) return [];
+    }
+    return refs.map(r=>Object.freeze({...r, author, channel:dm.id}));
+}
+
+function linkedRow(rows,ref) {
+    return rows.find(r=>r.id===ref.id && r.author===ref.author && r.channel===ref.channel &&
+        r.version===ref.version && r.name===ref.name);
+}
+
 // Documents stay in the Mattermost service. Discard the view on room or account change.
 function openDrive({content,put,make,work,entities,current,c,lang,fail},target) {
-    const ui = put(content,"section","","gc-library");
+    const ui = put(content,"section","","gc-library gc-drive");
     const here = () => ui.isConnected && work.open && current() &&
         entities().channels.channels[c.id]?.id === c.id && !entities().channels.channels[c.id].delete_at;
     const own = entities().users.currentUserId;
@@ -191,7 +225,7 @@ function openDrive({content,put,make,work,entities,current,c,lang,fail},target) 
         search.addEventListener("input",filter);
         filter();
     };
-    async function list(id,saved) {
+    async function list(ref,saved) {
         const n=++sequence;
         begin();
         ui.setAttribute("aria-busy","true");
@@ -201,8 +235,8 @@ function openDrive({content,put,make,work,entities,current,c,lang,fail},target) 
             const rows=await api.list();
             if (!active(n)) return;
             ui.removeAttribute("aria-busy");
-            if(id) {
-                const row=rows.find(r=>r.id===id);
+            if(ref) {
+                const row=linkedRow(rows,ref);
                 if (!row) throw new Error("missing");
                 detail(rows,row);
             } else draw(rows,saved);

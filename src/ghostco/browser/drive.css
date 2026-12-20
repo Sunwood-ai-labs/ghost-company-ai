@@ -48,3 +48,15 @@
     #gc-workspace .gc-drive-item, #gc-workspace .gc-drive-trail, #gc-workspace .gc-drive-sheet { border:1px solid CanvasText; }
     #gc-workspace .gc-library :focus-visible { outline-color: Highlight; }
 }
+
+/* The short post and file actions are both visible. Keep source text inside the drive. */
+.gc-file-links { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 4px; max-width:100%; }
+.gc-file-links button { display:flex; align-items:center; justify-content:flex-start; gap:6px; flex-wrap:wrap;
+    border:1px solid rgba(var(--center-channel-color-rgb),.28); border-radius:10px;
+    color:var(--center-channel-color); background:var(--center-channel-bg); padding:7px 10px;
+    font:inherit; line-height:1.4; text-align:start; min-height:44px; max-width:100%; overflow-wrap:anywhere; }
+.gc-file-links button span { font-weight:600; color:var(--link-color); }
+.gc-file-links button small { font-size:.9em; }
+.gc-file-links button:hover { border-color:currentColor; }
+.gc-file-links button:focus-visible { outline:3px solid currentColor; outline-offset:2px; }
+@media(max-width:540px){ .gc-file-links button {font-size:14px;width:100%;} }
