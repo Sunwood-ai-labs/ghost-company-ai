@@ -90,12 +90,27 @@ async def _scenario(mm, settings, model, target):
     body = await record(mm, saved)
     require("保存しました" in body and f"(single)  local  {target}" in body)
     require(harnesses.Registry.load(settings.home).label("single") == target)
+    require(len(body) < 230 and "Connections" not in body and "!models" in body)
     await _capture(mm, second, saved, target, "employee-models")
     third, answer = await _ask(mm, "回答は英大文字の LANTERN の1語だけにしてください", 105)
     require(len({first, second, third}) == 3)
     if answer["message"] != "LANTERN":
         scope = Scope(settings.site, settings.owner, mm.dm, third)
         job = Ledger(settings.ledger).latest(scope)
+        note = await record(mm, answer)
+        signals = {
+            "provider": "応答を確認できません",
+            "timeout": "応答時間",
+            "format": "形式",
+            "program": "プログラム",
+            "configuration": "設定",
+            "transport": "接続先",
+            "network": "接続できません",
+            "access": "認証",
+            "limit": "利用制限",
+        }
+        hints = [key for key, value in signals.items() if value in note]
+        print(f"Failure categories={hints}", flush=True)
         print(
             f"Unexpected reply state={job and job.state} calls={job and job.calls} "
             f"length={len(answer['message'])} documents={bool(answer['props'].get('ghostco_drive'))}",

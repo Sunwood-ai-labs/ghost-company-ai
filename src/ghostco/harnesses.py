@@ -263,9 +263,13 @@ class Registry:
         fields = text.split()
         if len(fields) != 4 or fields[:2] != ["!models", "set"]:
             return _GUIDE
-        self.select(fields[2], fields[3])
-        return "保存しました。新規DMから適用します。/ Saved for new requests.\n" + self.describe(
-            names
+        role, alias = fields[2:]
+        self.select(role, alias)
+        return (
+            f"{names.name(ROLES[role])} ({role})  {alias}  {self.label(role)}\n"
+            "保存しました。新規の依頼から適用します。/ Saved for new requests.\n"
+            "接続の確認は未実施です。/ Connection untested.\n"
+            "!models で全員の設定を確認できます。/ View all roles."
         )
 
 

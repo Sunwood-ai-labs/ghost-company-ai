@@ -39,8 +39,12 @@ _NAMES_ONLY = re.compile(
 )
 # A request for a line of prose must not become a program proposal. Explicit
 # execution, workspaces and follow-ups about changes keep their original flow.
+_ONE_WORD = re.compile(
+    r"(?:一|(?<![0-9０-９])[1１])語(?:だけ|のみ|で)|\b(?:one|a single) word\b", re.IGNORECASE
+)
 _SHORT_ANSWER = re.compile(
-    r"一文で|(?:だけ|のみ)(?:を)?(?:短く|簡潔に)?(?:教えて|答えて|で返して|お願い)|"
+    _ONE_WORD.pattern
+    + r"|一文で|(?:だけ|のみ)(?:を)?(?:短く|簡潔に)?(?:教えて|答えて|で返して|お願い)|"
     r"\b(?:reply|respond|answer|summarize|write) (?:only |in )?(?:a |one )?(?:short )?(?:sentence|line|word)\b",
     re.IGNORECASE,
 )
@@ -57,6 +61,11 @@ _CHOICES = {"adopt": "採用", "decline": "見送り", "revise": "再修正"}
 
 
 def _reply_instructions(question: str) -> str:
+    if _ONE_WORD.search(question):
+        return (
+            "答えは一語だけ。指定された綴りと大文字・小文字を保ちます。"
+            "前置き、引用符、句読点、説明は不要です。実行や外部検索は行いません。"
+        )
     if re.search(r"一文で|\b(?:one|a) (?:short )?sentence\b", question, re.IGNORECASE):
         return (
             "求められた文面そのものを一文だけ書いてください。"
