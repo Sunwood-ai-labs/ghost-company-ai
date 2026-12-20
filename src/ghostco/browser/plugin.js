@@ -7,13 +7,14 @@
     const wallpaper = __GHOST_CSS__;
     const sheet = __GHOST_MENU__;
     const project = "https://github.com/Sunwood-ai-labs/ghost-company-ai/";
-    const guides = [
-        ["依頼と担当", "blob/develop/docs/office.md"],
-        ["DMでの承認", "blob/develop/README.md#本人の-dm-から動かす"],
-        ["差分と検査結果", "blob/develop/docs/workflow.md"],
-        ["資料の共有設定", "blob/develop/docs/browser.md"],
-        ["開発予定", "blob/develop/docs/roadmap.md"],
-        ["最新版を入手", "releases/latest"],
+    __GHOST_LANGUAGE__
+    const guides = () => [
+        [tr("依頼と担当", "Requests and roles"), "blob/develop/docs/office.md"],
+        [tr("DMでの承認", "Approvals in DMs"), tr("blob/develop/README.ja.md#本人の-dm-から動かす", "blob/develop/docs/getting-started.md#2-connect-the-owners-dm")],
+        [tr("差分と検査結果", "Diff and QA results"), "blob/develop/docs/workflow.md"],
+        [tr("資料の共有設定", "Page sharing"), "blob/develop/docs/browser.md"],
+        [tr("開発予定", "Roadmap"), "blob/develop/docs/roadmap.md"],
+        [tr("最新版を入手", "Latest release"), "releases/latest"],
     ];
 
     const isId = value => typeof value === "string" && /^[a-z0-9]{26}$/.test(value);
@@ -103,6 +104,7 @@
                 ? h(window.React.Fragment, null, marker, h(OpenThread, {postId})) : marker;
         }
         function OpenThread({postId}) {
+            useGhostLanguage();
             const [state, setState] = useState("idle");
             const [visible, setVisible] = useState(() => latest(postId));
             useEffect(() => {
@@ -125,9 +127,9 @@
                 h("button", {
                     type: "button", className: "gc-private-open", onClick: open,
                     disabled: state === "loading",
-                }, state === "loading" ? "DMを確認中…" : "この案件のDMを開く"),
+                }, state === "loading" ? tr("DMを確認中…", "Checking your DM…") : tr("この案件のDMを開く", "Open this case in DM")),
                 state === "unavailable" && h("span", {role: "status"},
-                    "受付のDMで案件番号を探し、その投稿の「返信」を開いてください。"));
+                    tr("受付のDMで案件番号を探し、その投稿の「返信」を開いてください。", "Find the case number in your coordinator DM and open the replies on that post.")));
         }
         registry.registerPostMessageAttachmentComponent(Attachment);
     }
@@ -145,6 +147,7 @@
 
     window.registerPlugin(pluginId, {
         initialize(registry, store) {
+            initializeLanguage(store);
             registerPrivate(registry, store);
             registerRich(registry, store, localFrame);
             const background = put(document.head, "style", wallpaper);
@@ -152,40 +155,47 @@
             const css = put(document.head, "style", sheet);
             const dialog = put(document.body, "dialog");
             dialog.id = "ghostco-guide";
-            dialog.lang = "ja";
             dialog.setAttribute("aria-labelledby", "ghostco-guide-title");
             const head = put(dialog, "div", "", "gc-head");
             put(head, "h2", "Ghost Company").id = "ghostco-guide-title";
-            const close = put(head, "button", "閉じる");
+            const close = put(head, "button", tr("閉じる", "Close"));
             close.type = "button";
             close.addEventListener("click", () => dialog.close());
             const main = put(dialog, "div", "", "gc-main");
-            put(main, "h3", "仕事を頼むには");
-            put(main, "p", "依頼主が「@all」と依頼を送ります。進み具合は依頼の下の「返信」から確認できます。");
-            const roles = put(main, "ul");
-            for (const name of ["リン　受付", "シオリ　調査", "タクミ　開発", "ミオ　検査（QA）"]) {
-                put(roles, "li", name);
+            function localizeGuide() {
+                const colors = main.querySelector(".gc-color-guide");
+                main.replaceChildren();
+                dialog.lang = ghostLanguage();
+                close.textContent = tr("閉じる", "Close");
+                put(main, "h3", tr("仕事を頼むには", "How to request work"));
+                put(main, "p", tr("依頼主が「@all」と依頼を送ります。進み具合は依頼の下の「返信」から確認できます。", "As the requester, start a message with @team and describe the task. Open the replies below it to follow progress."));
+                const roles = put(main, "ul");
+                for (const name of [tr("リン　受付", "Rin · Coordinator"), tr("シオリ　調査", "Shiori · Research"), tr("タクミ　開発", "Takumi · Development"), tr("ミオ　検査（QA）", "Mio · QA")]) {
+                    put(roles, "li", name);
+                }
+                put(main, "p", tr("依頼主は通知の「この案件のDMを開く」からリンとの返信欄へ。検査後は !review で差分を確認できます。ほかの参加者は部屋で進捗を追えます。", "Choose Open this case in DM to go to the private thread with Rin. After QA, send !review to see the changes. Other members can follow progress in the room."));
+                put(main, "h3", tr("使い方と設定", "Help and settings"));
+                const links = put(main, "nav");
+                links.setAttribute("aria-label", tr("GitHubの公開資料を別タブで開く", "Open public GitHub guides in a new tab"));
+                for (const [label, path] of guides()) {
+                    const a = put(links, "a", label);
+                    a.href = project + path;
+                    a.rel = "noopener noreferrer";
+                    a.target = "_blank";
+                    const arrow = put(a, "span", "↗");
+                    arrow.setAttribute("aria-hidden", "true");
+                }
+                put(main, "p", tr("リンク先はGitHubです。資料の共有は、ブラウザ担当のPCで ghostco panel を起動し、そのPCで設定します。", "These links open GitHub. For page sharing, run ghostco panel on the computer hosting the browser and open the panel there."));
+                if (colors) main.append(colors);
+                const toggle = put(main, "label");
+                const box = put(toggle, "input");
+                box.type = "checkbox";
+                box.checked = !background.disabled;
+                put(toggle, "span", tr("会話の背景にGhostを表示する", "Show Ghost wallpaper in chat"));
+                box.addEventListener("change", () => { background.disabled = !box.checked; });
+                put(main, "small", tr("このタブを再読み込みすると初期設定に戻ります。強制色や高コントラストの環境では自動で無地になります。", "Reloading this tab restores the default. Forced colors and high contrast turn the pattern off."));
             }
-            put(main, "p", "依頼主は通知の「この案件のDMを開く」からリンとの返信欄へ。検査後は !review で差分を確認できます。ほかの参加者は部屋で進捗を追えます。");
-            put(main, "h3", "使い方と設定");
-            const links = put(main, "nav");
-            links.setAttribute("aria-label", "GitHubの公開資料を別タブで開く");
-            for (const [label, path] of guides) {
-                const a = put(links, "a", label);
-                a.href = project + path;
-                a.rel = "noopener noreferrer";
-                a.target = "_blank";
-                const arrow = put(a, "span", "↗");
-                arrow.setAttribute("aria-hidden", "true");
-            }
-            put(main, "p", "リンク先はGitHubです。資料の共有は、ブラウザ担当のPCで ghostco panel を起動し、そのPCで設定します。");
-            const toggle = put(main, "label");
-            const box = put(toggle, "input");
-            box.type = "checkbox";
-            box.checked = true;
-            put(toggle, "span", "会話の背景にGhostを表示する");
-            box.addEventListener("change", () => { background.disabled = !box.checked; });
-            put(main, "small", "このタブを再読み込みすると初期設定に戻ります。強制色や高コントラストの環境では自動で無地になります。");
+            localizeGuide();
             const open = () => {
                 if (dialog.isConnected && !dialog.open) {
                     dialog.showModal();
@@ -204,14 +214,19 @@
                 dialog.close();
             };
             window.addEventListener("keydown", onKey, true);
-            const label = "Ghost Company の使い方";
+            const label = localizedLabel("Ghost Company の使い方", "Ghost Company guide");
             // The narrow thread layout omits the channel plugin rail. Keep a text
             // entry point beside the thread controls without touching any posts.
             const guide = document.createElement("button");
             guide.className = "gc-thread-help";
             guide.type = "button";
-            guide.textContent = "案内";
-            guide.setAttribute("aria-label", label);
+            const translateGuide = () => {
+                guide.textContent = tr("案内", "Guide");
+                guide.setAttribute("aria-label", tr("Ghost Company の使い方", "Ghost Company guide"));
+                if (dialog.lang !== ghostLanguage()) localizeGuide();
+            };
+            translateGuide();
+            window.addEventListener("ghostco-language", translateGuide);
             guide.setAttribute("aria-haspopup", "dialog");
             guide.addEventListener("click", open);
             const mount = () => {
@@ -224,12 +239,13 @@
             observer.observe(document.body, {subtree: true, childList: true});
             mount();
             const icon = window.React.createElement("img", {
-                alt: label, id: "ghostco-guide-icon", src: logo, width: 23, height: 18,
+                alt: "Ghost Company", id: "ghostco-guide-icon", src: logo, width: 23, height: 18,
             });
             registry.registerChannelHeaderButtonAction(icon, open, label, label);
             registry.registerMainMenuAction(label, open, icon);
             this.cleanup = () => {
                 removeIdentity();
+                window.removeEventListener("ghostco-language", translateGuide);
                 removeWorkspace();
                 observer.disconnect();
                 window.removeEventListener("keydown", onKey, true);

@@ -23,3 +23,10 @@ test("a stale team, untrusted URL prefix, or insecure remote site cannot receive
     }
     assert.throws(()=>root(new URL("https://example.test/ghost-team/pl/post"),{}));
 });
+test("English day and plan counts keep the singular in labels and summaries", () => {
+    for (const unit of ["plan", "day"]) {
+        assert.equal(context.calendarCount(1, unit), "1 " + unit);
+        assert.equal(context.calendarCount(0, unit), "0 " + unit + "s");
+        assert.equal(context.calendarCount(2, unit), "2 " + unit + "s");
+    }
+});
