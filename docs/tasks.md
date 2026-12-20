@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **58 / 63**　`█████████▏ 92.1%`
+確認済み **59 / 64**　`█████████▏ 92.2%`
 
-登録64件のうち対象外1件を除き、46件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録65件のうち対象外1件を除き、47件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 2 ・ 計画 1 ・ 保留 2
+一部 2 ・ 進行中 1 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -27,7 +27,7 @@
 | v0.3.0 | 2 / 2 | `██████████ 100%` |
 | v0.3.1 | 1 / 2 | `█████····· 50%` |
 | v0.3.2 | 16 / 16 | `██████████ 100%` |
-| v0.4.0 | 5 / 6 | `████████▎· 83.3%` |
+| v0.4.0 | 6 / 7 | `████████▌· 85.7%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -97,7 +97,8 @@
 | [#51](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/51) | PROPOSAL | 実行基盤 | v0.4.0 | 確認済み | 本人用の提出版から実行前の原文を開き、確認時と同じ版だけを実行する | [資料](../docs/drive-results.md) |
 | [#51](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/51) | REPORTS | 開発担当 | v0.4.0 | 確認済み | 長い報告、差分、検査記録を会話に貼らず、案件ごとの履歴から確認する | [資料](../docs/drive-results.md) |
 | [#52](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52) | TALK | 会話 | v0.4.0 | 確認済み | 実モデルが同じスレッドの文脈で追加質問に答え、別の会話に持ち込まない | [資料](../docs/drive-results.md) |
-| [#52](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52) | MEETING | 会話 | v0.4.0 | 計画 | 社員が共有範囲だけを使って自分の名前で会議に参加する。本人DMとは分離する | [資料](../docs/roadmap.md) |
+| [#52](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52) | MEETING | 会話 | v0.4.0 | 確認済み | 社員が共有範囲だけを使って自分の名前で会議に参加する。本人DMとは分離する | [資料](../docs/drive-results.md) |
+| [#58](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/58) | COMMAND | Web | v0.4.0 | 進行中 | 投稿のコマンド名だけを強調し、本文のコピーと実際の投票が変わらないことをPCとスマホ幅で確認する | [資料](../docs/roadmap.md) |
 
 ## 比較元からたどる
 

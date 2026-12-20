@@ -1,6 +1,6 @@
 # 採用した修正案を別の作業ツリーで確認する
 
-本人が DM で「!adopt 提出版の完全な参照」を記録した後、ローカルで実行します。
+本人が DM の `!review` で変更と QA 結果を読み、最終ページの `!adopt R-XXXX-XXXX` を実際の番号で返信した後、ローカルで実行します。
 採用の記録だけでは Git に何も書き込みません。AI の判断や QA 合格だけでは適用できません。
 
 ## Python からの使用例
@@ -10,7 +10,7 @@ from pathlib import Path
 from ghostco.delivery import prepare
 
 # home と workspace は案件を受け付けた環境の設定値を使う。
-# job_id と patch_ref はレビューに表示された完全な値を使う。
+# job_id と patch_ref には「進捗.txt」と「採否の記録.txt」にある完全な値を使う。
 print(prepare(home, workspace, job_id, patch_ref))
 print(prepare(home, workspace, job_id, patch_ref, Path("../review-001")))
 ```
@@ -43,5 +43,5 @@ ghostco prepare-delivery "$JOB" "$PATCH" --workspace "$REPO" --destination "$NEW
 git -C "$NEW_TREE" status --short
 ```
 
-`JOB` と `PATCH` は採用した案件の `!status` と `!review` にある値を使います。
+採用した案件の本人 DM で `!status` を送り、**進捗.txt** から `JOB` を取得します。`PATCH` には **採否の記録.txt** の完全な提出版参照（`P` で始まる値）を使います。採否の短い番号は使えません。
 `REPO` は登録済みの作業先、`NEW_TREE` は新規フォルダーです。公開後は[公開 PR と CI の照合](pull-evidence.md)で同じコミットか確認できます。

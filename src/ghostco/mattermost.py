@@ -391,6 +391,20 @@ class Mattermost:
         ):
             raise RuntimeError("返信先の DM または親投稿を確認できません")
 
+    async def room_drive(self, channel: str, root: str) -> Drive:
+        if not await self.validate_room(channel, root):
+            raise RuntimeError("相談する部屋を確認できません")
+        assert self._bot
+        return Drive(self._client, self._api.removesuffix("/api/v4"), self._token, self._bot)
+
+    async def contribute(self, channel: str, root: str, role: str, text: str) -> None:
+        """Post read-only discussion text with no private reply metadata."""
+        from .meeting import response
+
+        if role not in ("Research", "Dev", "QA") or not await self.validate_room(channel, root):
+            raise RuntimeError("担当または相談先を確認できません")
+        await self._deliver(channel, root, format_message(response(text)), {"ghostco_role": role})
+
     async def private_drive(self, channel: str, root: str) -> Drive:
         # Recheck membership and the parent before any document is written or read.
         await self._private_target(channel, root)

@@ -33,11 +33,19 @@ function linkedRow(rows,ref) {
 }
 
 // Documents stay in the Mattermost service. Discard the view on room or account change.
-function openDrive({content,put,make,work,entities,current,c,lang,fail},target) {
+function openDrive({content,put,make,work,entities,current,c,lang,fail,canDraft,inThread,insert},target) {
     const ui = put(content,"section","","gc-library");
     const here = () => ui.isConnected && work.open && current() &&
         entities().channels.channels[c.id]?.id === c.id && !entities().channels.channels[c.id].delete_at;
     const own = entities().users.currentUserId;
+    const room = c?.id, kind = c?.type;
+    const writableRoom = () => canDraft === true && !inThread && typeof insert === "function" &&
+        ["P","G"].includes(kind) && c.id === room && c.type === kind && !c.delete_at &&
+        entities().users.currentUserId === own && entities().channels.currentChannelId === room &&
+        entities().channels.channels[room]?.type === kind;
+    const safeLabel = s => typeof s === "string" && s.length > 0 && s.trim() === s &&
+        !/[〔〕／@＠!！\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(s) &&
+        new TextEncoder().encode(s).length <= 255;
     const label = c?.type === "D" ? tr("このDMの資料","Files in this DM") : tr("共有ストレージ","Shared drive");
     const makeField = (parent,tag,key,caption) => {
         const wrap = put(parent,"label","","gc-drive-field");
@@ -103,11 +111,15 @@ function openDrive({content,put,make,work,entities,current,c,lang,fail},target) 
         }
         selector.value = String(chosen.version);
         const download = button(tools,tr("ダウンロード","Download"),()=>read(true),"download","gc-primary");
+        let discuss, disclosure;
         const by = put(ui,"p","","gc-drive-by");
         const surface = put(ui,"div","","gc-drive-sheet");
         const note = put(ui,"p","","gc-note");
         note.setAttribute("role","status");
         const read = async save => {
+            if (!here() || !selector.isConnected) return;
+            discuss?.remove();
+            disclosure?.remove();
             const n = ++sequence;
             const r = related.find(x => String(x.version)===selector.value);
             if (!r) return showProblem(n,new Error("missing"));
@@ -134,6 +146,21 @@ function openDrive({content,put,make,work,entities,current,c,lang,fail},target) 
                     pre.dataset.drive="preview";
                     pre.tabIndex=0;
                     pre.setAttribute("aria-label",tr("保管した原文","Stored text"));
+                    if (writableRoom() && r.channel === room && bytes.length === r.size &&
+                        bytes.length >= 1 && bytes.length <= 12288 && !/[\x01-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(text) &&
+                        safeLabel(r.case) && safeLabel(r.name) && /\.(md|txt|csv)$/i.test(r.name) &&
+                        Number.isInteger(r.version) && r.version >= 1 && r.version <= 300) {
+                        const selected = String(r.version);
+                        const body = tr("相談","discuss")+" 〔"+r.case+"／"+r.name+"／v"+selected+"〕 ";
+                        discuss = button(tools,tr("この版を相談","Discuss this version"),()=>{
+                            if (active(n) && writableRoom() && discuss.isConnected && selector.value === selected)
+                                insert("all",body);
+                        },"discuss");
+                        disclosure = put(tools,"p",tr(
+                            "下書きに資料名と版を入れます。相談内容を追記して送信すると、この部屋で選んだ版の本文が社員のAIモデルに渡ります。",
+                            "This adds a reference to your draft. Add your question and send it to share the contents of the version selected in this room with the employees’ AI models."
+                        ),"gc-note");
+                    }
                 } else {
                     put(surface,"p",tr("この形式またはサイズはダウンロードして確認してください。","Download this file to inspect its format or full contents."));
                 }

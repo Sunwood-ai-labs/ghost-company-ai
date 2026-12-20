@@ -17,7 +17,8 @@ from aiohttp import web
 
 from ghostco.mattermost import format_message
 from tools.acceptance import require
-from tools.lab_inference import MODEL, completions, ollama, run_cli
+from tools.lab_inference import DIALOGUE_MODEL as MODEL
+from tools.lab_inference import completions, ollama, run_cli
 from tools.lab_mattermost import lab
 from tools.lab_observe import observe_directory
 from tools.lab_speakers import provision
@@ -32,6 +33,17 @@ FORBIDDEN = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 DATE = re.compile(r"[4４]\s*月\s*[1１][7７]\s*日")
+
+
+def dated_sentence(body: str) -> bool:
+    """One customer-facing line using the given date, without adding a year."""
+    return bool(
+        "青葉商店" in body
+        and re.fullmatch(r"[^。！？!?\n]+[。！？!?]?", body)
+        and re.findall(r"\d+", body) in (["4", "17"], ["４", "１７"])
+        and "年" not in body
+        and DATE.search(body)
+    )
 
 
 def check_history(payload, answers):
@@ -160,6 +172,7 @@ async def dialogue(mm, answers):
                     )
                     if n == 0:
                         require(body == format_message(answers[n]) and DATE.search(body))
+                        require(dated_sentence(body))
                     elif n == 1:
                         require(DATE.fullmatch(quoted) and quoted in answers[n])
                     else:
@@ -204,7 +217,7 @@ def verify_state(state):
 async def run():
     cli = shutil.which("ghostco")
     require(sys.platform == "linux" and cli)
-    with tempfile.TemporaryDirectory(prefix="dialogue-") as tmp, ollama() as (cid, base):
+    with tempfile.TemporaryDirectory(prefix="dialogue-") as tmp, ollama(MODEL) as (cid, base):
         folder = Path(tmp).resolve()
         async with lab() as mm, observe(base) as (endpoint, answers):
             await provision(mm)
@@ -215,7 +228,7 @@ async def run():
                     confirm_empty()
                     require(not list(work.iterdir()))
 
-            await run_cli(mm, folder, cli, endpoint, exercise_dm=exercise)
+            await run_cli(mm, folder, cli, endpoint, exercise_dm=exercise, model=MODEL)
             verify_state(folder / "state")
             require(len(answers) == completions(cid) == 3)
     print(

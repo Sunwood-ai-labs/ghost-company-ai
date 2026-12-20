@@ -112,6 +112,9 @@ async def _session(browser, mm, room_url, phone, output):
             if (
                 page.url == room_url
                 and not await page.locator(
+                    "#create_post #post_textbox:not(:placeholder-shown)"
+                ).count()
+                and not await page.locator(
                     "input[type=password]:visible, input[type=email]:visible"
                 ).count()
             ):
@@ -277,6 +280,58 @@ async def _search(page, mm, room_url, output, created):
     )
 
 
+async def _discuss(page, mm, room_url, channel, output):
+    async def post_ids():
+        return set((await mm.api(f"/channels/{channel}/posts?per_page=100"))["order"])
+
+    async def choose_first():
+        await _open(page)
+        await _preview(page, 2, _LATEST)
+        await page.locator("[data-drive=version]:visible").select_option(value="1")
+        await _preview(page, 1, _FIRST)
+        await page.locator("[data-drive=discuss]:visible").click()
+
+    attempts = []
+
+    async def prevent_post(route):
+        if route.request.method == "POST":
+            attempts.append(True)
+            await route.abort()
+        else:
+            await route.continue_()
+
+    await page.route(re.compile(r"/api/v4/posts/?(?:\?.*)?$"), prevent_post)
+    before = await post_ids()
+    dialog = page.locator("#gc-workspace")
+    box = page.locator("#create_post #post_textbox:visible")
+    await expect(box).to_have_value("")
+    await choose_first()
+    await expect(dialog).to_be_hidden()
+    prefix = f"@みんな 相談 〔{_FOLDER}／{_NAME}／v1〕 "
+    await expect(box).to_have_value(prefix)
+    await expect(box).to_be_focused()
+    question = "事前に確認したい点は何ですか？"
+    await page.keyboard.insert_text(question)
+    draft = await box.input_value()
+    require(page.url == room_url and draft == prefix + question)
+    require(not any(secret and secret in draft for secret in mm.csrf.values()))
+    require(not attempts and before == await post_ids())
+    await _shot(page, mm, output / "office-drive-desktop-draft-v1.png")
+
+    other = "来週の打ち合わせの準備"
+    await box.fill(other)
+    await page.locator("#global-header [data-gc-drive-open]:visible").first.click()
+    await choose_first()
+    await expect(dialog.locator(".gc-feedback")).to_contain_text("入力済み")
+    require(await box.input_value() == other)
+    await dialog.locator(".gc-dismiss").click()
+    await expect(dialog).to_be_hidden()
+    require(page.url == room_url and await box.input_value() == other)
+    await box.fill("")
+    require(before == await post_ids() and not attempts)
+    print("PASS Drive v1 reference, editable question, draft preserved, no post", flush=True)
+
+
 async def _run(browser, mm, room_url, channel, output):
     async with _session(browser, mm, room_url, False, output) as page:
         for version, text in ((1, _FIRST), (2, _LATEST)):
@@ -286,6 +341,7 @@ async def _run(browser, mm, room_url, channel, output):
             preview = await _preview(page, version, text)
             await _capture(page, mm, room_url, output, f"desktop-v{version}", preview)
         await _search(page, mm, room_url, output, created)
+        await _discuss(page, mm, room_url, channel, output)
 
     async with _session(browser, mm, room_url, True, output) as page:
         await _open(page, phone=True)
@@ -310,7 +366,7 @@ async def _run(browser, mm, room_url, channel, output):
 
 
 async def exercise(mm, room_url: str, channel: str, output: Path) -> None:
-    """Run before revoking the other member. Only the four screenshots persist."""
+    """Run before revoking the other member. Only the five screenshots persist."""
     try:
         async with asyncio.timeout(115):
             await _target(mm, room_url, channel)
