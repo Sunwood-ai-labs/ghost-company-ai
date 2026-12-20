@@ -264,7 +264,7 @@ function openPlanner(options, initial) {
                     const message=fields.draft(event, options.lang);
                     put(shell,"p",tr("下書きには件名と開始日時が入ります。メモは入りません。",
                         "The draft includes the title and start time. Your note stays private."),"gc-note");
-                    put(shell,"p","@"+roles[base.role]+" "+message,"gc-template");
+                    put(shell,"p",requestPrefix(base.role,team)+" "+message,"gc-template");
                     button(shell,tr("依頼の下書きに入れる","Prepare request"),()=>insert(base.role,message),"draft","gc-primary");
                 } catch {
                     put(shell,"p",tr("件名のメンション、コマンド、リンクなどを取り除くと下書きにできます。",

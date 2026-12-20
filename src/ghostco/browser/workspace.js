@@ -7,12 +7,6 @@ function mountWorkspace(registry, store, openGuide, logo) {
         return channels.channels[channels.currentChannelId];
     };
     const allowed = c => c && isId(c.id) && !c.delete_at && ["G", "P"].includes(c.type);
-    const labels = {
-        RECEIVED: "受付済み", PLANNING: "作業中", WAITING: "承認待ち", RUNNING: "実行中",
-        DONE: "完了", FAILED: "要確認", CANCELLED: "中止", EXPIRED: "期限切れ", UNKNOWN: "確認中",
-    };
-    const stamp = new Intl.DateTimeFormat("ja-JP", {month: "numeric", day: "numeric",
-        hour: "2-digit", minute: "2-digit", hour12: false});
     const edit = new Map();
     const {useLayoutEffect} = window.React;
     // A plugin item in each editor gives us Mattermost's own draft update function.
@@ -74,13 +68,14 @@ function mountWorkspace(registry, store, openGuide, logo) {
     };
     const work = put(doc.body, "dialog", "", "gc-workspace");
     work.id = "gc-workspace";
-    work.lang = "ja";
+    work.lang = ghostLanguage();
     work.setAttribute("aria-labelledby", "gc-work-heading");
     const header = put(work, "div", "", "gc-dialog-head");
     mark(header, "gc-brand-icon");
     const heading = put(header, "h2");
     heading.id = "gc-work-heading";
-    const close = make(header, "閉じる", () => work.close(), "gc-dismiss");
+    const language = make(header, "", switchLanguage, "gc-language");
+    const close = make(header, tr("閉じる", "Close"), () => work.close(), "gc-dismiss");
     const tabs = put(work, "nav", "", "gc-tabs");
     tabs.setAttribute("aria-label", "Ghost Company");
     const content = put(work, "div", "", "gc-body");
@@ -88,32 +83,32 @@ function mountWorkspace(registry, store, openGuide, logo) {
     feedback.setAttribute("role", "status");
     const fail = message => {feedback.textContent = message;};
 
-    const palettes = [
-        ["pastel", "パステル", "壁紙のクリーム色に、淡い紫とピーチを添えて"],
-        ["violet", "すみれ", "藍色の背景に、桃色のアクセント"],
-        ["mint", "ミント", "深緑の背景に、明るいミント"],
-        ["apricot", "あんず", "赤茶の背景に、淡い黄色"],
-        ["native", "Mattermost標準", "元のテーマに戻す"],
+    const palettes = () => [
+        ["pastel", tr("パステル", "Pastel"), tr("壁紙のクリーム色に、淡い紫とピーチを添えて", "Cream, lavender and peach from the wallpaper")],
+        ["violet", tr("すみれ", "Violet"), tr("藍色の背景に、桃色のアクセント", "Indigo with peach accents")],
+        ["mint", tr("ミント", "Mint"), tr("深緑の背景に、明るいミント", "Deep green with fresh mint")],
+        ["apricot", tr("あんず", "Apricot"), tr("赤茶の背景に、淡い黄色", "Terracotta with pale yellow")],
+        ["native", tr("Mattermost標準", "Mattermost"), tr("元のテーマに戻す", "Restore your original theme")],
     ];
     const paletteKey = pluginId + ".palette.v1";
     let palette = "pastel";
     function applyPalette(choice) {
-        if (!palettes.some(p => p[0] === choice)) return;
+        if (!palettes().some(p => p[0] === choice)) return;
         palette = choice;
         doc.documentElement.dataset.gcPalette = choice;
         doc.documentElement.classList.toggle("gc-tinted", choice !== "native");
     }
     try {
         const saved = window.localStorage.getItem(paletteKey);
-        if (palettes.some(p => p[0] === saved)) palette = saved;
+        if (palettes().some(p => p[0] === saved)) palette = saved;
     } catch { /* A site can block access to the preference. */ }
     applyPalette(palette);
 
     function appearance() {
-        put(content, "p", "画面の配色を選びます。背景の柄は「案内」から別に切り替えられます。");
+        put(content, "p", tr("画面の配色を選びます。背景の柄は「案内」から別に切り替えられます。", "Choose your colors. Use Guide to turn the wallpaper on or off."));
         const group = put(content, "div", "", "gc-color-options");
         group.setAttribute("role", "group");
-        group.setAttribute("aria-label", "配色");
+        group.setAttribute("aria-label", tr("配色", "Colors"));
         function select(choice) {
             applyPalette(choice);
             for (const b of group.children) {
@@ -121,10 +116,10 @@ function mountWorkspace(registry, store, openGuide, logo) {
             }
             try {
                 window.localStorage.setItem(paletteKey, choice);
-                fail("このブラウザに配色を保存しました。");
-            } catch { fail("このタブの配色を変更しました。保存はできませんでした。"); }
+                fail(tr("このブラウザに配色を保存しました。", "Colors saved in this browser."));
+            } catch { fail(tr("このタブの配色を変更しました。保存はできませんでした。", "Colors changed for this tab. The browser could not save your choice.")); }
         }
-        for (const [id, title, note] of palettes) {
+        for (const [id, title, note] of palettes()) {
             const b = make(group, "", () => select(id), "gc-color-option");
             b.dataset.swatch = id;
             b.setAttribute("aria-pressed", String(palette === id));
@@ -134,30 +129,30 @@ function mountWorkspace(registry, store, openGuide, logo) {
             put(caption, "small", note);
             put(b, "span", "✓", "gc-chosen").setAttribute("aria-hidden", "true");
         }
-        put(content, "p", "配色はこのサイトを開いたブラウザごとに保存します。ほかの利用者の端末には影響しません。", "gc-note");
+        put(content, "p", tr("配色はこのサイトを開いたブラウザごとに保存します。ほかの利用者の端末には影響しません。", "Colors apply to this site in this browser. Other devices keep their own settings."), "gc-note");
     }
 
     function prepare(c, prefix, body = "") {
-        if (!allowed(c) || c.id !== channel()?.id) return fail("依頼する部屋に戻ってください。");
+        if (!allowed(c) || c.id !== channel()?.id) return fail(tr("依頼する部屋に戻ってください。", "Return to the room for this request."));
         const editor = edit.get(c.id);
         const box = doc.querySelector("#create_post #post_textbox");
         const bounds = box?.getBoundingClientRect();
         const inRoom = bounds?.width && bounds.left >= 0 && bounds.x < innerWidth &&
             !(matchMedia("(max-width: 768px)").matches && doc.querySelector("#sidebar-right.is-open"));
         if (!editor || !box || box.disabled || box.readOnly || !inRoom) {
-            return fail("部屋の投稿欄を開き、先頭に「" + prefix + "」と入力してください。");
+            return fail(tr("部屋の投稿欄を開き、先頭に「" + prefix + "」と入力してください。", "Open the main room composer and start with " + prefix + "."));
         }
         const {draft, updateText} = editor;
         if (draft.rootId || draft.channelId !== c.id || draft.message !== box.value ||
             draft.fileInfos?.length || draft.uploadsInProgress?.length || !box.matches("textarea")) {
-            return fail("下書きや添付を確認してください。内容は変えていません。");
+            return fail(tr("下書きや添付を確認してください。内容は変えていません。", "Check the draft and attachments. Your draft is unchanged."));
         }
         if (/^\s*(?:[@＠!／/]|指示[：:]|(?:みんな|全員)(?:へ)?[、,：:\s])/.test(box.value)) {
-            return fail("すでに宛先やコマンドがあります。投稿欄で先頭を確認してください。");
+            return fail(tr("すでに宛先やコマンドがあります。投稿欄で先頭を確認してください。", "Your draft already starts with a recipient or command. Check it before sending."));
         }
-        if (body && draft.message !== "") return fail("下書きに入力済みの文章があります。内容は変えていません。");
+        if (body && draft.message !== "") return fail(tr("下書きに入力済みの文章があります。内容は変えていません。", "The composer already contains a draft. Your text is unchanged."));
         const next = prefix + " " + (body || draft.message);
-        if (next.length > 10000) return fail("下書きが長いため、投稿欄で宛先を入力してください。");
+        if (next.length > 10000) return fail(tr("下書きが長いため、投稿欄で宛先を入力してください。", "This draft is too long. Add the recipient in the composer."));
         updateText(next);
         work.close();
         requestAnimationFrame(() => {
@@ -174,7 +169,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
     }
     function assign(c, items) {
         if (!allowed(c)) {
-            put(content, "p", "仕事を頼むには、登録した非公開チャンネルかグループDMを開いてください。");
+            put(content, "p", tr("仕事を頼むには、登録した非公開チャンネルかグループDMを開いてください。", "Open a registered private channel or group DM to request work."));
             return;
         }
         const newest = items[0]?.post;
@@ -183,44 +178,51 @@ function mountWorkspace(registry, store, openGuide, logo) {
         const inReply = matchMedia("(max-width: 768px)").matches && doc.querySelector("#sidebar-right.is-open");
         const names = peopleFor(items);
         put(content, "p", mine ? (inReply
-            ? "スレッドを閉じ、部屋の上にあるGhostから担当を選ぶと、下書きに宛先が入ります。"
-            : "担当を選ぶと、部屋の下書きの先頭に宛先が入ります。内容を確認してから送信してください。")
-            : "依頼を送れるのは登録された依頼主です。進み具合は案件の「返信」で確認できます。");
+            ? tr("スレッドを閉じ、部屋の上にあるGhostから担当を選ぶと、下書きに宛先が入ります。", "Close this thread and tap Ghost at the top of the room to address your draft.")
+            : tr("担当を選ぶと、部屋の下書きの先頭に宛先が入ります。内容を確認してから送信してください。", "Pick a teammate to address a draft in this room. Read it before sending."))
+            : tr("依頼を送れるのは登録された依頼主です。進み具合は案件の「返信」で確認できます。", "Only the registered requester can assign work. Open the replies under a request to follow progress."));
         const list = put(content, "div", "", "gc-people");
         const options = [
-            ["みんな", "チームに依頼", "調査から修正・検査まで", "all"],
-            [names[1], "調査", "資料から原因と根拠を探す", "research"],
-            [names[2], "開発", "修正案を作り、検査へ渡す", "dev"],
-            [names[3], "検査", "現在の基準版を検査する", "qa"],
+            ["みんな", tr("チームに依頼", "Team"), tr("調査から修正・検査まで", "Research, development and testing"), "all"],
+            [names[1], tr("調査", "Research"), tr("資料から原因と根拠を探す", "Investigate the registered material"), "research"],
+            [names[2], tr("開発", "Development"), tr("修正案を作り、検査へ渡す", "Prepare a change for QA"), "dev"],
+            [names[3], tr("検査", "QA"), tr("現在の基準版を検査する", "Run checks on the current baseline"), "qa"],
         ];
         for (const [name, role, note, id] of options) {
-            const prefix = "@" + name;
+            const prefix = requestPrefix(id, names);
             const row = mine ? make(list, "", () => prepare(c, prefix), "gc-person")
                 : put(list, "div", "", "gc-person");
             row.dataset.role = id;
             portrait(row, id);
             const who = put(row, "span");
-            put(who, "strong", name + "　" + role);
+            put(who, "strong", displayName(name) + tr("　"," · ") + role);
             put(who, "small", note);
             if (mine) put(row, "span", "＋", "gc-add").setAttribute("aria-hidden", "true");
         }
-        put(content, "p", "受付は" + names[0] + "です。登録された部屋だけで受け付けます。承認と結果は依頼主のDMに届きます。", "gc-note");
+        put(content, "p", tr("受付は" + names[0] + "です。登録された部屋だけで受け付けます。承認と結果は依頼主のDMに届きます。",
+            displayName(names[0]) + " takes requests in registered rooms and sends approvals and results to the requester by DM."), "gc-note");
     }
 
     function caseList(c, items) {
+        const labels = {
+            RECEIVED: tr("受付済み", "Received"), PLANNING: tr("作業中", "Planning"), WAITING: tr("承認待ち", "Awaiting approval"), RUNNING: tr("実行中", "Running"),
+            DONE: tr("完了", "Done"), FAILED: tr("要確認", "Needs attention"), CANCELLED: tr("中止", "Stopped"), EXPIRED: tr("期限切れ", "Expired"), UNKNOWN: tr("確認中", "Checking"),
+        };
+        const stamp = new Intl.DateTimeFormat(tr("ja-JP","en-US"), {month: "numeric", day: "numeric",
+            hour: "2-digit", minute: "2-digit", hour12: false});
         if (!items.length) {
-            put(content, "h3", "表示できる案件はありません");
-            put(content, "p", allowed(c) ? "部屋で依頼の下の「返信」を開くと、読み込んだ案件がここに並びます。"
-                : "依頼した部屋を開いてから「案件」を選んでください。");
+            put(content, "h3", tr("表示できる案件はありません", "No cases to show"));
+            put(content, "p", allowed(c) ? tr("部屋で依頼の下の「返信」を開くと、読み込んだ案件がここに並びます。", "Open the replies under a request. Cases loaded in this room will appear here.")
+                : tr("依頼した部屋を開いてから「案件」を選んでください。", "Go to the original room, then choose Cases."));
             return;
         }
-        put(content, "p", "この部屋で読み込んだ案件を新しい順に表示しています。状態は通知時点のものです。");
+        put(content, "p", tr("この部屋で読み込んだ案件を新しい順に表示しています。状態は通知時点のものです。", "Cases loaded in this room, newest first. Each status reflects the latest message shown."));
         const list = put(content, "div", "", "gc-cases");
         for (const {post, ticket, parent} of items.slice(0, 30)) {
             const row = put(list, "article", "", "gc-case");
             const line = put(row, "div", "", "gc-case-line");
             const state = post.props.ghostco_state;
-            const badge = put(line, "strong", Object.hasOwn(labels,state) ? labels[state] : "進捗", "gc-state");
+            const badge = put(line, "strong", Object.hasOwn(labels,state) ? labels[state] : tr("進捗", "Progress"), "gc-state");
             if (Object.hasOwn(labels,state)) badge.dataset.state = state;
             put(line, "span", ticket);
             put(line, "time", stamp.format(post.create_at));
@@ -230,18 +232,18 @@ function mountWorkspace(registry, store, openGuide, logo) {
             const team = e.teams.teams[e.teams.currentTeamId]?.name;
             const offset = location.pathname.lastIndexOf("/" + team + "/");
             if (team && /^[a-z0-9_-]+$/.test(team) && offset >= 0) {
-                const link = put(links, "a", "部屋の返信へ");
+                const link = put(links, "a", tr("部屋の返信へ", "Open room replies"));
                 link.href = location.origin + location.pathname.slice(0, offset) + "/" + team + "/pl/" + post.id;
             }
             if (entry(e, post.id)) {
-                make(links, "本人のDMを開く", async event => {
+                make(links, tr("本人のDMを開く", "Open private thread"), async event => {
                     const btn = event.currentTarget;
                     btn.disabled = true;
                     try {
                         if (await openPrivate(store, post.id)) return;
                     } catch { /* Fall through to the manual route. */ }
                     btn.disabled = false;
-                    fail("受付のDMから「" + ticket + "」を探し、返信を開いてください。");
+                    fail(tr("受付のDMから「" + ticket + "」を探し、返信を開いてください。", "Find " + ticket + " in your coordinator DM and open the replies."));
                 }, "gc-primary");
             }
         }
@@ -259,7 +261,9 @@ function mountWorkspace(registry, store, openGuide, logo) {
         if (work.open) work.close();
     });
     work.addEventListener("close", () => { if (!work.open) forget(); });
+    let section = "home";
     function show(which) {
+        section = which;
         const c = channel();
         const items = activeCases(c);
         const uid = entities().users.currentUserId;
@@ -285,13 +289,13 @@ function mountWorkspace(registry, store, openGuide, logo) {
                 const target = {all:"みんな", research:team[1], dev:team[2], qa:team[3]};
                 if (!Object.hasOwn(target,role) || !writable() || !body ||
                         peopleFor(activeCases(c)).some((v,i)=>v!==team[i])) {
-                    return fail("宛先か担当が変わりました。部屋からやり直してください。");
+                    return fail(tr("宛先か担当が変わりました。部屋からやり直してください。", "The recipient or assignment changed. Start again from the room."));
                 }
-                prepare(c,"@"+target[role],body);
+                prepare(c,requestPrefix(role, team),body);
             };
             const inThread = allowed(c) && (!items[0] || items[0].post.props.ghostco_owner === uid) &&
                 matchMedia("(max-width: 768px)").matches && !!doc.querySelector("#sidebar-right.is-open");
-            const options = {content, put, make, show, items, c, team, portrait, canDraft:writable(),
+            const options = {content, put, make, show, items, c, team:team.map(displayName), portrait, canDraft:writable(),
                 inThread, insert, project, guide:showGuide, work, fail, entities, current:scope, lang:work.lang};
             if (which === "calendar" || which === "schedule") openPlanner(options, which);
             else {
@@ -309,20 +313,20 @@ function mountWorkspace(registry, store, openGuide, logo) {
         if (work.open) work.close();
         openGuide();
     }
-    const buttons = [
-        ["会社", "home", () => show("home"), "grid"],
-        ["依頼", "assign", () => show("assign"), "plus"],
-        ["案件", "cases", () => show("cases"), "inbox"],
-        ["案内", "help", showGuide, "help"],
-        ["配色", "palette", () => show("palette"), "palette"],
+    const buttons = () => [
+        [tr("会社", "Company"), "home", () => show("home"), "grid"],
+        [tr("依頼", "Request"), "assign", () => show("assign"), "plus"],
+        [tr("案件", "Cases"), "cases", () => show("cases"), "inbox"],
+        [tr("案内", "Guide"), "help", showGuide, "help"],
+        [tr("配色", "Colors"), "palette", () => show("palette"), "palette"],
     ];
     registry.registerChannelIntroButtonAction(
         window.React.createElement("img", {src: logo, width: 26, height: 20, alt: "", className: "gc-intro-link"}),
-        showGuide, "担当と使い方"
+        showGuide, localizedLabel("担当と使い方", "Team and guide")
     );
     const globalNav = put(doc.createDocumentFragment(), "nav", "", "gc-bar");
     globalNav.setAttribute("aria-label", "Ghost Company");
-    for (const [name, tab, action, icon] of buttons) {
+    for (const [name, tab, action, icon] of buttons()) {
         const item = make(globalNav, "", action, "gc-command gc-" + tab);
         item.setAttribute("aria-haspopup", "dialog");
         item.setAttribute("aria-label", name);
@@ -330,19 +334,49 @@ function mountWorkspace(registry, store, openGuide, logo) {
         put(item, "span", name);
         make(tabs, name, action, "gc-tab").dataset.tab = tab;
     }
-    const fromGuide = make(doc.createDocumentFragment(), "配色を選ぶ", () => {
+    const fromGuide = make(doc.createDocumentFragment(), tr("配色を選ぶ", "Choose colors"), () => {
         const guide = doc.getElementById("ghostco-guide");
         if (guide.open) guide.close();
         show("palette");
     }, "gc-color-guide");
     doc.querySelector("#ghostco-guide label").before(fromGuide);
     const mobile = make(doc.createDocumentFragment(), "", () => show("home"), "gc-pocket");
-    mobile.setAttribute("aria-label", "会社メニュー。案件・スキル・依頼・案内・配色");
+    mobile.setAttribute("aria-label", tr("会社メニュー。案件・スキル・依頼・案内・配色", "Company menu. Cases, skills, requests, guide and colors"));
     mobile.setAttribute("aria-haspopup", "dialog");
     mark(mobile, "gc-brand-icon");
     put(mobile, "span", "Ghost");
     const mobileHome = mobile.cloneNode(true);
     mobileHome.addEventListener("click", () => show("home"));
+    function localizeNavigation() {
+        work.lang = globalNav.lang = ghostLanguage();
+        close.textContent = tr("閉じる", "Close");
+        language.lang = tr("en","ja");
+        language.textContent = tr("English","日本語");
+        language.setAttribute("aria-label", tr("Switch to English","日本語に切り替える"));
+        for (const [title,id] of buttons()) {
+            const command = globalNav.querySelector(".gc-" + id);
+            command.querySelector("span").textContent = title;
+            command.setAttribute("aria-label",title);
+            command.title = title;
+            tabs.querySelector('[data-tab="'+id+'"]').textContent = title;
+        }
+        fromGuide.textContent = tr("配色を選ぶ","Choose colors");
+        for (const element of [mobile,mobileHome]) {
+            element.setAttribute("aria-label",tr("会社メニュー。案件・スキル・依頼・案内・配色","Company menu. Cases, skills, requests, guide and colors"));
+        }
+    }
+    function switchLanguage() {
+        if (work.querySelector("form,[aria-busy=true]")) {
+            fail(tr("入力中の予定を保存または破棄してから言語を切り替えます。","Save or discard the plan you are editing before switching languages."));
+            return;
+        }
+        const stored = changeLanguage(tr("en", "ja"));
+        localizeNavigation();
+        show(section);
+        language.focus({preventScroll:true});
+        if (!stored) fail(tr("このタブだけで言語を変更しました。","Language changed for this tab only."));
+    }
+    localizeNavigation();
     const brand = put(doc.createDocumentFragment(), "span", "", "gc-wordmark");
     mark(brand, "gc-brand-icon");
     put(brand, "strong", "Ghost Company");

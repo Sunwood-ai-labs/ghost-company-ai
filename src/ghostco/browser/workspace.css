@@ -403,3 +403,31 @@ html[data-gc-palette=pastel] {
         background-color:#e9e0ff;
     }
 }
+
+/* The language switch stays next to Close in the full and compact dialogs. */
+#gc-workspace .gc-dialog-head button.gc-language {
+    min-width:54px; padding:6px 8px; color:inherit; border-color:currentColor; line-height:1.2;
+}
+#gc-workspace .gc-dialog-head button.gc-language:hover { text-decoration:underline; }
+#gc-workspace[lang=en] .gc-tab { padding-inline:4px; }
+@media (max-width: 1250px) {
+    #global-header .gc-bar[lang=en] .gc-command { padding-inline:6px; gap:3px; }
+}
+@media (max-width: 1080px) {
+    #global-header .gc-bar[lang=en] .gc-glyph { display:none; }
+}
+@media (min-width: 769px) and (max-width: 940px) {
+    #global-header .gc-bar[lang=en] .gc-command { padding-inline:4px; font-size:13px; }
+    #global-header .gc-bar[lang=en] .gc-help { display:none; }
+}
+@media (max-width: 480px) {
+    #gc-workspace .gc-dialog-head {padding:7px 10px;gap:6px;}
+    #gc-workspace .gc-dialog-head button {padding-inline:7px;}
+    #gc-workspace[lang=en] .gc-tabs {display:grid;grid-template-columns:1.3fr 1.16fr .9fr .9fr .9fr;gap:1px;padding-inline:6px;}
+    #gc-workspace[lang=en] .gc-tab {font-size:13px; padding-inline:1px;}
+}
+@media (max-width: 354px) {
+    #gc-workspace .gc-dialog-head .gc-brand-icon { display:none; }
+    #gc-workspace[lang=en] .gc-tabs {display:flex;flex-wrap:wrap;gap:0 5px;}
+    #gc-workspace[lang=en] .gc-tab {flex:1 1 auto;}
+}

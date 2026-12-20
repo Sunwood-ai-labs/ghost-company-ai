@@ -148,6 +148,7 @@ def bundle(*, brand_dir: Path | None = None) -> bytes:
             json.dumps(css.replace("__GHOST_WALLPAPER__", "data:image/png;base64," + image)),
         )
         .replace("__GHOST_MENU__", json.dumps(menu + "\n" + skin))
+        .replace("__GHOST_LANGUAGE__", root.joinpath("language.js").read_text("utf-8"))
         .replace("__GHOST_WORKSPACE__", workspace)
         .replace("__GHOST_BADGES__", json.dumps(badges()))
         .replace("__GHOST_RICH__", rich)

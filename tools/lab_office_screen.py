@@ -623,6 +623,11 @@ async def _workspace(page, mm, targets, path):
         await nav.locator(".gc-home").click()
     await dialog.wait_for()
     await _header_clear(page, path)
+    if not guest:
+        await _switch_language(dialog, "ja", "en")
+        if "Skills" not in await dialog.inner_text():
+            raise _Failure("office_translate_home")
+        await _switch_language(dialog, "en", "ja")
     await _company(page, mm, path, dialog, guest)
     room = (await mm.api(f"/posts/{targets[0][0]}"))["channel_id"]
     ids = {p["id"] for p in await mm.posts(room)}
@@ -1147,6 +1152,108 @@ async def _header_clear(page, path):
         raise _Failure("office_displaced_header")
 
 
+async def _switch_language(dialog, src, dest):
+    if await dialog.get_attribute("lang") != src:
+        raise _Failure("office_initial_language")
+    await dialog.locator("button.gc-language").click()
+    if await dialog.get_attribute("lang") != dest:
+        raise _Failure("office_language_switch")
+    if await dialog.locator(".gc-body").evaluate("n=>n.scrollWidth>n.clientWidth+1"):
+        raise _Failure("office_language_width")
+
+
+async def _english_gallery(page, mm, path, control):
+    dialog = page.locator("#gc-workspace[open]")
+    phone = path.stem == "office-mobile"
+
+    async def shot(suffix):
+        await page.mouse.move(1, 1)
+        if await dialog.evaluate("""d => [d, ...d.querySelectorAll(
+            '.gc-tabs,.gc-tab,.gc-dialog-head,.gc-plan-nav,.gc-destination'
+        )].some(n=>n.scrollWidth>n.clientWidth+1)"""):
+            raise _Failure("office_en_width_" + suffix)
+        await _shot(page, mm, path.with_stem(path.stem + "-en-" + suffix))
+
+    await control.click()
+    await dialog.wait_for()
+    # The earlier explicit Japanese choice takes priority over the host locale.
+    await _switch_language(dialog, "ja", "en")
+    await page.keyboard.press("Escape")
+    await page.reload(wait_until="domcontentloaded", timeout=14000)
+    await control.wait_for(timeout=12000)
+    await page.locator("#reply_textbox:visible").first.wait_for(timeout=9000)
+    await page.evaluate("document.fonts.ready.then(()=>true)")
+    if not phone and "Company" not in await control.inner_text():
+        raise _Failure("office_en_header")
+    await _header_clear(page, path)
+    await _shot(page, mm, path.with_stem(path.stem + "-en"))
+    await control.click()
+    await dialog.wait_for()
+    if await dialog.get_attribute("lang") != "en" or "Skills" not in await dialog.inner_text():
+        raise _Failure("office_language_persistence")
+    await shot("home")
+
+    async def open_section(key):
+        print(f"English view {path.stem} {key}", flush=True)
+        await dialog.locator('[data-tab="home"]').click()
+        await dialog.locator(f'[data-go="{key}"]').click()
+
+    await open_section("structure")
+    if (
+        "CEO (human)" not in await dialog.inner_text()
+        or "Shiori" not in await dialog.inner_text()
+        or await dialog.locator(".gc-org img").count() != 5
+        or await dialog.locator('.gc-org li[data-role="ceo"] img').get_attribute("src")
+        != badges()["ceo"]
+    ):
+        raise _Failure("office_en_directory")
+    await shot("roles")
+    await open_section("skills")
+    await dialog.locator(".gc-filters input").fill("validation")
+    card = dialog.locator('details[data-id="validation"]')
+    await card.locator("summary").click()
+    if not (await card.locator(".gc-template").inner_text()).startswith("@dev "):
+        raise _Failure("office_en_skill_prefix")
+    await shot("skills")
+    await open_section("cases")
+    await dialog.locator('.gc-state[data-state="DONE"]').first.wait_for()
+    await shot("cases")
+    await open_section("schedule")
+    row = dialog.locator(".gc-plan-row").filter(has_text="ログイン画面の確認")
+    await row.wait_for()
+    if "Weekly" not in await row.inner_text():
+        raise _Failure("office_plan_language")
+    await shot("schedule")
+    await row.click()
+    if not phone and not (await dialog.locator(".gc-template").inner_text()).startswith("@qa "):
+        raise _Failure("office_en_plan_prefix")
+    await open_section("calendar")
+    plan = next(
+        json.loads(item["value"])
+        for item in await mm.api("/users/me/preferences")
+        if item["category"] == "ghostco_plan"
+    )
+    await dialog.locator(f'[data-day="{plan["start"][:10]}"]').click()
+    await row.wait_for()
+    await shot("calendar")
+    await dialog.locator('[data-action="new"]').click()
+    field = dialog.locator('form [name="title"]')
+    await field.fill("Unsaved plan")
+    await dialog.locator("button.gc-language").click()
+    if await field.input_value() != "Unsaved plan" or await dialog.get_attribute("lang") != "en":
+        raise _Failure("office_plan_edited_during_switch")
+    await page.keyboard.press("Escape")
+    await control.click()
+    await open_section("palette")
+    await shot("colors")
+    await _switch_language(dialog, "en", "ja")
+    await dialog.locator('[data-tab="home"]').click()
+    if "スキル" not in await dialog.inner_text():
+        raise _Failure("office_language_restore")
+    await page.keyboard.press("Escape")
+    print(f"PASS {path.stem} English gallery, reload and Japanese restore", flush=True)
+
+
 async def _english_room(page, mm, targets, path):
     """Reopen the conversation in the English Mattermost client at this width."""
     await mm.api(f"/users/{mm.owner}/patch", {"locale": "en"}, method="PUT")
@@ -1167,7 +1274,7 @@ async def _english_room(page, mm, targets, path):
         await page.evaluate("document.fonts.ready.then(()=>true)")
         await page.mouse.move(1, 1)
         await _header_clear(page, path)
-        await _shot(page, mm, path.with_stem(path.stem + "-en"))
+        await _english_gallery(page, mm, path, control)
         print(f"PASS {path.stem} English room with no setup banner", flush=True)
     finally:
         await mm.api(f"/users/{mm.owner}/patch", {"locale": "ja"}, method="PUT")
@@ -1258,7 +1365,7 @@ async def _run(mm, channel, root, output, metrics, speakers):
                         async with asyncio.timeout(40):
                             await _figures(page, mm, sample, output / f"office-{name}.png")
                     if speakers:
-                        async with asyncio.timeout(35):
+                        async with asyncio.timeout(65):
                             await _english_room(page, mm, targets, output / f"office-{name}.png")
                     print(
                         f"PASS {name} {width}x{height} targets={len(rows)} min_font={min(row[1] for row in rows)} max_overflow={max(max(row[2:]) for row in rows)}",
