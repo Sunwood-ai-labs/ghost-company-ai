@@ -1,6 +1,7 @@
 """Assertions for the isolated twenty-case driver."""
 
 import json
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import IsolatedAsyncioTestCase
@@ -42,6 +43,26 @@ class Cases(IsolatedAsyncioTestCase):
         ):
             with self.assertRaises(ValueError):
                 summary(invalid)
+
+    def test_public_and_actions_reports_keep_all_cases_in_two_columns(self):
+        from tools.lab_scenarios import summary
+
+        release = Path(__file__).resolve().parents[1] / "docs/controlled-results.md"
+        for report in (
+            release.read_text(encoding="utf-8"),
+            summary([(name, 3.1) for name in self.prompts]),
+        ):
+            with self.subTest(title=report.splitlines()[0]):
+                rows = [
+                    line.split("|")[1:-1] for line in report.splitlines() if line.startswith("|")
+                ]
+                self.assertEqual(len(rows), 22)
+                self.assertEqual({len(r) for r in rows}, {2})
+                self.assertEqual(
+                    [row[0].strip().split()[0] for row in rows[2:]], list(self.prompts)
+                )
+                for _, elapsed in rows[2:]:
+                    self.assertTrue(re.fullmatch(r"[0-9]+\.[0-9]{2}\s+s", elapsed.strip()))
 
     async def test_all_prompts_and_exact_sources(self):
         self.assertEqual(list(self.prompts), [f"P-{i:02d}" for i in range(1, 21)])
