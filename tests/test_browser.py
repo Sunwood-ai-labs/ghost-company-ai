@@ -41,6 +41,28 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
         await panel.apply("key=work&op=revoke")
         self.assertFalse(self.engine.policy("work").share)
 
+    async def test_panel_describes_capability_without_claiming_saved_credentials(self):
+        panel = Panel(self.engine, 8765)
+        with patch.object(self.engine, "isolated", return_value=False):
+            page = panel.form()
+            self.assertNotIn("保存あり", page)
+            self.assertEqual(page.count("OSの権限分離"), 1)
+            self.assertEqual(page.count("共有不可"), 2)
+            self.assertIn("!profile public", page)
+            self.assertEqual(page.count('name="share"'), 1)
+            await panel.apply("key=public&op=save&share=on")
+            granted = panel.form()
+            self.assertIn("共有中", granted)
+            self.assertIn("共有を撤回", granted)
+            self.assertNotIn("共有中", page)
+            await panel.apply("key=public&op=revoke")
+            self.assertNotIn("共有中", panel.form())
+        with patch.object(self.engine, "isolated", return_value=True):
+            form = panel.form()
+            self.assertEqual(form.count("手動ログイン</button>"), 2)
+            self.assertNotIn("共有不可", form)
+            self.assertNotIn("OSの権限分離", form)
+
     async def test_panel_auth_and_origin(self):
         panel = Panel(self.engine, 1)
         server = await asyncio.start_server(panel.handle, "127.0.0.1", 0)

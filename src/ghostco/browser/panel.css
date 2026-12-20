@@ -11,6 +11,7 @@ h1 { margin: 0 0 6px; font-size: clamp(24px, 5vw, 32px); letter-spacing: -.03em 
 p { margin: 0; color: #54546f }
 section { background: white; border: 1px solid #dedfeb; border-radius: 16px; margin: 24px 0 18px; overflow: hidden }
 form { padding: 26px 28px; display: grid; align-items: start; grid-template-columns: minmax(210px, .9fr) 1.45fr; gap: 12px 32px }
+.restriction { padding: 14px 28px; color: #734223; background: #fff7ef; border-bottom: 1px solid #efdfcf }
 form + form { border-top: 1px solid #dedfeb }
 h2 { font-size: 19px; margin: 0 0 4px; display: flex; align-items: center; gap: 14px }
 small, .url, footer { font-size: 13px; color: #60617a }
@@ -21,7 +22,7 @@ em.active { color: #24563e; background: #ddf6e6 }
 em.blocked { color: #903900; background: #fff0e6 }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px }
 button, input { font: inherit; color: inherit }
-button { border: 1px solid #cecfdf; border-radius: 8px; background: #fff; padding: 7px 15px; cursor: pointer; min-height: 40px; font-weight: 600; font-size: 14px }
+button { border: 1px solid #cecfdf; border-radius: 8px; background: #fff; padding: 7px 15px; cursor: pointer; min-height: 44px; font-weight: 600; font-size: 14px }
 button:hover { background: #efedfc }
 button[value=save] { background: #5540b9; border-color: #5540b9; color: white }
 button[value=save]:hover { background: #392982 }
@@ -36,8 +37,14 @@ footer { padding-left: 12px; border-left: 3px solid #a9a0ec }
   nav { font-size: 17px; gap: 6px }
   nav span { font-size: 12px }
   nav svg { width: 44px }
-  form { padding: 20px; grid-template-columns: 1fr }
+  form { grid-template-columns: minmax(0, 1fr) }
   .actions { gap: 12px }
-  .actions label { width: 100% }
+  .actions label { min-height: 44px; display: inline-flex; align-items: center }
+  .restriction { padding: 14px 20px }
+  form > div:has(> input[type=hidden]:only-child) { display: none }
+  form { gap: 8px; padding: 16px 20px }
+  footer { font-size: 14px }
+  button { min-width: 72px }
+  input[type=text] { font-size: 16px }
   section { margin-top: 18px }
 }

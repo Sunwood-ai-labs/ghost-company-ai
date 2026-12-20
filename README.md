@@ -4,9 +4,9 @@
 
 **人間は、社長ひとり。社員は全員AI。**
 
-Mattermost の本人 DM から、自分のマシンに調査や開発を頼めます。Bot が実行予定の Python を全文で返すので、対象ファイルと処理を読んでから、その場で承認・拒否できます。進捗と結果も元のスレッドに届きます。
+Mattermost の本人 DM や登録した非公開の部屋から、自分のマシンに調査や開発を頼めます。Bot が実行予定の Python を全文で返すので、対象ファイルと処理を読んでから、その場で承認・拒否できます。進捗と結果も元のスレッドに届きます。
 
-**v0.1.1**　[変更点](docs/releases/v0.1.1.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [検証記録](docs/verification.md)
+**v0.1.2**　[変更点](docs/releases/v0.1.2.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [検証記録](docs/verification.md)
 
 ## 使い方を選ぶ
 
@@ -27,7 +27,7 @@ Mattermost の本人 DM から、自分のマシンに調査や開発を頼め�
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone --branch v0.1.1 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.2 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -41,7 +41,7 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone --branch v0.1.1 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.2 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -133,7 +133,15 @@ QA には開発時とは別の承認が必要です。差し戻しは1回、合�
 
 ## グループで社員に依頼する
 
-**CEO がグループで指示すると、3人の担当が順に作業します。** CEO は `MM_OWNER_ID` の本人です。専用 Bot をグループ DM または非公開チャンネルに参加させ、[部屋設定の例](examples/office.example.json) にある架空の ID を部屋 ID と参加者全員のユーザー ID に置き換えます。
+**CEO がグループで指示すると、3人の担当が順に作業します。** CEO は `MM_OWNER_ID` の本人です。専用 Bot をグループ DM または非公開チャンネルに招待してください。本人 DM と同じ環境変数を設定して部屋 ID を渡すと、現在の参加者から [設定の候補](examples/office.example.json) を作れます。
+
+```sh
+umask 077
+# 作業先の外に用意した設定ディレクトリに保存する
+ghostco room "$CHANNEL_ID" --output /srv/ghost-config/office.json
+```
+
+`members` の全員を確認し、次のコマンドで受け付けを開始します。候補の作成だけでは Bot は投稿しません。参加者の ID を含むファイルは公開しないでください。
 
 ```sh
 ghostco serve --roster /srv/ghost-config/roster.json \
@@ -150,7 +158,7 @@ ghostco serve --roster /srv/ghost-config/roster.json \
 | `@QA 現在の基準版を検査して` | Git HEAD の専用コピーに登録した検査を実施 |
 | `!members` / `!status` / `!stop` | 担当を表示 / 同じスレッドの進捗を確認 / その依頼を停止 |
 
-グループでは受付 Bot が担当、承認待ち、完了などを知らせます。**コードと承認番号は、Bot が作った本人 DM のスレッドに届きます。** そのスレッドで Dev と QA を別々に承認してください。グループに自分で書いた内容は同席者にも見えます。
+グループには担当の交代、`Dev の承認待ち`、`QA の承認待ち`、完了などが届きます。**コードと承認番号は、Bot が作った本人 DM のスレッドに届きます。** そのスレッドで Dev と QA を別々に承認してください。グループに自分で書いた内容は同席者にも見えます。
 
 参加者の変更、部屋ごとの停止・再開、指示の別名、応答がないときの調べ方は [グループの運用ガイド](docs/office.md) にまとめています。
 
@@ -189,7 +197,7 @@ ghostco agent about --identity sora
 ```sh
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
-python -m tools.check_docs --tag v0.1.1
+python -m tools.check_docs --tag v0.1.2
 ruff check src tests tools
 ```
 

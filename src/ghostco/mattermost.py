@@ -188,27 +188,48 @@ class Mattermost:
             return False
         return await self._channel(channel, kind, users)
 
+    async def describe_room(self, channel: str) -> dict:
+        """Read an explicit room. Never enroll anyone or change the running allowlist."""
+        if not _id(channel):
+            raise ValueError("部屋 ID は英小文字と数字の26文字で指定してください。")
+        await self._login()
+        kind, users = await self._members(channel, ("G", "P"))
+        if (
+            kind not in ("G", "P")
+            or self._owner not in users
+            or self._bot not in users
+            or not (3 if kind == "G" else 2) <= len(users) <= 64
+        ):
+            raise ValueError(
+                "本人と専用 Bot を含むグループ DM または非公開チャンネルだけを指定できます。"
+            )
+        return {"channel_id": channel, "type": kind, "members": sorted(users)}
+
     async def _channel(self, channel: str, kind: str, users: frozenset[str]) -> bool:
+        return await self._members(channel, (kind,)) == (kind, users)
+
+    async def _members(self, channel: str, kinds: tuple[str, ...]):
         path = "/channels/" + channel
         data = await self._request(path)
         if (
             not isinstance(data, dict)
             or data.get("id") != channel
-            or data.get("type") != kind
-            or data.get("delete_at", 0 if kind == "D" else None) != 0
+            or data.get("type") not in kinds
+            or data.get("delete_at", 0 if data.get("type") == "D" else None) != 0
         ):
-            return False
+            return None, frozenset()
+        kind = data["type"]
         limit = 3 if kind == "D" else 200
         members = await self._request(path + f"/members?per_page={limit}")
-        return (
-            isinstance(members, list)
-            and len(members) == len(users)
-            and all(
-                isinstance(m, dict) and m.get("channel_id") == channel and _id(m.get("user_id"))
-                for m in members
-            )
-            and {m["user_id"] for m in members} == users
-        )
+        if not isinstance(members, list) or not all(
+            isinstance(m, dict) and m.get("channel_id") == channel and _id(m.get("user_id"))
+            for m in members
+        ):
+            return None, frozenset()
+        users = frozenset(m["user_id"] for m in members)
+        if len(users) != len(members):
+            return None, frozenset()
+        return kind, users
 
     def _parse(self, data: object, *, bot: bool = False) -> Post | None:
         if not isinstance(data, dict):

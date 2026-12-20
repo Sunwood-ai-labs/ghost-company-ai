@@ -104,6 +104,36 @@ class OfficeTests(unittest.IsolatedAsyncioTestCase):
             await mm.announce(private, ROOT, "受付")
         self.assertFalse(self.sent)
 
+    async def test_room_template_is_a_snapshot_with_no_posts_or_auto_enrolment(self):
+        self.mm._rooms.clear()
+        row = await self.mm.describe_room(ROOM)
+        self.assertEqual(
+            row, {"channel_id": ROOM, "type": "G", "members": sorted([OWNER, BOT, OTHER])}
+        )
+        self.assertFalse(self.sent)
+        self.assertIsNone(await self.mm._posted(event(post())))
+        self.channels[ROOM]["type"] = "P"
+        self.assertEqual((await self.mm.describe_room(ROOM))["type"], "P")
+
+    async def test_do_not_export_public_or_incomplete_rooms(self):
+        for kind, members in [
+            ("D", [OWNER, BOT]),
+            ("O", [OWNER, BOT, OTHER]),
+            ("G", [OWNER, OTHER]),
+            ("G", [BOT, OTHER]),
+            ("G", [OWNER, OWNER, BOT]),
+            ("G", [OWNER, BOT, OTHER, "bad"]),
+            ("P", [OWNER, BOT, *[f"{i:026d}" for i in range(63)]]),
+        ]:
+            with self.subTest(kind=kind, members=len(members)):
+                self.channels[ROOM]["type"] = kind
+                self.members[ROOM] = members
+                with self.assertRaises(ValueError):
+                    await self.mm.describe_room(ROOM)
+        with self.assertRaises(ValueError):
+            await self.mm.describe_room("../users/me")
+        self.assertFalse(self.sent)
+
     async def test_room_limit(self):
         members = frozenset([OWNER, BOT] + [f"{i:026d}" for i in range(63)])
         with self.assertRaises(ValueError):

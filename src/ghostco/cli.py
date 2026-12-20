@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import sys
 from importlib.metadata import version
@@ -62,6 +63,27 @@ async def serve(
             host.close()
 
 
+async def room_template(settings: Settings, channel: str, output: Path | None):
+    if output and (
+        output.is_symlink()
+        or output.resolve().is_relative_to(settings.workspace)
+        or output.exists()
+    ):
+        raise ValueError("作業先の外に新しい設定ファイル名を指定してください。")
+    transport = Mattermost(settings.site, settings.owner, settings.token)
+    try:
+        room = await transport.describe_room(channel)
+    finally:
+        await transport.close()
+    text = json.dumps({"rooms": [room]}, ensure_ascii=False, indent=2)
+    if not output:
+        print(text)
+        return
+    with output.open("x", encoding="utf-8") as stream:
+        stream.write(text + "\n")
+    print("部屋設定の候補を保存しました。全員の ID を確認してから --office に指定してください。")
+
+
 def parser():
     cli = argparse.ArgumentParser(
         description="Ghost Company | Mattermost から依頼し、本人 DM で実行を承認"
@@ -89,6 +111,9 @@ def parser():
     service.add_argument(
         "--office", type=Path, metavar="ROOMS", help="CEO が依頼できる部屋の設定。3人構成でのみ有効"
     )
+    room = cmd.add_parser("room", help="投稿せずに部屋の設定候補を取得")
+    room.add_argument("channel_id")
+    room.add_argument("--output", type=Path, help="新規 JSON ファイル。省略時は端末に表示")
     review_cmd = cmd.add_parser("review", help="提出された修正案とQA結果をローカルで確認")
     review_cmd.add_argument("job")
     review_cmd.add_argument("patch")
@@ -142,6 +167,8 @@ def main():
             team = (args.roster, args.checks) if args.roster else None
             image = PYTEST_IMAGE if args.runtime == "pytest" else IMAGE
             asyncio.run(serve(Settings.environment(), team, image, args.office))
+        elif args.command == "room":
+            asyncio.run(room_template(Settings.environment(), args.channel_id, args.output))
         elif args.command == "review":
             from .review import review
 
