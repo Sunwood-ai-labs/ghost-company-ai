@@ -59,6 +59,51 @@ class ReleaseScreens(unittest.TestCase):
         entry = {"run": 123, "images": {FILE: HASH, other: hashlib.sha256(different).hexdigest()}}
         self.assertEqual(self.errors(BODY + IMAGE.replace(FILE, other), entry), [])
 
+    def test_multiple_capture_runs(self):
+        other = FILE.replace("room", "hall")
+        data = pixel(b"\xff\xff\xff")
+        (self.root / other).write_bytes(data)
+        images = {FILE: HASH, other: hashlib.sha256(data).hexdigest()}
+        entry = {"runs": {FILE: 123, other: 456}, "images": images}
+        body = BODY + IMAGE.replace(FILE, other) + "\n"
+        url = RUN.replace("123", "456")
+        complete = body + f"[Second capture]({url})\n"
+        self.assertEqual(self.errors(complete, entry), [])
+        shared = {"runs": {FILE: 123, other: 123}, "images": images}
+        self.assertEqual(self.errors(body, shared), [])
+        for suffix in (
+            "",
+            url + "7",
+            url + "/jobs",
+            "x" + url,
+            f"<!-- {url} -->",
+            "## Next\n" + url,
+        ):
+            with self.subTest(suffix=suffix):
+                self.assertIn(
+                    f"{TAG}: missing On screen capture URL for run 456",
+                    self.errors(body + suffix, entry),
+                )
+        self.assertTrue(self.errors(complete.replace(RUN, ""), entry))
+        self.assertTrue(self.errors(complete.replace("Private room", "会議室"), entry))
+        images[other] = HASH
+        self.assertTrue(any("SHA-256 mismatch" in e for e in self.errors(complete, entry)))
+
+    def test_invalid_capture_mapping(self):
+        entry = {"runs": {FILE: 123}, "images": {FILE: HASH}}
+        self.assertEqual(self.errors(entry=entry), [])
+        for runs in (None, [], 123, {}, {"other": 123}, {FILE: 123, "extra": 123}):
+            with self.subTest(runs=runs):
+                self.assertTrue(self.errors(entry={**entry, "runs": runs}))
+        for run in (0, -1, True, "123", 123.0, None, [], {}):
+            with self.subTest(run=run):
+                self.assertTrue(
+                    self.errors(BODY.replace("123", str(run)), {**entry, "runs": {FILE: run}})
+                )
+        self.assertTrue(self.errors(entry={**entry, "run": 123}))
+        self.assertTrue(self.errors(entry={**entry, "unknown": 123}))
+        self.assertTrue(self.errors(HEADER + "## On screen\n", {"runs": {}, "images": {}}))
+
     def test_linked_portraits_can_wrap(self):
         portrait = (
             f'<a href="../../{FILE}"><img alt="Private room" src="../../{FILE}" width="340"></a>'
