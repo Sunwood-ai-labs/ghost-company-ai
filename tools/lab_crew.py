@@ -86,7 +86,7 @@ async def exercise(mm, cfg, channel, speakers, ui):
         (work / "settings.json").read_bytes() == INITIAL and not (work / "timeout.txt").exists()
     )
     phase("generated Dev program matches isolated write allowlist")
-    await ui.private(root)
+    await ui.private(root, dev_prompt["id"])
     await ui.vote(topic, dev_prompt, dev)
     prompt = await receive("承認待ち　QA ")
     qa = approval(prompt["message"], QA)

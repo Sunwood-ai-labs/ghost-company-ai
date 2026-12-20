@@ -48,7 +48,7 @@ async def phone(mm):
             context = await browser.new_context(
                 viewport={"width": 390, "height": 844},
                 device_scale_factor=3,
-                is_mobile=True,
+                # Match the fixed CSS viewport used by the narrow Web App layout suite.
                 has_touch=True,
                 locale="ja-JP",
                 service_workers="block",
@@ -102,7 +102,11 @@ class Phone:
             await chooser.tap()
         await editor.wait_for()
         await self.dismiss()
-        require(await page.evaluate("innerWidth === 390 && navigator.maxTouchPoints > 0"))
+        width, height, points = await page.evaluate(
+            "[innerWidth,innerHeight,navigator.maxTouchPoints]"
+        )
+        phase(f"CSS viewport {width}x{height} touch points={points}")
+        require((width, height) == (390, 844) and points > 0)
         phase("390x844 Chrome touch composer ready")
 
     async def dismiss(self):
@@ -137,6 +141,7 @@ class Phone:
             else self.page.locator("#create_post")
         )
         button = parent.locator("button.SendMessageButton:visible")
+        phase("tap thread send" if root else "tap main send")
         await button.tap()
         async with asyncio.timeout(12):
             for _ in range(35):
@@ -167,15 +172,14 @@ class Phone:
         await self.page.locator("#reply_textbox:visible").wait_for()
         await self.dismiss()
 
-    async def private(self, root):
+    async def private(self, root, expected):
         await self.thread(root)
         entry = self.page.locator("#threadViewerScrollContainer .gc-private-open:visible")
         await entry.wait_for()
         await self.dismiss()
-        await entry.tap()
-        await self.page.wait_for_url(
-            re.compile(re.escape(self.mm.site) + r"/labteam/pl/[a-z0-9]{26}"), wait_until="commit"
-        )
+        require(re.fullmatch("[a-z0-9]{26}", expected))
+        async with self.page.expect_request(f"{self.mm.site}/labteam/pl/{expected}", timeout=10000):
+            await entry.tap()
         await self.page.locator("#reply_textbox:visible").wait_for()
         await self.dismiss()
         phase("tapped room reply count and private DM action")
@@ -188,6 +192,10 @@ class Phone:
             .last
         )
         await node.wait_for()
+        expand = node.get_by_text("さらに表示", exact=True).last
+        if await expand.is_visible():
+            await expand.tap()
+            await expand.wait_for(state="hidden")
         await node.scroll_into_view_if_needed()
         await self.dismiss()
         require(await self.page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"))
