@@ -160,6 +160,7 @@ async def _upload(page, mm, channel, version, text):
         and revision["digest"] == hashlib.sha256(text.encode()).hexdigest()
     )
     await _open(page)
+    return revision["created"]
 
 
 async def _preview(page, version, text):
@@ -221,14 +222,70 @@ async def _capture(page, mm, room_url, output, label, preview):
     await _shot(page, mm, output / f"office-drive-{label}.png")
 
 
+async def _search(page, mm, room_url, output, created):
+    await page.locator("[data-drive=back]:visible").click()
+    workspace = page.locator("#gc-workspace")
+    language = workspace.locator(".gc-dialog-head .gc-language")
+    search = workspace.locator("[data-drive=search]")
+    results = workspace.locator(".gc-drive-results")
+    rows = results.locator("button[data-drive=document]")
+    row = rows.filter(has_text=_NAME)
+    await expect(search).to_have_accessible_name("案件・ファイル名で検索")
+    await expect(language).to_have_text("English")
+    await expect(rows.filter(has_text="検査.csv")).to_be_visible()
+    await language.click()
+    try:
+        await expect(workspace).to_have_attribute("lang", "en")
+        await expect(language).to_have_text("日本語")
+        await expect(search).to_have_accessible_name("Search folders or filenames")
+        await expect(rows.filter(has_text="検査.csv")).to_be_visible()
+        await search.fill(_FOLDER)
+        await expect(rows).to_have_count(1)
+        await expect(results.locator("h4")).to_have_text(_FOLDER)
+        await expect(row).to_be_visible()
+        await search.fill("no-such-file-50317")
+        await expect(rows).to_have_count(0)
+        await expect(results).to_have_text("No files match this search.")
+        await expect(results).to_be_visible()
+        await search.fill(_NAME)
+        await expect(rows).to_have_count(1)
+        await expect(row.locator("strong")).to_have_text(_NAME)
+        await expect(row.locator("span")).to_have_text("Version 2")
+        stamp = await page.evaluate(
+            """ms => new Intl.DateTimeFormat("en", {
+                dateStyle:"medium", timeStyle:"short"
+            }).format(new Date(ms))""",
+            created,
+        )
+        await expect(row.locator("small")).to_have_text(
+            f"You · {stamp} · {len(_LATEST.encode())} B"
+        )
+        await page.evaluate("document.fonts.ready.then(() => true)")
+        await row.scroll_into_view_if_needed()
+        await _capture(page, mm, room_url, output, "desktop-en", row)
+    finally:
+        if await workspace.get_attribute("lang") == "en":
+            await language.click()
+    await expect(workspace).to_have_attribute("lang", "ja")
+    await expect(language).to_have_text("English")
+    await expect(search).to_have_accessible_name("案件・ファイル名で検索")
+    await expect(row.locator("span")).to_have_text("第2版")
+    await expect(row.locator("small")).to_contain_text("自分")
+    print(
+        "PASS Drive folder, empty and filename searches, English metadata and Japanese return",
+        flush=True,
+    )
+
+
 async def _run(browser, mm, room_url, channel, output):
     async with _session(browser, mm, room_url, False, output) as page:
         for version, text in ((1, _FIRST), (2, _LATEST)):
             if version == 2:
                 await page.locator("[data-drive=back]:visible").click()
-            await _upload(page, mm, channel, version, text)
+            created = await _upload(page, mm, channel, version, text)
             preview = await _preview(page, version, text)
             await _capture(page, mm, room_url, output, f"desktop-v{version}", preview)
+        await _search(page, mm, room_url, output, created)
 
     async with _session(browser, mm, room_url, True, output) as page:
         await _open(page, phone=True)
@@ -253,7 +310,7 @@ async def _run(browser, mm, room_url, channel, output):
 
 
 async def exercise(mm, room_url: str, channel: str, output: Path) -> None:
-    """Run before revoking the other member. Only the three screenshots persist."""
+    """Run before revoking the other member. Only the four screenshots persist."""
     try:
         async with asyncio.timeout(115):
             await _target(mm, room_url, channel)
