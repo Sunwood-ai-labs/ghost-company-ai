@@ -32,34 +32,70 @@
         return post;
     }
 
-    // Only an explicit click reads recent replies in the signed-in owner's DM.
-    // Never put a private permalink in a room post, or build one from message text.
-    async function openPrivate(store, postId) {
-        const e = store.getState().entities;
-        const post = entry(e, postId);
+    function currentRoom(e, channel) {
+        const c = e.channels.channels[channel];
+        return isId(channel) && e.channels.currentChannelId === channel &&
+            c?.id === channel && !c.delete_at && ["G","P"].includes(c.type);
+    }
+
+    function roomBase(e) {
         const team = e.teams.teams[e.teams.currentTeamId]?.name;
-        if (!post || !team || !/^[a-z0-9_-]+$/.test(team)) return false;
+        if (!team || !/^[a-z0-9_-]+$/.test(team)) throw new Error("team");
         const offset = location.pathname.lastIndexOf("/" + team + "/");
-        if (offset < 0) return false;
-        const base = location.origin + location.pathname.slice(0, offset);
+        if (offset < 0) throw new Error("room");
+        return location.origin + location.pathname.slice(0, offset);
+    }
+
+    async function recentPosts(base, channel) {
+        if (!isId(channel)) throw new Error("channel");
+        const response = await window.fetch(base + "/api/v4/channels/" + channel + "/posts?per_page=100&collapsedThreads=false", {
+            method: "GET", credentials: "same-origin", mode: "same-origin", redirect: "error",
+            cache: "no-store", signal: AbortSignal.timeout(6000),
+        });
+        if (!response.ok) throw new Error("posts");
+        return response.json();
+    }
+
+    // A newly opened room can have no replies in Redux. Read the signed-in
+    // member's recent posts only on demand, without adding data to the store.
+    async function recentOwner(e, channel) {
+        if (!currentRoom(e, channel) || !isId(e.users.currentUserId)) return null;
+        const {order, posts} = await recentPosts(roomBase(e), channel);
+        const view = {...e, posts:{posts}};
+        let result = null;
+        for (const id of order) {
+            const post = isId(id) && entry(view,id);
+            if (!post || post.id !== id || post.channel_id !== channel ||
+                !Number.isSafeInteger(post.create_at) || posts[post.root_id]?.id !== post.root_id) continue;
+            const ticket = typeof post.message === "string" && post.message.match(/\bG-[0-9A-F]{4}-[0-9A-F]{4}\b/);
+            if (ticket && (!result || result.post.create_at < post.create_at)) {
+                result = {post, ticket:ticket[0]};
+            }
+        }
+        return result;
+    }
+
+    // Never put a private permalink in a room post, or build one from message text.
+    async function openPrivate(store, postId, channel) {
+        const e = store.getState().entities;
+        const post = channel ? (await recentOwner(e,channel))?.post : entry(e,postId);
+        if (!post || post.id !== postId) return false;
+        const team = e.teams.teams[e.teams.currentTeamId]?.name;
+        const base = roomBase(e);
         const pair = [post.user_id, e.users.currentUserId].sort().join("__");
         const rooms = Object.values(e.channels.channels).filter(c =>
             c.type === "D" && c.name === pair && isId(c.id) && !c.delete_at);
         if (rooms.length !== 1) return false;
         const dm = rooms[0].id;
-        const response = await window.fetch(base + "/api/v4/channels/" + dm + "/posts?per_page=100", {
-            method: "GET", credentials: "same-origin", mode: "same-origin", redirect: "error",
-            cache: "no-store", signal: AbortSignal.timeout(6000),
-        });
-        if (!response.ok) return false;
-        const {order, posts} = await response.json();
+        const {order, posts} = await recentPosts(base,dm);
         const replies = order.map(id => posts[id]).filter(p =>
             p && isId(p.id) && isId(p.root_id) && p.user_id === post.user_id &&
             p.channel_id === dm && !p.edit_at && !p.delete_at && !p.props?.from_webhook &&
             p.props?.ghostco_room === post.channel_id && p.props?.ghostco_root === post.root_id);
         const current = store.getState().entities;
         if (!replies.length || replies.some(p => p.root_id !== replies[0].root_id) ||
-            !entry(current, postId) || current.users.currentUserId !== e.users.currentUserId ||
+            (channel ? !currentRoom(current,channel) : !entry(current,postId)) ||
+            !current.users.profiles[post.user_id]?.is_bot || current.users.currentUserId !== e.users.currentUserId ||
             current.teams.currentTeamId !== e.teams.currentTeamId) return false;
         location.assign(base + "/" + team + "/pl/" + replies[0].id);
         return true;
