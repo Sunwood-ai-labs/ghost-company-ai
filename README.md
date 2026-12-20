@@ -204,7 +204,7 @@ ghostco serve --roster /srv/ghost-config/roster.json \
 3. 受付用の `MM_BOT_TOKEN` に加え、サービスの秘密管理から `GHOSTCO_RESEARCH_BOT_TOKEN`、`GHOSTCO_DEV_BOT_TOKEN`、`GHOSTCO_QA_BOT_TOKEN` を渡します。起動コマンドは上の `ghostco serve` と同じです。
 4. 部屋で `!members` を送り、表示された実ユーザー名を文頭に指定します。たとえば `@shiori 待機時間の根拠を確認して` で調査だけを依頼できます。
 
-`ghostco avatars ./ghost-avatars` は、受付と社員のアイコン4点を新しいフォルダーに保存します。Playwright と Chromium が必要です。[導入、画像の設定、投稿者の確認](docs/office.md#社員ごとに投稿者を分ける) を参照してください。
+`ghostco avatars ./ghost-avatars` は、王冠の社長 Ghost（`ceo.png`）、受付、社員のアイコン計5点を新しいフォルダーに保存します。Playwright と Chromium が必要です。[導入、画像の設定、投稿者の確認](docs/office.md#社員ごとに投稿者を分ける) を参照してください。
 
 **社員 Bot が部屋に送るのは担当別の定型文です。** 実際の調査・修正・検査はひとつの受信プロセスが順に管理します。社員同士が自由に会話したり、互いの処理を承認したりすることはありません。
 

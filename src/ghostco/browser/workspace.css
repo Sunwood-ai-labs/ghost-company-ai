@@ -209,9 +209,9 @@ button.gc-pocket { display: none; }
     border-radius: 13px; padding: 11px 14px; line-height: 1.5; color: var(--gc-text);
 }
 #gc-workspace button.gc-person:hover { border-color: var(--gc-ink); background: #f7f7ff; }
-#gc-workspace .gc-portrait, #gc-workspace .gc-crown {
+#gc-workspace .gc-portrait {
     height: 40px; width: 40px; flex: none; display: grid; place-items: center; border-radius: 50%;
-    color: #fff2cd; background: #242450; font: 25px/1.1 Georgia, serif; object-fit: contain;
+    background: #161630; object-fit: contain;
 }
 #gc-workspace .gc-person strong { display: block; font-size: 16px; }
 #gc-workspace small { display: block; color: #51516e; font-size: 14px; font-weight: 400; }

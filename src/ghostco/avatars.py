@@ -1,4 +1,4 @@
-"""Render the distributed logo and its three existing symbols to local PNG files."""
+"""Render the CEO, coordinator and three team members to local PNG files."""
 
 import asyncio
 import base64
@@ -17,6 +17,22 @@ def _symbols():
     defs = svg[svg.index("<defs>") : svg.index("</defs>") + len("</defs>")]
     mark = svg[svg.index("<use ") : svg.index("</svg>")]
     yield "coordinator", "-6 -22 160 160", defs + mark
+    # Keep the three points and the hem inside Mattermost's circular crop.
+    yield (
+        "ceo",
+        "-22 -38 144 144",
+        defs
+        + """
+        <use href="#body" color="#FFF1CD"/>
+        <g id="ceo-crown" stroke="#161630" stroke-width="4" stroke-linejoin="round">
+          <path fill="#FFD35F" d="M25 13 18 -17 38 -7 50 -28 62 -7 82 -17 75 13Z"/>
+          <path fill="#FF976E" stroke-width="2.5" d="M50 -9 56 -2 50 5 44 -2Z"/>
+        </g>
+        <path d="M43 57Q50 64 57 57" fill="none" stroke="#161630" stroke-width="4"
+              stroke-linecap="round"/>
+        <path d="M24 52h5m42 0h5" stroke="#FFAB8F" stroke-width="6" stroke-linecap="round"/>
+    """,
+    )
     for role, color in zip(
         ("research", "dev", "qa"), (colors[0], colors[1], colors[3]), strict=True
     ):
@@ -61,7 +77,7 @@ async def render() -> dict[str, bytes]:
                         timeout=3000,
                     )
                     images[role] = await page.screenshot(type="png", timeout=3000)
-                if len(set(images.values())) != 4:
+                if len(set(images.values())) != 5:
                     raise RuntimeError("アイコンの描画を確認できませんでした。")
                 return images
             finally:

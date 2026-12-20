@@ -12,6 +12,8 @@ from playwright.async_api import Error as BrowserError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
+from ghostco.avatars import badges
+
 
 class _Failure(RuntimeError):
     pass
@@ -414,7 +416,12 @@ async def _company(page, mm, path, dialog, guest):
         return [icons.length,new Set(icons.map(im=>im.src)).size,
             icons.every(im=>im.naturalWidth === 128 && im.getBoundingClientRect().width >= 35)];
     }""")
-    if pictures != [4, 4, True] or await dialog.locator(".gc-crown").count() != 1:
+    ceo = dialog.locator('.gc-org li[data-role="ceo"] img.gc-portrait')
+    if (
+        pictures != [5, 5, True]
+        or await ceo.count() != 1
+        or await ceo.get_attribute("src") != badges()["ceo"]
+    ):
         raise _Failure("office_teammate_portraits")
     if not guest:
         await _shot(page, mm, path.with_stem(path.stem + "-roles"))

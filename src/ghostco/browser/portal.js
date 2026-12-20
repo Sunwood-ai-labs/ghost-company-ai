@@ -115,9 +115,7 @@ function companyPages({content, put, make, show, items, c, team, portrait, canDr
         ]) {
             const row=put(chart,"li");
             row.dataset.role = key;
-            if (key === "ceo") {
-                put(row,"span","♛","gc-crown").setAttribute("aria-hidden","true");
-            } else portrait(row, key);
+            portrait(row, key);
             const info=put(row,"div");
             put(info,"strong",title);
             put(info,"span",text);

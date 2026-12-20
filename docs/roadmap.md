@@ -35,7 +35,7 @@
 
 - [#1 追跡漏れの検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/1) と [#2 検索欄と配色](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/2) を v0.1.7 にまとめました。
 - [#3 会話内の図と文章](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/3)、[#21 専用画像](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/21)、[#22 パステル](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/22) は v0.1.8 に含まれます。
-- [#4 スキル](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/4)、[#25 組織図](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/25)、[#26 配布物とCI](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/26)、[#27 メール未設定の帯](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/27) は v0.1.9 で確認します。
+- [#4 スキル](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/4)、[#25 組織図](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/25)、[#26 配布物とCI](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/26)、[#27 メール未設定の帯](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/27)、[#28 社長の Ghost アイコン](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/28) は v0.1.9 で確認します。
 - [#5 予定](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/5) と [#8 各画面への入口](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/8) に続き、[#23 日英切り替え](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/23) と [#24 READMEの実画面](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/24) を公開します。
 - [#6 単独構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) と [#7 3担当の構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/7) はそれぞれ本人の受入記録が必要です。
 
