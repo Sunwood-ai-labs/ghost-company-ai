@@ -1,5 +1,7 @@
 # Ghost Bot の機能と Ghost Company 基準版の対応
 
+> この表は調査開始時の記録です。[v0.3.0 の再調査と、その後の変更](comparison.md)で現行の判定を確認できます。
+
 [開発タスクと判定根拠](tasks.md) · [画面ごとの差](ghost-pages.md)
 
 > これ以降に追加された機能は [版ごとの差分](coverage.md) で確認できます。

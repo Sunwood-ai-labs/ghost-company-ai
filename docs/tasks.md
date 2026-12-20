@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **36 / 57**　`██████▎··· 63.2%`
+確認済み **53 / 63**　`████████▍· 84.1%`
 
-登録58件のうち対象外1件を除き、43件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録64件のうち対象外1件を除き、46件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 2 ・ 進行中 1 ・ 計画 16 ・ 保留 2
+一部 2 ・ 進行中 4 ・ 計画 2 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -25,8 +25,9 @@
 | v0.1.13 | 10 / 10 | `██████████ 100%` |
 | v0.2.0 | 4 / 4 | `██████████ 100%` |
 | v0.3.0 | 2 / 2 | `██████████ 100%` |
-| v0.3.1 | 0 / 2 | `·········· 0%` |
-| v0.3.2 | 0 / 16 | `·········· 0%` |
+| v0.3.1 | 1 / 2 | `█████····· 50%` |
+| v0.3.2 | 15 / 16 | `█████████▍ 93.8%` |
+| v0.4.0 | 1 / 6 | `█▋········ 16.7%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -74,23 +75,29 @@
 | [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | CLIENT | Web | 未定 | 一部 | 未対応画面を分類しスマホ実機の操作と通知を確認する | [資料](../docs/clients.md) |
 | [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | SCOPE | 設計 | 対象外 | 対象外 | 権限の迂回や任意端末の操作など採用しない機能を明記する | [資料](../docs/clients.md) |
 | [#40](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/40) | MODELS | 実行基盤 | v0.3.1 | 一部 | Mattermostから社員ごとにGLMとOpenCodeの接続先を切り替えて応答元と料金区分を照合する | [資料](../docs/harnesses.md) |
-| [#49](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/49) | PARITY | 検証担当 | v0.3.1 | 進行中 | 公開版の各機能と操作を列挙しMattermostから使える範囲と制約を原典と照合する | [資料](../docs/roadmap.md) |
-| [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE01 | 社長 | v0.3.2 | 計画 | CE-01　通勤中に開発を指名し本人DMで開発と検査を1回ずつ許可する | [資料](../docs/personas/ceo.md) |
-| [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE02 | 社長 | v0.3.2 | 計画 | CE-02　2人宛ての曖昧な依頼を調査だけに絞り余計な作業を防ぐ | [資料](../docs/personas/ceo.md) |
-| [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE03 | 社長 | v0.3.2 | 計画 | CE-03　別案件への誤承認から正しい会話に戻り二重実行を防ぐ | [資料](../docs/personas/ceo.md) |
-| [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42) | NE01 | 新入社員 | v0.3.2 | 計画 | NE-01　品質担当を探し現在のGit基準版で検査できる範囲を説明する | [資料](../docs/personas/newcomer.md) |
-| [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42) | NE02 | 新入社員 | v0.3.2 | 計画 | NE-02　閉じたスレッドから最新の進捗を見つけ元の案件へ戻る | [資料](../docs/personas/newcomer.md) |
-| [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42) | NE03 | 新入社員 | v0.3.2 | 計画 | NE-03　同席者が読める内容と依頼主だけが許可できる操作を見分ける | [資料](../docs/personas/newcomer.md) |
-| [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD01 | 開発責任者 | v0.3.2 | 計画 | LD-01　似た2案件から先に頼んだ修正を特定し正しいDMを開く | [資料](../docs/personas/lead.md) |
-| [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD02 | 開発責任者 | v0.3.2 | 計画 | LD-02　再提出版の差分の2ページ目まで読み検査外の変更を見つける | [資料](../docs/personas/lead.md) |
-| [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD03 | 開発責任者 | v0.3.2 | 計画 | LD-03　他案件と旧版を拒否し採用した版だけを別の作業先に展開する | [資料](../docs/personas/lead.md) |
-| [#44](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/44) | OP01 | 運用担当 | v0.3.2 | 計画 | OP-01　日付をまたぐ予定を取り消して重複なく復元する | [資料](../docs/personas/ops.md) |
-| [#44](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/44) | OP02 | 運用担当 | v0.3.2 | 計画 | OP-02　元の部屋の下書きを保ち別室で予定から送信前の依頼を用意する | [資料](../docs/personas/ops.md) |
-| [#44](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/44) | OP03 | 運用担当 | v0.3.2 | 計画 | OP-03　共有手順を探し同じPCで撤回後に旧会話と新規会話の読み取りを拒否する | [資料](../docs/personas/ops.md) |
-| [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX01 | キーボード利用者 | v0.3.2 | 計画 | AX-01　キーボードで会社メニューを閉じ元の位置にフォーカスを戻す | [資料](../docs/personas/access.md) |
-| [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX02 | キーボード利用者 | v0.3.2 | 計画 | AX-02　拡大状態で言語と配色を切り替えて元に戻す | [資料](../docs/personas/access.md) |
-| [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX03 | キーボード利用者 | v0.3.2 | 計画 | AX-03　図と原文をキーだけで往復し描画できない図の原文も読む | [資料](../docs/personas/access.md) |
-| [#46](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/46) | UXFIX | Web | v0.3.2 | 計画 | 使いづらい箇所を修正し同じ条件で15件を再試験して画面と結果を公開する | [資料](../docs/roadmap.md) |
+| [#49](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/49) | PARITY | 検証担当 | v0.3.1 | 確認済み | 公開版の各機能と操作を列挙しMattermostから使える範囲と制約を原典と照合する | [資料](../docs/comparison.md) |
+| [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE01 | 社長 | v0.3.2 | 確認済み | CE-01　通勤中に開発を指名し本人DMで開発と検査を1回ずつ許可する | [資料](../docs/journey-results.md) |
+| [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE02 | 社長 | v0.3.2 | 確認済み | CE-02　2人宛ての曖昧な依頼を調査だけに絞り余計な作業を防ぐ | [資料](../docs/journey-results.md) |
+| [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE03 | 社長 | v0.3.2 | 確認済み | CE-03　別案件への誤承認から正しい会話に戻り二重実行を防ぐ | [資料](../docs/journey-results.md) |
+| [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42) | NE01 | 新入社員 | v0.3.2 | 確認済み | NE-01　品質担当を探し現在のGit基準版で検査できる範囲を説明する | [資料](../docs/journey-results.md) |
+| [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42) | NE02 | 新入社員 | v0.3.2 | 確認済み | NE-02　閉じたスレッドから最新の進捗を見つけ元の案件へ戻る | [資料](../docs/journey-results.md) |
+| [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42) | NE03 | 新入社員 | v0.3.2 | 確認済み | NE-03　同席者が読める内容と依頼主だけが許可できる操作を見分ける | [資料](../docs/journey-results.md) |
+| [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD01 | 開発責任者 | v0.3.2 | 確認済み | LD-01　似た2案件から先に頼んだ修正を特定し正しいDMを開く | [資料](../docs/journey-results.md) |
+| [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD02 | 開発責任者 | v0.3.2 | 確認済み | LD-02　再提出版の差分の2ページ目まで読み検査外の変更を見つける | [資料](../docs/journey-results.md) |
+| [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD03 | 開発責任者 | v0.3.2 | 確認済み | LD-03　他案件と旧版を拒否し採用した版だけを別の作業先に展開する | [資料](../docs/journey-results.md) |
+| [#44](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/44) | OP01 | 運用担当 | v0.3.2 | 確認済み | OP-01　日付をまたぐ予定を取り消して重複なく復元する | [資料](../docs/journey-results.md) |
+| [#44](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/44) | OP02 | 運用担当 | v0.3.2 | 確認済み | OP-02　元の部屋の下書きを保ち別室で予定から送信前の依頼を用意する | [資料](../docs/journey-results.md) |
+| [#44](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/44) | OP03 | 運用担当 | v0.3.2 | 確認済み | OP-03　共有手順を探し同じPCで撤回後に旧会話と新規会話の読み取りを拒否する | [資料](../docs/journey-results.md) |
+| [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX01 | キーボード利用者 | v0.3.2 | 確認済み | AX-01　キーボードで会社メニューを閉じ元の位置にフォーカスを戻す | [資料](../docs/journey-results.md) |
+| [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX02 | キーボード利用者 | v0.3.2 | 確認済み | AX-02　拡大状態で言語と配色を切り替えて元に戻す | [資料](../docs/journey-results.md) |
+| [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX03 | キーボード利用者 | v0.3.2 | 確認済み | AX-03　図と原文をキーだけで往復し描画できない図の原文も読む | [資料](../docs/journey-results.md) |
+| [#46](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/46) | UXFIX | Web | v0.3.2 | 進行中 | 使いづらい箇所を修正し同じ条件で15件を再試験して画面と結果を公開する | [資料](../docs/journey-results.md) |
+| [#50](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50) | DRIVE | ストレージ | v0.4.0 | 確認済み | 同じ部屋の別人が資料を改訂する。再起動後の旧版と退室後の拒否を確認する | [資料](../docs/journey-results.md) |
+| [#50](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50) | DRIVEUI | Web | v0.4.0 | 進行中 | PCとスマホ幅のMattermostから案件別に探し、開き、保存し、版をたどる | [資料](../docs/roadmap.md) |
+| [#51](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/51) | PROPOSAL | 実行基盤 | v0.4.0 | 進行中 | 本人用の提出版から実行前の原文を開き、確認時と同じ版だけを実行する | [資料](../docs/roadmap.md) |
+| [#51](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/51) | REPORTS | 開発担当 | v0.4.0 | 計画 | 長い報告、差分、検査記録を会話に貼らず、案件ごとの履歴から確認する | [資料](../docs/roadmap.md) |
+| [#52](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52) | TALK | 会話 | v0.4.0 | 進行中 | 実モデルが同じスレッドの文脈で追加質問に答え、別の会話に持ち込まない | [資料](../docs/roadmap.md) |
+| [#52](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52) | MEETING | 会話 | v0.4.0 | 計画 | 社員が共有範囲だけを使って自分の名前で会議に参加する。本人DMとは分離する | [資料](../docs/roadmap.md) |
 
 ## 比較元からたどる
 

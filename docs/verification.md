@@ -2,6 +2,12 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.3.1 の社員別実行先
+
+[実行先を切り替える](guides/v0.3.1.md) · [登録方法と外部接続の確認結果](harnesses.md) · [公開版の機能比較](comparison.md)
+
+[実際の Mattermost による試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50623184825/job/156205228599)で、日英の案内、本人DMでの変更、既存スレッドの保持、3担当の並行相談を確認しました。試験用の固定応答を使っています。
+
 ## v0.3.0 の指名と承認
 
 [実際の画面と使い方](guides/v0.3.0.md) · [同一コミットの全ジョブは公開ノート末尾の検査記録から確認できます](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.3.0)

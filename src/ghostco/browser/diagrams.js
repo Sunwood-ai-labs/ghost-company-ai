@@ -73,12 +73,17 @@ function registerRich(registry, store, frameUrl) {
         const title = language === "sysml"
             ? (english ? "SysML v2 · Parts and connections" : "SysML v2 · 部品と接続") : "Mermaid";
         const toggle = english ? (original ? "Show diagram" : "Show source") : (original ? "図を表示" : "原文を表示");
-        return h("figure", {className:"gc-figure", "data-language":language},
+        const error = english
+                ? "Unable to display this diagram. Check that the syntax is supported."
+                : "この図を表示できません。対応する構文を確認してください。";
+        return h("figure", {className:"gc-figure", "data-language":language,
+            tabIndex:raw ? 0 : undefined, "aria-description":raw ? error : undefined,
+            onFocus:raw ? e => {
+                if (e.target === e.currentTarget) e.currentTarget.scrollIntoView({block:"center", inline:"nearest"});
+            } : undefined},
             h("figcaption", null, title, !raw && h("button", {type:"button",
                 onClick: e => { e.stopPropagation(); showText(!original); }}, toggle)),
-            raw && h("p", {role:"status"}, english
-                ? "Unable to display this diagram. Check that the syntax is supported."
-                : "この図を表示できません。対応する構文を確認してください。"),
+            raw && h("p", {role:"status"}, error),
             (raw || original) && h("pre", null, h("code", null, code)),
             !raw && loaded && h("iframe", {sandbox:"allow-scripts", src:frameUrl, title, ref:frame,
                 referrerPolicy:"no-referrer", hidden:original, style:{height:height+"px"}}));
