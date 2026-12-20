@@ -10,7 +10,7 @@
 
 Ghost Company is a self-hosted coding assistant for one human decision-maker and four AI teammates. A request in a registered room starts a sequence of research, development and independent QA. Teammates can follow progress in the room. Only the configured owner can authorize execution.
 
-[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.1.12](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.1.12) · [What changed](docs/releases/v0.1.12.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
+[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.1.13](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.1.13) · [What changed](docs/releases/v0.1.13.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
 
 <p align="center">
   <a href="assets/screens/en/room.png"><img src="assets/screens/en/room.png" alt="Mint workspace with the CEO's login-timeout request and six replies on the right"></a>
@@ -25,7 +25,7 @@ Select any screenshot to open it at full size. The [Web App trial](https://githu
 Open **Company** beside the search box. On narrow screens, use **Ghost**. Switch languages with the button next to **Close**. Ghost Company remembers that choice in this browser. Mattermost has its own language setting. Existing posts, approval text, code and plan titles keep their original language.
 
 <p align="center">
-  <a href="assets/screens/en/home.png"><img src="assets/screens/en/home.png" alt="The Company menu, including the language button beside Close" width="266"></a>
+  <a href="assets/screens/en/home-owners.png"><img src="assets/screens/en/home-owners.png" alt="The Company menu, including the language button beside Close" width="266"></a>
   <a href="assets/screens/en/roles.png"><img src="assets/screens/en/roles.png" alt="The crowned CEO and four teammates, with roles and responsibilities" width="266"></a>
   <a href="assets/screens/en/skills.png"><img src="assets/screens/en/skills.png" alt="Takumi's input-validation skill with its draft and source" width="266"></a>
 </p>
@@ -38,6 +38,18 @@ Open **Company** beside the search box. On narrow screens, use **Ghost**. Switch
 | **Mio** | QA | Checks the submitted revision in a read-only copy. A standalone `@qa` checks the registered Git baseline. |
 
 Use **Skills** to search nine request templates by keyword or role. You can read the source and edit a draft before sending. To add one to a room, close the thread and use the empty main composer. The crowned Ghost is the human CEO. The plugin never changes your profile picture.
+
+## Get a second opinion
+
+Select **Company → Owner tools** or message Rin with `!desk`. To compare independent answers, start a new DM thread with `!consult Which tests cover the login timeout?`. Each assigned role receives only your question. No files are opened or changed.
+
+Use **Open latest case in DM** to return to the matching ticket. Reply `!usage` there to see calls and tokens by role. Prices are estimates when configured. Missing prices stay unknown.
+
+<p align="center">
+  <a href="assets/screens/en/owner-tools.png"><img src="assets/screens/en/owner-tools.png" alt="Owner tools in the room, showing the private case shortcut and the instructions for asking independent advisers" width="320"></a>
+</p>
+
+The [new Company menu and Owner tools](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50607540517) were captured with live model inference in an isolated Mattermost Web session. [Explore all seven commands](docs/owner-tools.md) or [check the status of each development task](docs/tasks.md).
 
 ## Follow a request from chat to review
 
@@ -62,7 +74,7 @@ You can start with one dedicated bot in a DM. Add a [roster and checks](docs/get
 Install Git and Python 3.11 or newer. Choose a new output directory. Installation downloads dependencies. The demo itself runs offline.
 
 ```sh
-git clone --branch v0.1.12 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.13 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -73,7 +85,7 @@ cat ../ghostco-demo/hello.txt
 
 The demo simulates the DM, model and approval with a fixed local script. It checks that the folder is empty before approval, that `hello.txt` contains `テスト` (“test”) afterward, and that redelivery creates no additional run. See the [PowerShell commands](docs/getting-started.md#1-try-the-offline-demo) for Windows.
 
-For real use, follow the [Mattermost and Docker setup](docs/getting-started.md#2-connect-the-owners-dm). You need a dedicated Linux execution host, Docker, a model endpoint and a Mattermost bot. For the workspace shown here, verify the [Web App plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.12/ghost-company-v0.1.12.tar.gz) against `SHA256SUMS.txt` in the release. Ask your Mattermost administrator to upload and enable it in the System Console, then reload the Web App. The native mobile apps keep their own interface.
+For real use, follow the [Mattermost and Docker setup](docs/getting-started.md#2-connect-the-owners-dm). You need a dedicated Linux execution host, Docker, a model endpoint and a Mattermost bot. For the workspace shown here, verify the [Web App plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.13/ghost-company-v0.1.13.tar.gz) against `SHA256SUMS.txt` in the release. Ask your Mattermost administrator to upload and enable it in the System Console, then reload the Web App. The native mobile apps keep their own interface.
 
 To export the five optional 256 px avatars, run `ghostco avatars ./ghost-avatars` with a new destination. The human owner's avatar is `ceo.png`.
 
@@ -123,7 +135,7 @@ Sign-in and sharing are separate. Work and personal profiles require OS user iso
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.1.12
+python -m tools.check_docs --tag v0.1.13
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools

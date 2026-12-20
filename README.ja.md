@@ -12,7 +12,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 
 専用 Bot が1つあれば、本人 DM だけで使い始められます。社員ごとに Bot を用意すれば、3人がそれぞれの名前とアイコンで同じスレッドに進捗を返します。
 
-**v0.1.12**　[変更点](docs/releases/v0.1.12.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [5人の使い方を検討](docs/usability.md)
+**v0.1.13**　[変更点](docs/releases/v0.1.13.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [5人の使い方を検討](docs/usability.md)
 
 <p align="center">
   <a href="assets/screens/ja/room.png"><img src="assets/screens/ja/room.png" alt="パステルの開発室。社長のログイン待機時間の依頼と、右側に並ぶ6件の返信"></a>
@@ -27,7 +27,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 検索欄の横の **会社** を開き、右上の **English** を選びます。狭い画面では **Ghost** が入口です。日本語に戻すには **日本語** を選びます。表示言語はこのブラウザに保存されます。Mattermost 本体の言語設定、過去の投稿、予定の件名、承認するコードは変わりません。
 
 <p align="center">
-  <a href="assets/screens/ja/home.png"><img src="assets/screens/ja/home.png" alt="会社メニュー。閉じるボタンの左で英語に切り替えられる" width="266"></a>
+  <a href="assets/screens/ja/home-owners.png"><img src="assets/screens/ja/home-owners.png" alt="会社メニュー。閉じるボタンの左で英語に切り替えられる" width="266"></a>
   <a href="assets/screens/ja/roles.png"><img src="assets/screens/ja/roles.png" alt="社長の王冠と4人のGhostの役割が分かる組織図" width="266"></a>
   <a href="assets/screens/ja/skills.png"><img src="assets/screens/ja/skills.png" alt="入力チェックを調べ、タクミの依頼文と出典を開いた画面" width="266"></a>
 </p>
@@ -42,6 +42,16 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 | **ミオ** | 検査（QA） | `@ミオ 現在の基準版で検査して` |
 
 ひらがなでもカタカナでも呼べます。`!members` で担当を、`ghostco names` で初期設定を確認できます。呼び名は [4人まとめて変更](docs/office.md#呼び名を変える) できます。3人構成での修正は必ず調査と独立した検査を通ります。
+
+## 複数の担当に相談する
+
+検索欄の横の **会社 → 本人用ツール** を開きます。リンとの DM で `!desk` と送っても操作を確認できます。新しい親投稿で `!consult ログインの待機時間を変える前に何を試す？` と送ると、2〜3人の担当が質問だけを受け取って個別に答えます。相談ではファイルを開いたり変更したりしません。
+
+<p align="center">
+  <a href="assets/screens/ja/owner-tools.png"><img src="assets/screens/ja/owner-tools.png" alt="本人用ツールで利用量と費用を開き、元の案件に戻る手順を確認した画面" width="320"></a>
+</p>
+
+「最新の案件をDMで開く」の番号を確認し、元の依頼の返信欄で `!usage` を送ると担当別の回数とトークン数が分かります。単価を設定したときは推定額を、未設定なら不明と表示します。[新しい会社メニューと本人用ツールの撮影](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50607540517)では、検証用の Mattermost から実際のモデルに接続しました。[7つの操作と設定方法](docs/guides/v0.1.13.md)で詳しく説明しています。
 
 ## 依頼した修正を確認する
 
@@ -80,7 +90,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone --branch v0.1.12 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.13 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -94,7 +104,7 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone --branch v0.1.12 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.13 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -204,7 +214,7 @@ PC は検索欄の隣の「会社」、スマホ幅は上部の Ghost から[組
 
 ## Mattermost の検索欄から依頼と案件を開く
 
-管理者が [Web 用プラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.12/ghost-company-v0.1.12.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
+管理者が [Web 用プラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.13/ghost-company-v0.1.13.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
 
 - 「依頼」で全員か1人を選ぶと、書きかけの下書きの先頭に宛先が入ります。内容を確認して自分で送信してください。
 - 「案件」はこの部屋で読み込んだ最新30スレッドまでを表示します。通知時刻を確認し、[部屋の返信や本人の DM へ移動](docs/chat-design.md)できます。
@@ -308,7 +318,7 @@ ghostco agent about --identity shiori
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.1.12
+python -m tools.check_docs --tag v0.1.13
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools
