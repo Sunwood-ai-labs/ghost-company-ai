@@ -150,11 +150,17 @@ async def _journey(mm, cfg, channel, speakers, output, docs, ui):
             props = post["props"]
             if post["user_id"] != mm.bot or post["root_id"] != topic:
                 continue
-            if props.get("ghostco_kind") == "progress":
+            matched = re.match(r"^(Research|Dev|QA) が", post["message"])
+            if matched:
                 require(props.get("ghostco_root") == root and props.get("ghostco_room") == channel)
                 require(not post["edit_at"] and not post["delete_at"])
-                progress.append(await details(post, "progress"))
-        require(all(any(body.startswith(role + " ") for body in progress) for role in roles))
+                require(not props.get("ghostco_kind") and "ghostco_drive" not in props)
+                body = await record(mm, post)
+                require(
+                    "担当 " in body and not re.search("[a-f0-9]{24,}", body) and len(body) <= 120
+                )
+                progress.append(matched[1])
+        require(tuple(progress) == roles)
         parent = await mm.api(f"/posts/{topic}")
         require(
             parent["channel_id"] == mm.dm and parent["user_id"] == mm.bot and not parent["root_id"]
