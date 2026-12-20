@@ -1,0 +1,20 @@
+{
+  "rooms": [
+    {
+      "channel_id": "cccccccccccccccccccccccccc",
+      "type": "P",
+      "members": [
+        "oooooooooooooooooooooooooo",
+        "bbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "rrrrrrrrrrrrrrrrrrrrrrrrrr",
+        "dddddddddddddddddddddddddd",
+        "qqqqqqqqqqqqqqqqqqqqqqqqqq"
+      ]
+    }
+  ],
+  "speakers": {
+    "Research": "rrrrrrrrrrrrrrrrrrrrrrrrrr",
+    "Dev": "dddddddddddddddddddddddddd",
+    "QA": "qqqqqqqqqqqqqqqqqqqqqqqqqq"
+  }
+}

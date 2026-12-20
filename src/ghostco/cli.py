@@ -7,7 +7,7 @@ import asyncio
 import json
 import os
 import sys
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, contextmanager
 from importlib.metadata import version
 from pathlib import Path
 
@@ -19,7 +19,19 @@ from .mattermost import Mattermost
 from .model import Model, ModelConfig
 from .office import Office
 from .router import Router
-from .speakers import Speakers
+from .speakers import STAGES, Speakers
+
+
+@contextmanager
+def transport_tokens():
+    """Only the receiving CLI process owns these values, never its child tools."""
+    roles = {role: f"GHOSTCO_{role.upper()}_BOT_TOKEN" for role in STAGES}
+    names = ("MM_BOT_TOKEN", "GHOSTCO_MM_BOT_TOKEN", "NEKOSHIFT_MM_BOT_TOKEN", *roles.values())
+    saved = {key: os.environ.pop(key) for key in names if key in os.environ}
+    try:
+        yield {role: saved.get(key, "") for role, key in roles.items()}
+    finally:
+        os.environ.update(saved)
 
 
 async def serve(
@@ -27,6 +39,8 @@ async def serve(
     team: tuple[Path, Path] | None,
     image: str = IMAGE,
     office_path: Path | None = None,
+    *,
+    speaker_tokens: dict[str, str] | None = None,
 ):
     with instance_lock(settings.home, settings.workspace):
         if team:
@@ -60,12 +74,12 @@ async def serve(
             cleanup.callback(host.close)
             speakers = None
             if office and office.speaker_ids:
-                tokens = {
-                    role: os.getenv(f"GHOSTCO_{role.upper()}_BOT_TOKEN", "")
-                    for role in office.speaker_ids
-                }
                 speakers = Speakers(
-                    settings.site, settings.owner, office.rooms, office.speaker_ids, tokens
+                    settings.site,
+                    settings.owner,
+                    office.rooms,
+                    office.speaker_ids,
+                    speaker_tokens or {},
                 )
                 cleanup.push_async_callback(speakers.close)
                 await speakers.start(await transport.identify())
@@ -134,6 +148,8 @@ def parser():
     service.add_argument(
         "--office", type=Path, metavar="ROOMS", help="CEO が依頼できる部屋の設定。3人構成でのみ有効"
     )
+    avatars = cmd.add_parser("avatars", help="受付と社員3人のアイコンを端末に保存")
+    avatars.add_argument("output", type=Path, help="新規ディレクトリ")
     room = cmd.add_parser("room", help="投稿せずに部屋の設定候補を取得")
     room.add_argument("channel_id")
     room.add_argument("--output", type=Path, help="新規 JSON ファイル。省略時は端末に表示")
@@ -189,7 +205,15 @@ def main():
                 raise ValueError("--office には --roster と --checks が必要です。")
             team = (args.roster, args.checks) if args.roster else None
             image = PYTEST_IMAGE if args.runtime == "pytest" else IMAGE
-            asyncio.run(serve(Settings.environment(), team, image, args.office))
+            settings = Settings.environment()
+            with transport_tokens() as tokens:
+                asyncio.run(serve(settings, team, image, args.office, speaker_tokens=tokens))
+        elif args.command == "avatars":
+            from .avatars import export
+
+            with transport_tokens():
+                asyncio.run(export(args.output))
+            print("受付と社員のアイコン4点を保存しました。アップロードはしていません。")
         elif args.command == "room":
             asyncio.run(room_template(Settings.environment(), args.channel_id, args.output))
         elif args.command == "review":
@@ -199,7 +223,8 @@ def main():
             job = args.job.removeprefix("J-")
             print(review(home, job, args.patch, require_submitted=True))
         elif args.command == "panel":
-            panel(home_dir(), args.port, args.research_uid)
+            with transport_tokens():
+                panel(home_dir(), args.port, args.research_uid)
         elif args.command == "export-receipts":
             from .receipts import export_receipts
 

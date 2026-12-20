@@ -1,5 +1,9 @@
 import asyncio
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import httpx
 import pytest
@@ -259,3 +263,63 @@ def test_renamed_actor_stops_at_the_next_notice(api):
             await speakers.close()
 
     asyncio.run(run())
+
+
+def test_service_reserves_transport_credentials_for_mattermost(monkeypatch, tmp_path):
+    from ghostco import cli
+
+    home = tmp_path / "service"
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    monkeypatch.setenv("GHOSTCO_HOME", str(home))
+    monkeypatch.setenv("GHOSTCO_WORKSPACE", str(repo))
+    monkeypatch.setenv("MM_OWNER_ID", OWNER)
+    monkeypatch.setenv("MM_URL", SITE)
+    credentials = {
+        "MM_BOT_TOKEN": "fake-coordinator",
+        "NEKOSHIFT_MM_BOT_TOKEN": "fake-coordinator",
+        "GHOSTCO_MM_BOT_TOKEN": "fake-coordinator",
+        **{f"GHOSTCO_{k.upper()}_BOT_TOKEN": v for k, v in TOKENS.items()},
+    }
+    for name, val in credentials.items():
+        monkeypatch.setenv(name, val)
+    monkeypatch.setenv("EXAMPLE_API_KEY", "model-only")
+    monkeypatch.setattr(
+        sys, "argv", ["ghostco", "serve", "--roster", "r", "--checks", "c", "--office", "o"]
+    )
+    observed = []
+
+    async def inspect(settings, team, image, office_path, **options):
+        # Check a real subprocess at the point that Playwright or Git would start.
+        observed.append(
+            (
+                await asyncio.to_thread(
+                    subprocess.run,
+                    [
+                        sys.executable,
+                        "-c",
+                        "import os,sys;print(sum(k in os.environ for k in sys.argv[1:]))",
+                        *credentials,
+                    ],
+                    capture_output=True,
+                    timeout=6,
+                    check=True,
+                    text=True,
+                )
+            ).stdout.strip()
+        )
+        assert os.environ["EXAMPLE_API_KEY"] == "model-only"
+        assert settings.token == "fake-coordinator"
+        assert options.get("speaker_tokens") == TOKENS
+
+    monkeypatch.setattr(cli, "serve", inspect)
+    assert cli.main() == 0
+    assert observed == ["0"]
+    assert all(os.getenv(k) == v for k, v in credentials.items())
+
+
+def test_four_account_example_matches_role_mapping(tmp_path):
+    config = Path(__file__).resolve().parents[1] / "examples" / "office-speakers.example.json"
+    office = Office.load(config, Ledger(tmp_path / "ledger.db"), SITE, OWNER)
+    assert office.speaker_ids == IDS
+    assert office.rooms["c" * 26] == ("P", frozenset([OWNER, "b" * 26, *IDS.values()]))

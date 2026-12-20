@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from ghostco import cli, router
+from ghostco.avatars import render
 from ghostco.config import Settings
 from ghostco.host import IMAGE
 from ghostco.ledger import Ledger, Scope
@@ -44,6 +45,32 @@ class FakeBrowser:
         return FINDING
 
 
+async def set_lab_avatars(mm, speakers):
+    """Only the isolated fixture may upload the images. Production CLI only exports."""
+    require(re.fullmatch(r"http://127\.0\.0\.1:[1-9]\d{0,4}", mm.site))
+    require(str(mm.client.base_url).rstrip("/") == mm.site)
+    require((await mm.api("/users/me"))["username"] == "labowner")
+    images = await render()
+    headers = {"Authorization": "Bearer " + mm.admin}
+    saved = set()
+    for role, uid in {"coordinator": mm.bot, **speakers}.items():
+        profile = await mm.api("/users/" + uid)
+        name = "labrobot" if uid == mm.bot else role.lower() + "_lab"
+        require(profile["username"] == name and profile["is_bot"])
+        path = f"/api/v4/users/{uid}/image"
+        response = await mm.client.post(
+            path,
+            headers=headers,
+            files={"image": ("avatar.png", images[role.lower()], "image/png")},
+        )
+        require(response.is_success)
+        result = await mm.client.get(path, headers=headers)
+        require(result.is_success and result.content.startswith(b"\x89PNG\r\n\x1a\n"))
+        saved.add(result.content)
+    require(len(saved) == 4)
+    print("PASS four distinct avatars on disposable bot accounts", flush=True)
+
+
 async def provision(mm):
     team = (await mm.api(f"/channels/{mm.public}"))["team_id"]
     speakers, tokens = {}, {}
@@ -59,6 +86,7 @@ async def provision(mm):
         speakers[role] = uid
         tokens[f"GHOSTCO_{role.upper()}_BOT_TOKEN"] = token
 
+    await set_lab_avatars(mm, speakers)
     members = [mm.owner, mm.bot, *speakers.values(), mm.third]
     require(len(set(members)) == 6)
     room = await mm.api(
@@ -265,22 +293,31 @@ async def run(mm, folder):
         patch.object(router, "Browser", return_value=browser),
     ):
         settings = Settings.environment()
-        task = asyncio.create_task(cli.serve(settings, (roster, checks), office_path=rooms_path))
-        try:
-            await ready(mm, task)
-            await exercise(
-                mm,
-                settings,
-                room["channel_id"],
-                speakers,
-                json.loads(checks.read_bytes())["LOGIN_TIMEOUT"],
-                browser,
+        with cli.transport_tokens() as credentials:
+            require(
+                not set(tokens).intersection(os.environ)
+                and "GHOSTCO_MM_BOT_TOKEN" not in os.environ
             )
-            require(next(script, None) is None and not task.done())
-        finally:
-            if not task.done():
-                task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+            task = asyncio.create_task(
+                cli.serve(
+                    settings, (roster, checks), office_path=rooms_path, speaker_tokens=credentials
+                )
+            )
+            try:
+                await ready(mm, task)
+                await exercise(
+                    mm,
+                    settings,
+                    room["channel_id"],
+                    speakers,
+                    json.loads(checks.read_bytes())["LOGIN_TIMEOUT"],
+                    browser,
+                )
+                require(next(script, None) is None and not task.done())
+            finally:
+                if not task.done():
+                    task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
 
 
 async def main():
