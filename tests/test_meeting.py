@@ -183,7 +183,8 @@ def test_explicit_split_preserves_question_and_highlights_only_one_topic(role, t
         role, question, (), "展示会場は千代田です。調査は別の議題、開発は広告を担当してください。"
     )
     assert prompt.count(question) == 1
-    tail = prompt.splitlines()[-1]
+    tail = prompt.split("\n", 2)[-1]
+    assert tail.endswith("展示会の準備案をお願いします。")
     assert f"「{topic}」" in tail and "展示会の準備案" in tail
     assert "広告" not in tail and "別の議題" not in tail
     assert "一文" in meeting.instructions(role, question)

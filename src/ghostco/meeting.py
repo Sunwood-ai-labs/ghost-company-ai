@@ -186,9 +186,11 @@ def prompt(role: str, question: str, history: tuple[str, ...], document: str = "
     if split := _assignment(role, question):
         common, topic = split
         closing = (
-            f"{_TITLES[role]}担当への依頼です。{common}対象は「{topic}」です。"
-            "資料の事実を踏まえ、他の担当には触れず、指定された名称で文を始めて具体的な準備・確認方法を一つだけ提案してください。"
+            f"{_TITLES[role]}担当のあなたが提案する対象は「{topic}」です。"
+            "他の人の分担には触れず、資料の事実に基づく実務的な一案を簡潔に伝えます。"
         )
+        if common:
+            closing += f"\n自分の回答でも必ず守る条件：{common}"
     return (
         f"あなたは社員の{role}（{_DUTIES[role]}）です。"
         "最新の依頼は最後のquestionです。historyは過去の応答です。"
