@@ -8,7 +8,7 @@
 
 検索欄とスマホ幅の入口を起点に、社員を選ぶ、案件や承認を探す、手順や予定を開く、設定を確認する、元の会話に戻る、という流れを[通しで検査します](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/8)。PC でしかできない設定は操作場所を明記します。
 
-[作業と根拠の一覧](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
+[タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
 ## 公開する単位
 

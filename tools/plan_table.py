@@ -2,9 +2,57 @@
 
 import argparse
 import csv
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from tools.check_plan import ISSUES, PLANS
+
+
+def meter(done: int, total: int) -> str:
+    if not total:
+        return "—"
+    n = 10 * done // total
+    return "■" * n + "·" * (10 - n)
+
+
+def progress(tasks: list[dict[str, str]]) -> list[str]:
+    states = Counter(row["state"] for row in tasks)
+    active = [row for row in tasks if row["state"] != "対象外"]
+    issues = {row["issue"] for row in active}
+    groups = defaultdict(list)
+    for row in active:
+        groups[row["target"]].append(row["state"])
+
+    def version_key(target):
+        if target == "未定":
+            return (1,)
+        return (0, *map(int, target.removeprefix("v").split(".")))
+
+    done = states["確認済み"]
+    lines = [
+        "## タスクの進捗",
+        "",
+        f"確認済み **{done} / {len(active)}**　`{meter(done, len(active))}`",
+        "",
+        (
+            f"登録{len(tasks)}件のうち対象外{states['対象外']}件を除き、{len(issues)}件のIssueに紐づく作業を集計しました。"
+            "同じIssueに複数の作業がある場合は行ごとに数えます。"
+        ),
+        "",
+        " ・ ".join(
+            f"{k} {states[k]}" for k in ("一部", "進行中", "計画", "検証待ち", "保留") if states[k]
+        )
+        or "対象の全行を確認しました。",
+        "",
+        "以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。",
+        "",
+        "| 目標 | 確認済み / 対象 | 進捗 |",
+        "| --- | ---: | --- |",
+    ]
+    for target in sorted(groups, key=version_key):
+        count, size = groups[target].count("確認済み"), len(groups[target])
+        lines.append(f"| {target} | {count} / {size} | `{meter(count, size)}` |")
+    return [*lines, "", "## 受入条件と根拠", ""]
 
 
 def table(root: Path) -> str:
@@ -56,6 +104,7 @@ def table(root: Path) -> str:
             "「確認済み」はその行の条件を満たした範囲に限ります。原典の全機能やスマホ実機での合格を意味しません。"
         ),
         "",
+        *progress(tasks),
         "| Issue | 作業 | 担当 | 目標 | 状態 | 確認すること | 根拠 |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
