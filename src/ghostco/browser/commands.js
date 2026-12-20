@@ -18,46 +18,114 @@ function ghostCommand(text, inRoom = false) {
     return known.includes(token[0]) ? token[0] : '';
 }
 
-// Format the view only. Mattermost retains the original text for editing,
-// copying and the receiver. No part of a message becomes an action.
-function postCommand(post, store) {
-    if (!post || post.type || post.edit_at || post.delete_at ||
-        post.props?.from_webhook || post.props?.ghostco_root) return "";
-    const kind = store?.getState().entities.channels.channels[post.channel_id]?.type;
-    return ghostCommand(post.message, kind === "P" || kind === "G");
+// Hints come from the receiver's fixed instructions or the built-in guide.
+// Match only the arguments of each example. A sentence can contain several.
+function commandHints(text) {
+    if (typeof text !== "string" || !text.includes("!") || /`|~~~|^\s*>/m.test(text)) return [];
+    const args = {
+        models: /^ set (?:single|research|dev|qa) (?:[a-zA-Z0-9_-]+|登録名)/,
+        approve: /^ (?:[a-f0-9]{8}|番号)(?![a-zA-Z0-9_-])/,
+        reject: /^ (?:[a-f0-9]{8}|番号)(?![a-zA-Z0-9_-])/,
+        adopt: /^ R-[0-9A-F]{4}-[0-9A-F]{4}\b/,
+        decline: /^ R-[0-9A-F]{4}-[0-9A-F]{4}\b/,
+        revise: /^ R-[0-9A-F]{4}-[0-9A-F]{4}\b/,
+        review: /^ [1-9]\d?(?!\d)/,
+        profile: /^ (?:work\|personal\|public|work|personal|public)\b/,
+        ask: /^ 質問/,
+        identity: /^ show\b/,
+        memory: /^ list (?:dev|qa|research)\b/,
+        tools: /^ (?:browser|mattermost|git|docker|model)\b/,
+        rule: /^ (?:help|list)\b/,
+        skill: /^ (?:list|show|draft|history|approve)(?: (?:Dev|QA|Research) [a-zA-Z0-9_-]+(?: [a-f0-9]{8,64})?)?\b/,
+    };
+    const result = [];
+    for (const m of text.matchAll(/![a-z]+(?![A-Za-z0-9_-])/g)) {
+        const start=m.index, verb=m[0];
+        if (!ghostCommand(verb) || (start && !/[\s。、「（(，,：:]/.test(text[start-1]))) continue;
+        const suffix=args[verb.slice(1)]?.exec(text.slice(start+verb.length))?.[0] || "";
+        result.push({start, value:verb+suffix});
+    }
+    return result;
+}
+
+function commandNote(node, text) {
+    let start=0;
+    for (const part of commandHints(text)) {
+        node.append(text.slice(start,part.start));
+        const tag=document.createElement("strong");
+        tag.className="gc-chat-command";
+        tag.textContent=part.value;
+        node.append(tag);
+        start=part.start+part.value.length;
+    }
+    node.append(text.slice(start));
+}
+
+// The format hook operates on a copy. Keep links, mentions and nested
+// Markdown under Mattermost control, including code quoted in a request.
+function postCommands(post, store) {
+    if (!post || post.type || post.edit_at || post.delete_at || post.props?.from_webhook ||
+        post.props?.ghostco_root || typeof post.message !== "string" || !post.message.includes("!")) return [];
+    const e=store?.getState().entities;
+    const channel=e?.channels?.channels?.[post.channel_id];
+    const props=post.props || {};
+    const author=e?.users?.profiles?.[post.user_id];
+    if (author?.is_bot || props.ghostco_hints || props.ghostco_kind) {
+        const uid=e?.users?.currentUserId;
+        const instruction=props.ghostco_hints === "1" && !props.ghostco_kind;
+        const documentHint=props.ghostco_reader === uid &&
+            ["approval","review","decision","result","status","usage","details","progress"].includes(props.ghostco_kind);
+        if (!uid || !author?.is_bot || !post.root_id || channel?.type !== "D" || channel.delete_at ||
+            channel.name !== [uid,post.user_id].sort().join("__") || !(instruction || documentHint)) return [];
+        return commandHints(post.message);
+    }
+    const prefix=ghostCommand(post.message,channel?.type === "P" || channel?.type === "G");
+    if (!prefix) return [];
+    const rich=/[`*~@<>\\[\]]|(?:\w+:\/\/|www\.)|(?:^|\s)_[^\n]*_/i.test(post.message);
+    return [{start:0,value:rich ? prefix : post.message.trimEnd()}];
 }
 
 function formatGhostCommand(post, message, store) {
-    const prefix = postCommand(post, store);
-    if (!prefix || message !== post.message) return message;
-    return "**"+prefix+"**"+message.slice(prefix.length);
+    if (message !== post?.message) return message;
+    const parts=postCommands(post,store);
+    if (!parts.length) return message;
+    const output=[];
+    let start=0;
+    for (const part of parts) {
+        output.push(message.slice(start,part.start),"**",part.value,"**");
+        start=part.start+part.value.length;
+    }
+    return output.join("")+message.slice(start);
 }
 
-// The host renders the strong element. Only mark it when the source post,
-// its message container and the first visible word all agree.
-function GhostCommandMarker({postId, token}) {
-    const marker = window.React.useRef(null);
+// The host owns the text nodes. Add only a class, and only to a matching
+// strong in this post. Never wrap controls or replace the site's clipboard.
+function GhostCommandMarker({postId, tokens}) {
+    const marker=window.React.useRef(null);
     window.React.useLayoutEffect(() => {
-        const sibling = marker.current?.parentElement;
-        if (!sibling) return;
-        const body = sibling.querySelector(".post-message__text");
-        if (!body || !["postMessageText_"+postId, "rhsPostMessageText_"+postId].includes(body.id)) return;
-        let active;
+        const body=marker.current?.parentElement?.querySelector(".post-message__text");
+        if (!body || !["postMessageText_"+postId,"rhsPostMessageText_"+postId].includes(body.id)) return;
+        const excluded="a, button, pre, code, blockquote, [role=button], [role=link]";
+        const active=new Set();
+        function clear() {
+            for (const el of active) el.classList.remove("gc-chat-command");
+            active.clear();
+        }
         function sync() {
-            const first = body.querySelector("strong");
-            if (active && active!==first) active.classList.remove("gc-chat-command");
-            active = first;
-            if (first) first.classList.toggle("gc-chat-command",
-                first.textContent===token && body.textContent.startsWith(token) &&
-                !first.closest("a, button, pre, code, blockquote, [role=button], [role=link]"));
+            clear();
+            let i=0;
+            for (const el of body.querySelectorAll("strong")) {
+                if (i===tokens.length) break;
+                if (el.textContent!==tokens[i] || el.closest(excluded) || el.querySelector(excluded)) continue;
+                active.add(el);
+                el.classList.add("gc-chat-command");
+                i++;
+            }
         }
         sync();
-        const watch = new MutationObserver(sync);
-        watch.observe(body, {childList:true, subtree:true, characterData:true});
-        return () => {
-            watch.disconnect();
-            active?.classList.remove("gc-chat-command");
-        };
-    },[postId,token]);
+        const watch=new MutationObserver(sync);
+        watch.observe(body,{childList:true,subtree:true});
+        return () => { watch.disconnect(); clear(); };
+    },[postId,tokens]);
     return window.React.createElement("span",{hidden:true,ref:marker});
 }

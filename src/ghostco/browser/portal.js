@@ -5,7 +5,7 @@ function companyPages({lang, content, put, make, show, items, c, team, portrait,
     const heading = (title, detail) => {
         const wrap = put(content,"header","","gc-section");
         put(wrap,"h3",title);
-        if (detail) put(wrap,"p",detail,"gc-note");
+        if (detail) commandNote(put(wrap,"p","","gc-note"), detail);
     };
     function link(parent, label, path) {
         const a = put(parent,"a",label);
@@ -118,7 +118,7 @@ function companyPages({lang, content, put, make, show, items, c, team, portrait,
             put(title,"code",cmd,"gc-member");
             put(title,"strong",label);
             const body=put(details,"div","","gc-skill-body");
-            put(body,"p",note);
+            commandNote(put(body,"p"),note);
             const help = doc === "harnesses" ? "Read setup instructions ↗" : "Read instructions in Japanese ↗";
             link(body,tr("手順を読む ↗",help),"blob/develop/docs/"+doc+".md");
         }

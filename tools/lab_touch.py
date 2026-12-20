@@ -297,7 +297,7 @@ class Phone:
         phase("matching bot prompt visible and vote confirmed in its DM thread")
         return sent
 
-    async def capture(self, name):
+    async def capture(self, name, *, verify_masked=None):
         if out := os.getenv("GHOSTCO_SCREEN_DIR"):
             dest = Path(out)
             dest.mkdir(parents=True, exist_ok=True)
@@ -319,6 +319,8 @@ class Phone:
                 return ()=>{for (const [n,s] of saved) n.data=s;};
             }""")
             try:
+                if verify_masked is not None:
+                    await verify_masked()
                 shown = await self.page.locator("body").inner_text()
                 require(
                     not re.search(
@@ -327,6 +329,11 @@ class Phone:
                         re.IGNORECASE,
                     )
                 )
+                if verify_masked is not None:
+                    # Reject incomplete or split codes even when the raw-code regex misses them.
+                    require(
+                        not re.search(r"!(?:approve|reject)\b(?! XXXXXXXX\b)", shown, re.IGNORECASE)
+                    )
                 await _shot(self.page, self.mm, dest / f"office-touch-{name}.png")
             finally:
                 await restore.evaluate("restore=>restore()")

@@ -125,8 +125,8 @@
         function Attachment({postId}) {
             const e = store.getState().entities;
             const p = e.posts.posts[postId];
-            const token = postCommand(p, store);
-            if (token) return h(GhostCommandMarker, {postId, token});
+            const commands = postCommands(p, store);
+            if (commands.length) return h(GhostCommandMarker, {postId, tokens:commands.map(c=>c.value)});
             if (p?.props?.ghostco_root && e.channels.channels[p.channel_id]?.type === "D" &&
                 e.users.profiles[p.user_id]?.is_bot) {
                 return h("span", {hidden: true, className: "gc-private-marker"});

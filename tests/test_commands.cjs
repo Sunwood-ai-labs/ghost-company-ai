@@ -53,14 +53,52 @@ const format = (text, extra = {}, rendered = text) => {
     assert.equal(JSON.stringify(post), old);
     return result;
 };
-test('only the known leading token gets emphasis on render, preserving every argument', () => {
-    for (const message of ['!usage','!review 2','!approve XXXXXXXX','!dev  先頭に `|` を挿入','!ask\t@takumi help']) {
-        const token = ghostCommand(message);
-        const formatted = format(message);
-        assert.equal(formatted, '**' + token + '**' + message.slice(token.length));
-        assert.equal(format(message, {}, formatted), formatted);
+test('commands include their selectable arguments and leave trailing whitespace outside', () => {
+    for (const message of ['!usage', '!review 2', '!approve XXXXXXXX', '!models set single local',
+        '!ask\t最初の行は？', '!adopt R-0001-0002', '!skill show Dev lint_ok', '!dev ' + '調査。'.repeat(220)]) {
+        assert.equal(format(message), '**' + message + '**');
+        assert.equal(format(message+'  '), '**' + message + '**  ');
+        assert.equal(format(message, {}, format(message)), format(message));
     }
 });
+test('never turn Markdown, a mention or a URL into a command decoration', () => {
+    for (const message of ['!dev  先頭に `|` を挿入', '!ask\t@takumi help', '!ask https://example.org',
+        '!ask [topic](url)', '!dev **review**', '!dev <b>']) {
+        const token = ghostCommand(message);
+        assert.equal(format(message),'**' + token + '**' + message.slice(token.length));
+    }
+});
+
+const hint = (message, options={}) => {
+    const e = {channels:{channels:{dm:{type:'D',name:'bot__me'}}},
+        users:{currentUserId:'me',profiles:{bot:{is_bot:true}}}};
+    const post = {message, user_id:'bot', channel_id:'dm', root_id:'thread',
+        props:{ghostco_hints:'1'}, ...options};
+    return vm.runInNewContext(source+'\nformatGhostCommand')(post,message,{getState:()=>({entities:e})});
+};
+test('show examples in Rin replies without marking explanatory prose or making a vote clickable', () => {
+    assert.equal(hint('保存しました。\n!models で全員の設定を確認できます。'),
+        '保存しました。\n**!models** で全員の設定を確認できます。');
+    assert.equal(hint('Send !models set dev engineering to switch. See !usage.'),
+        'Send **!models set dev engineering** to switch. See **!usage**.');
+    const props = {ghostco_kind:'approval',ghostco_reader:'me'};
+    assert.equal(hint('実行を確認\n!approve aaaaaa12\n!reject aaaaaa12',{props}),
+        '実行を確認\n**!approve aaaaaa12**\n**!reject aaaaaa12**');
+    assert.equal(hint('採用　!adopt R-00AB-0123\n続きは !review 2',{props:{...props,ghostco_kind:'review'}}),
+        '採用　**!adopt R-00AB-0123**\n続きは **!review 2**');
+    assert.equal(hint('!profile work|personal|public　選択\n!status　状況　!stop　停止'),
+        '**!profile work|personal|public**　選択\n**!status**　状況　**!stop**　停止');
+});
+test('no hints in unmarked bot prose, untrusted origins, fenced examples or edited posts', () => {
+    const text='手順は !models です。';
+    for (const props of [{}, {ghostco_hints:'1',from_webhook:'true'}, {ghostco_kind:'answer',ghostco_reader:'me'},
+        {ghostco_kind:'review',ghostco_reader:'other'}]) assert.equal(hint(text,{props}), text);
+    for (const extra of [{user_id:'other'},{edit_at:1},{type:'custom_other'},{channel_id:'other'}])
+        assert.equal(hint(text,extra),text);
+    for (const message of ['`!usage`', '```\n!review 1\n```', '> !models', 'text!stop', '！usage', '!usage2', '!usage-more'])
+        assert.equal(hint(message),message);
+});
+
 test('ignore webhooks, edits, bot instructions, custom posts, and already formatted text', () => {
     for (const extra of [{type:'system_add_to_channel'}, {type:'custom_ghost'}, {delete_at:12},
         {edit_at:33}, {props:{from_webhook:'true'}}, {props:{ghostco_root:'a'}}]) {
@@ -84,7 +122,7 @@ test('registered room forms keep original casing and Japanese spaces', () => {
             assert.equal(formatFor(token,type),'**'+token+'**');
         }
         for (const token of ['!team', '!deV', '!Research','!QA']) {
-            assert.equal(formatFor(token+'　修正',type),'**'+token+'**　修正');
+            assert.equal(formatFor(token+'　修正',type),'**'+token+'　修正**');
         }
         for (const text of ['!APPROVE abcdef12','!DEBUG','!STOP extra','!HELP\n!stop','!USAGE']) {
             assert.equal(formatFor(text,type),text);

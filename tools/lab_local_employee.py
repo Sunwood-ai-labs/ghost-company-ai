@@ -70,6 +70,96 @@ def _verify(settings, answer, target):
     require(not any(settings.workspace.iterdir()))
 
 
+async def _check_thread(page, root, reply, models):
+    """Check both messages in one layout pass, without scrolling between assertions."""
+    from playwright.async_api import expect
+
+    panel = page.locator("#threadViewerScrollContainer:visible")
+    await expect(panel).to_have_count(1, timeout=5000)
+    cases = [(reply["id"], reply["message"], None)]
+    if models:
+        command = "!models set single local"
+        require(reply["message"].count("!models") == 1)
+        require("\n!models で全員の設定を確認できます。" in reply["message"])
+        cases = [(root, command, command), (reply["id"], reply["message"], "!models")]
+    for pid, _, token in cases:
+        require(re.fullmatch("[a-z0-9]{26}", pid))
+        body = panel.locator(f'[id$="{pid}"].post-message__text:visible')
+        await expect(body).to_be_visible(timeout=5000)
+        if token:
+            await expect(body.locator("strong.gc-chat-command")).to_be_visible(timeout=5000)
+    await page.evaluate("document.fonts.ready.then(() => true)")
+    require(
+        await panel.evaluate(
+            r"""(panel, cases) => {
+                const controls = 'button,a,[role="button"],[role="link"],[onclick]';
+                const clear = color => color === 'transparent' || /^rgba\(.*?,\s*0\)$/.test(color);
+                function fits(rect, body, el) {
+                    const box = body.getBoundingClientRect();
+                    if (rect.width <= 0 || rect.height <= 0 || rect.left < 0 ||
+                        rect.right > innerWidth || rect.top < 0 || rect.bottom > innerHeight ||
+                        rect.left < box.left - 1 || rect.right > box.right + 1) return false;
+                    for (let p = el; p; p = p.parentElement) {
+                        const css = getComputedStyle(p);
+                        const bounds = p.getBoundingClientRect();
+                        if (css.visibility !== 'visible' || Number(css.opacity) === 0 ||
+                            (p === el && css.userSelect === 'none') ||
+                            (css.overflowX !== 'visible' &&
+                             (rect.left < bounds.left - 1 || rect.right > bounds.right + 1)) ||
+                            (css.overflowY !== 'visible' &&
+                             (rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1)))
+                            return false;
+                    }
+                    return el.contains(document.elementFromPoint(
+                        rect.left + rect.width / 2, rect.top + rect.height / 2));
+                }
+                if (document.documentElement.scrollWidth > innerWidth + 1 ||
+                    panel.scrollWidth > panel.clientWidth + 1) return false;
+                return cases.every(([pid, original, token]) => {
+                    const nodes = panel.querySelectorAll('[id$="' + pid + '"].post-message__text');
+                    if (nodes.length !== 1) return false;
+                    const body = nodes[0];
+                    const copy = body.cloneNode(true);
+                    copy.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+                    const visible = text => text.replace(/[ \t]+/g, ' ').replace(/\n+$/, '');
+                    if (copy.textContent !== original ||
+                        visible(body.innerText) !== visible(original) ||
+                        body.scrollWidth > body.clientWidth + 1) return false;
+                    const marks = body.querySelectorAll('.gc-chat-command');
+                    if (marks.length !== Number(token !== null)) return false;
+                    const mark = marks[0];
+                    if (token) {
+                        if (!mark.matches('strong.gc-chat-command') ||
+                            mark.textContent !== token || mark.innerText !== token ||
+                            mark.closest(controls) || mark.querySelector(controls)) return false;
+                        const css = getComputedStyle(mark);
+                        if (!css.display.startsWith('inline') || !(Number(css.fontWeight) >= 600) ||
+                            clear(css.backgroundColor) || !mark.getClientRects().length ||
+                            !Array.from(mark.getClientRects()).every(r => fits(r, body, mark)))
+                            return false;
+                    }
+                    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+                    const range = document.createRange();
+                    let outside = '';
+                    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                        if (!mark?.contains(node)) outside += node.data;
+                        if (!node.data.trim()) continue;
+                        const el = node.parentElement;
+                        const css = getComputedStyle(el);
+                        if (clear(css.color) || clear(css.webkitTextFillColor) ||
+                            parseFloat(css.fontSize) < 12) return false;
+                        range.selectNodeContents(node);
+                        const rects = Array.from(range.getClientRects()).filter(r => r.width > 0);
+                        if (!rects.length || !rects.every(r => fits(r, body, el))) return false;
+                    }
+                    return token !== '!models' || outside.includes('で全員の設定を確認できます。');
+                });
+            }""",
+            cases,
+        )
+    )
+
+
 async def _capture(mm, root, reply, word, name):
     if not os.getenv("GHOSTCO_SCREEN_DIR"):
         return
@@ -79,6 +169,7 @@ async def _capture(mm, root, reply, word, name):
         await ui.open()
         await ui.thread(root)
         require(word in await ui.visible(reply, word))
+        await _check_thread(ui.page, root, reply, name == "employee-models")
         await ui.capture(name)
 
 
