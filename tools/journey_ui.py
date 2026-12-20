@@ -2,6 +2,8 @@
 
 import re
 
+from playwright.async_api import TimeoutError
+
 from tools.lab_office_screen import _shot
 
 
@@ -20,17 +22,19 @@ async def enter_site(page, target):
 
 
 async def walkthrough(page, *, touch=False):
-    for _ in range(4):
-        tip = page.get_by_role(
-            "button",
-            name=re.compile(
-                r"^(了解|了解しました|わかりました|スキップ|あとで|いいえ、自分で調べます|got it|skip tour|skip|maybe later|no, I[’']ll explore on my own)$",
-                re.IGNORECASE,
-            ),
-        ).first
-        if not await tip.is_visible():
+    # Mattermost renders the welcome dismissal as a text link, not always a button.
+    dismiss = re.compile(
+        r"^(了解|了解しました|わかりました|スキップ|あとで|いいえ、自分で調べます|got it|skip tour|skip|maybe later|no, I[’']ll explore on my own|no thanks, I[’']ll figure it out myself)[.。!]?$",
+        re.IGNORECASE,
+    )
+    for index in range(4):
+        tip = page.get_by_text(dismiss).first
+        try:
+            await tip.wait_for(state="visible", timeout=1200 if not index else 420)
+        except TimeoutError:
             return
-        await (tip.tap(timeout=2200) if touch else tip.click(timeout=2200))
+        await (tip.tap(timeout=3000) if touch else tip.click(timeout=3000))
+        await tip.wait_for(state="hidden", timeout=3500)
 
 
 async def observed(page, mm, folder, name):

@@ -115,6 +115,22 @@ class Journey:
             await self.page.evaluate("document.fonts.ready.then(()=>true)")
         start = await rhs.evaluate("e=>Math.round(e.scrollTop)")
         print("AX thread start-scroll", start, flush=True)
+        hint = self.page.get_by_text("了解", exact=True).first
+        try:
+            from playwright.async_api import TimeoutError as PlaywrightTimeout
+
+            await hint.wait_for(timeout=1500)
+        except PlaywrightTimeout:
+            pass
+        else:
+            self.step("thread-welcome")
+            await self.press("Escape")
+            if await hint.is_visible():
+                dismiss = self.page.get_by_role("button", name="了解", exact=True).first
+                if not await dismiss.evaluate("e=>e.matches(':focus')"):
+                    await self.seek(dismiss)
+                await self.press("Enter")
+            await hint.wait_for(state="hidden", timeout=2500)
         trigger = await self.enter(thread=True)
         tabs = ("会社", "依頼", "案件", "案内", "配色")
         for name, key in zip(tabs, ("home", "assign", "cases", "help", "palette"), strict=True):
@@ -262,17 +278,19 @@ class Journey:
         svg = child.locator("svg").first
         await graph.wait_for(timeout=11500)
         await svg.wait_for(timeout=11500)
-        require(
-            await graph.evaluate(
-                """s=>{
-            const node = id=>s.querySelector('g.node[id^="flowchart-'+id+'-"]');
-            return node('B')?.textContent.includes('タクミの修正') &&
-                node('C')?.textContent.includes('ミオの検査') &&
-                !!s.querySelector('path[id^="L_B_C_"][marker-end]');
-        }""",
-                timeout=2000,
-            )
+        self.step("flowchart-semantics")
+        shape = await graph.evaluate(
+            """s=> {
+                const labels = Array.from(s.querySelectorAll("g.node"), node => node.textContent.trim());
+                const arrows = Array.from(s.querySelectorAll('path[marker-end]'), l => l.id);
+                return [labels.includes('タクミの修正'), labels.includes('ミオの検査'), arrows.length,
+                  arrows.some(x=>/^L[_-]B[_-]C[_-]/.test(x)), labels.length];
+            }""",
+            timeout=2000,
         )
+        print("AX rendered flow", shape, flush=True)
+        require(shape[:2] == [True, True] and shape[2] == 2 and shape[3] and shape[4] == 3)
+        self.step("sysml-labels")
         require(
             await svg.evaluate(
                 "s=>['sensor','control'].every(x=>s.textContent.includes(x))", timeout=2000
@@ -371,7 +389,12 @@ class Journey:
         require(await self.page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"))
         await self.shot("ax-03-invalid")
         self.step("frame-zoom-available")
-        require(available)
+        if not available:
+            # Fit is already 1:1 only when this viewport is wider than the diagram.
+            require(
+                await svg.evaluate("s=>s.getBoundingClientRect().width>=s.viewBox.baseVal.width-1")
+            )
+            print("AX diagram already at native width", flush=True)
 
 
 async def exercise(mm, page, room_url, output):
