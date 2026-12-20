@@ -5,6 +5,8 @@
 #gc-workspace .gc-drive-trail, #gc-workspace .gc-drive-title, #gc-workspace .gc-drive-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 #gc-workspace .gc-drive-toolbar { align-items: flex-end; margin: 18px 0 10px; flex-wrap: wrap; }
 #gc-workspace .gc-drive-toolbar label { flex: 1 1 148px; }
+#gc-workspace .gc-drive-toolbar .gc-note { flex-basis:100%; margin:2px 0; line-height:1.5; }
+#gc-workspace .gc-drive-toolbar [data-drive=discuss] { color:var(--gc-ink); border-color:#999abc; background:#f5f3ff; }
 #gc-workspace .gc-library :is(input,select) { display: block; background: white; border: 1px solid #999abc; color: #292949; padding: 8px 10px; min-height: 44px; font-family: inherit; font-weight:400; font-size: 15px; line-height: 1.45; width: 100%; border-radius: 9px; }
 #gc-workspace .gc-library input[type=file] { padding: 5px; font-size: 14px; }
 #gc-workspace .gc-library input::file-selector-button { border: 0; border-radius: 6px; padding: 7px 11px; color: #383771; background: #eae8fa; cursor: pointer; margin-right: 8px; }
@@ -40,6 +42,7 @@
     #gc-workspace .gc-drive-upload button {width:100%;}
     #gc-workspace .gc-drive-sheet { padding:14px; }
     #gc-workspace .gc-drive-toolbar { gap: 6px; }
+    #gc-workspace .gc-drive-toolbar [data-drive=discuss] { flex:1 0 100%; }
     #gc-workspace .gc-tabs, #gc-workspace[lang=en] .gc-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; padding:4px 8px; }
     #gc-workspace .gc-tab, #gc-workspace[lang=en] .gc-tab { padding-inline:1px; font-size:14px; }
     #gc-workspace {scroll-padding-top:176px;}
