@@ -169,6 +169,10 @@ def parser():
     control.add_argument("--port", type=int, default=8765)
     control.add_argument("--research-uid", type=int)
     control.add_argument("--plain", action="store_true", help="背景の柄を表示しない")
+    plugin = cmd.add_parser(
+        "plugin", help="Mattermost Web 全体に背景と案内を追加するプラグインを書き出す"
+    )
+    plugin.add_argument("--output", required=True, type=Path, help="新しい .tar.gz ファイル")
     theme = cmd.add_parser(
         "theme", help="Mattermost Web 用の背景を Chromium 拡張機能として書き出す"
     )
@@ -249,6 +253,11 @@ def main():
         elif args.command == "panel":
             with transport_tokens():
                 panel(home_dir(), args.port, args.research_uid, plain=args.plain)
+        elif args.command == "plugin":
+            from .plugin import export
+
+            export(args.output)
+            print("プラグインを書き出しました", args.output)
         elif args.command == "theme":
             from .theme import create
 

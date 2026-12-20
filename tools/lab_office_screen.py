@@ -161,7 +161,63 @@ async def _shot(page, mm, path):
         r"\S+@\S+\.\w+|Bearer\s+\S+", body, re.IGNORECASE
     ):
         raise _Failure("office_sensitive")
-    await page.screenshot(path=path, timeout=4000)
+    await page.screenshot(path=path, timeout=7000, scale="device")
+
+
+async def _theme(page, mm, path):
+    # The lab loads the actual Web App plugin. Never inject the CSS from the test.
+    surfaces = await page.evaluate("""async () => {
+        const result = [];
+        for (const node of document.querySelectorAll('#postListScrollContainer, #threadViewerScrollContainer')) {
+            const bg = getComputedStyle(node).backgroundImage;
+            const uri = bg.match(/data:image\\/png;base64,[A-Za-z0-9+/=]+/);
+            const img = new Image();
+            if (uri) { img.src = uri[0]; await img.decode(); }
+            result.push([node.id, node.clientWidth, img.naturalWidth, img.naturalHeight]);
+        }
+        return result;
+    }""")
+    print(
+        f"Theme {path.stem} dpr={await page.evaluate('devicePixelRatio')} surfaces={surfaces}",
+        flush=True,
+    )
+    if not surfaces or any(row[2:] != [1254, 1254] for row in surfaces if row[1]):
+        raise _Failure("office_wallpaper")
+    icon = page.locator("#ghostco-guide-icon:visible, .gc-thread-help:visible").first
+    if not await icon.is_visible():
+        print(
+            "Theme controls",
+            await page.evaluate("""() => [
+            !!document.getElementById('ghostco-guide'), !!window.React,
+            [...document.querySelectorAll('#rhsContainer button, .sidebar--right button')]
+                .slice(0,7).map(n => [n.id.slice(0,24),n.parentElement.className.slice(0,50)]),
+        ]"""),
+            flush=True,
+        )
+        raise _Failure("office_menu_control")
+    await icon.click()
+    menu = page.locator("#ghostco-guide:visible")
+    await menu.wait_for()
+    links = await menu.locator("a").evaluate_all("""links => links.map(a => [
+        a.href.startsWith('https://github.com/Sunwood-ai-labs/ghost-company-ai/'),
+        a.target === '_blank' && a.rel.includes('noreferrer'),
+        a.getBoundingClientRect().height >= 44])""")
+    if len(links) != 6 or not all(all(row) for row in links):
+        raise _Failure("office_guide_links")
+    if await menu.evaluate("el => el.scrollWidth > el.clientWidth+1"):
+        raise _Failure("office_guide_overflow")
+    await _shot(page, mm, path.with_stem(path.stem + "-menu"))
+    box = menu.get_by_role("checkbox")
+    await box.uncheck()
+    if not await page.evaluate("document.getElementById('ghostco-wallpaper').disabled"):
+        raise _Failure("office_guide_off")
+    await _shot(page, mm, path.with_stem(path.stem + "-toggle"))
+    await box.check()
+    await page.keyboard.press("Escape")
+    await menu.wait_for(state="hidden")
+    if await page.evaluate("document.getElementById('ghostco-wallpaper').disabled"):
+        raise _Failure("office_guide_on")
+    print("PASS guide links=6 toggle=ok escape=ok", flush=True)
 
 
 async def _view(page, mm, targets, path, metrics):
@@ -243,6 +299,7 @@ async def _view(page, mm, targets, path, metrics):
                 failed = True
         if failed:
             raise _Failure("office_layout")
+        await _theme(page, mm, path)
     except (Exception, asyncio.CancelledError):
         with suppress(Exception):
             counts = [
@@ -293,6 +350,7 @@ async def _run(mm, channel, root, output, metrics, speakers):
             for name, width, height in (("desktop", 1440, 1080), ("mobile", 390, 844)):
                 context = await browser.new_context(
                     viewport={"width": width, "height": height},
+                    device_scale_factor=3 if width < 500 else 2,
                     locale="ja-JP",
                     service_workers="block",
                 )
