@@ -274,7 +274,9 @@ function mountWorkspace(registry, store, openGuide, logo) {
                 }
                 prepare(c,"@"+target[role],body);
             };
-            const options = {content, put, make, show, items, c, team, portrait, canDraft:writable(), insert, project, guide:showGuide};
+            const inThread = allowed(c) && (!items[0] || items[0].post.props.ghostco_owner === uid) &&
+                matchMedia("(max-width: 768px)").matches && !!doc.querySelector("#sidebar-right.is-open");
+            const options = {content, put, make, show, items, c, team, portrait, canDraft:writable(), inThread, insert, project, guide:showGuide};
             const pages = companyPages(options);
             if (Object.hasOwn(pages,which)) pages[which]();
         }

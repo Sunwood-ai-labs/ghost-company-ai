@@ -1,5 +1,5 @@
 // These pages share one native dialog and the active room. Static links open only on a click.
-function companyPages({content, put, make, show, items, c, team, portrait, canDraft, insert, project, guide}) {
+function companyPages({content, put, make, show, items, c, team, portrait, canDraft, inThread, insert, project, guide}) {
     const roles = {all: "みんな",research:team[1],dev:team[2],qa:team[3]};
     const labels = {all:"全工程",research:"調査",dev:"開発",qa:"検査"};
     const heading = (title, detail) => {
@@ -71,7 +71,9 @@ function companyPages({content, put, make, show, items, c, team, portrait, canDr
                     const draft=make(body,"下書きに入れる",()=>insert(item.role,item.instructions),"gc-primary");
                     draft.dataset.insert=item.id;
                 } else {
-                    put(body,"p","登録した部屋の依頼主が、部屋の投稿欄から下書きに入れられます。","gc-note");
+                    put(body,"p",inThread
+                        ? "スレッドを閉じ、部屋の上のGhostからスキルを選ぶと、空の投稿欄に下書きを入れられます。"
+                        : "下書きを作れるのは、登録された部屋の依頼主です。","gc-note");
                 }
                 card.addEventListener("toggle",()=>{
                     if (!card.open) return;

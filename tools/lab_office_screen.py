@@ -819,6 +819,22 @@ async def _channel_start(page, mm, targets, path):
     }"""):
         raise _Failure("office_mobile_channel_obscured")
     print("PASS phone room header, palette and illustration visible together", flush=True)
+    before = {p["id"] for p in await mm.posts(channel)}
+    box = page.locator("#create_post #post_textbox")
+    if await box.input_value():
+        raise _Failure("office_phone_draft_not_empty")
+    await page.locator("#navbar .gc-pocket").tap()
+    await _choose_skill(dialog)
+    await _shot(page, mm, path.with_stem(path.stem + "-ready"))
+    await dialog.locator('[data-insert="validation"]').tap()
+    await dialog.wait_for(state="hidden")
+    if not (await box.input_value()).startswith("@タクミ 【入力欄】"):
+        raise _Failure("office_phone_template")
+    await _shot(page, mm, path.with_stem(path.stem + "-skill-draft"))
+    await box.fill("")
+    if before != {p["id"] for p in await mm.posts(channel)}:
+        raise _Failure("office_phone_template_sent")
+    print("PASS phone template in the main composer, no post sent", flush=True)
 
 
 async def _view(page, mm, targets, path, metrics, *, private_channel):
