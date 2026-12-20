@@ -90,7 +90,7 @@ class Names:
     def stage(self, role: str) -> str:
         action = {
             "Research": "登録資料を調べています。",
-            "Dev": "専用コピーで修正案を作ります。",
+            "Dev": "修正案を作っています。",
             "QA": "読み取り専用で検査します。",
         }[role]
         return f"**{self.label(role)}**　{action}"

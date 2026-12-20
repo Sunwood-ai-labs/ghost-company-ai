@@ -27,3 +27,7 @@ GHOSTCO_BROWSER_CHANNEL=chrome timeout -k 10s 180s .venv/bin/python -B tools/lab
 [初回の Ubuntu 実行](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50554429106/job/155990527489) では、サーバーに届いたセッションの照合に続く localStorage の照合で停止しました。当時のログだけでは、プロファイルと保存に失敗した時点を特定できません。
 
 合成ページで書き込んだ値を別のタブからも照合し、手動ログインと同じくページを閉じてからコンテキストを終了します。再起動時にも同じ条件で3つの値を確認します。不一致時はプロファイル名、再起動の前後、値の有無だけを記録します。本人の実データは使いません。
+
+[後続の実行](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50560245819/job/156008933119) では再起動した work のテスト値が空でした。Cookie による利用者の照合と、終了前の別タブからの読み取りは通っています。[Chromium の保存処理](https://github.com/chromium/chromium/blob/main/components/services/storage/dom_storage/local_storage_impl.cc#L45-L58) は書き込みをまとめるために既定で5秒待ちます。最後のタブを閉じるタイミングが関係した可能性があります。原因の確定には至っていません。
+
+実際の手動ログインと試験で、外部接続のない案内タブを残し、ログイン先のタブが閉じてから6秒後にブラウザを終了します。試験では一時的な合成データを使い、同じディレクトリからブラウザを再起動して元の Cookie と localStorage の値を両方検査します。保存データの書き戻し、失敗時の自動再試行、判定条件の緩和は行いません。ログイン先のアカウントは利用時に `!check` で確認します。
