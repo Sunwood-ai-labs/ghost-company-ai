@@ -39,6 +39,18 @@ def check_records(ledger, host, *, finished):
         approvals = db.execute("SELECT consumed IS NOT NULL FROM approvals").fetchall()
     with closing(sqlite3.connect(host, timeout=2)) as db:
         runs = db.execute("SELECT state FROM receipts").fetchall()
+    if finished:
+        print(
+            "DM totals",
+            len(jobs),
+            len(approvals),
+            len(runs),
+            "completed jobs",
+            jobs.count(("DONE", 2)),
+            "successful executions",
+            runs.count(("DONE",)),
+            flush=True,
+        )
     check(jobs == ([("DONE", 2)] if finished else []), "unexpected jobs")
     check(approvals == ([(1,)] if finished else []), "unexpected approvals")
     check(runs == ([("DONE",)] if finished else []), "unexpected executions")
@@ -117,9 +129,17 @@ async def listen(mm, cfg):
         host.close()
 
 
-async def exercise(mm, folder):
+def prepare_workspace(folder: Path) -> Path:
+    # A fresh child of a private TemporaryDirectory, never an existing checkout.
+    # The isolated container writes as uid 65534. Its mount excludes home and the ledger.
     work = folder / "work"
     work.mkdir()
+    work.chmod(0o777)
+    return work
+
+
+async def exercise(mm, folder):
+    work = prepare_workspace(folder)
     cfg = Settings(folder / "home", work, mm.site, mm.owner, mm.token)
     host = cfg.home / "host" / "host.sqlite3"
     result = work / "count.txt"

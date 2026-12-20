@@ -1,7 +1,9 @@
 """Fail the disposable DM lab if any unrelated output or duplicate execution slips in."""
 
+import os
 import sqlite3
 from contextlib import closing
+from unittest.mock import patch
 
 import pytest
 
@@ -75,3 +77,20 @@ def test_counts_require_no_hidden_work(tmp_path):
         db.executescript("INSERT INTO receipts VALUES('DONE');")
     with pytest.raises(RuntimeError):
         check_records(ledger, host, finished=True)
+
+
+def test_docker_mount_writable_without_exposing_ledger(tmp_path):
+    from tools.lab_dm_only import prepare_workspace
+
+    if os.name == "posix":
+        work = prepare_workspace(tmp_path)
+        assert work.stat().st_mode & 0o003 == 0o003
+        assert tmp_path.stat().st_mode & 0o007 == 0
+    else:
+        with patch.object(type(tmp_path), "chmod", autospec=True) as chmod:
+            work = prepare_workspace(tmp_path)
+            chmod.assert_called_once_with(work, 0o777)
+    assert work == tmp_path / "work" and work.is_dir()
+    assert not (work / "home").exists()
+    with pytest.raises(FileExistsError):
+        prepare_workspace(tmp_path)
