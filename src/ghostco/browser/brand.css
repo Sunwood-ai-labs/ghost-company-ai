@@ -1,34 +1,28 @@
-/* The system mark is the inline Mattermost glyph. Never replace an author's photograph. */
-.gc-enabled .post--system .post__img .icon:has(>svg[viewBox="0 0 500 500"]) {
-    display:block; width:32px; height:32px;
-    background:var(--gc-system) center / contain no-repeat;
-}
-.gc-enabled .post--system .post__img .icon > svg[viewBox="0 0 500 500"] { visibility:hidden; }
+/* Keep the official system glyph in place for forced colors. Never cover people's avatars. */
 @media screen and (forced-colors:none) {
+    .gc-enabled .post--system .post__img .icon:has(>svg[viewBox="0 0 500 500"]) {
+        display:block; width:32px; height:32px;
+        background:var(--gc-system) center / contain no-repeat;
+    }
+    .gc-enabled .post--system .post__img .icon > svg[viewBox="0 0 500 500"] { visibility:hidden; }
     .gc-enabled.gc-channel-art #channelIntro.channel-intro > svg,
     .gc-enabled.gc-channel-art #channelIntro .channel-intro > svg {display:none;}
     .gc-enabled.gc-channel-art #channelIntro::before {
         display:block; content:""; pointer-events:none; flex:none;
-        margin:0 auto 10px; width:min(92%, 600px); aspect-ratio: 900 / 174;
-        border-radius:16px; background:
-            var(--gc-cover) no-repeat center / auto 75%,
-            radial-gradient(circle at 23% 35%,var(--gc-honey) 0 2px,transparent 3px),
-            radial-gradient(circle at 80% 75%,var(--gc-mint) 0 3px,transparent 4px),
-            radial-gradient(circle at 14% 69%,var(--gc-peach) 0 3px,transparent 4px),
-            linear-gradient(110deg,#161630,var(--gc-ink));
+        margin:0 auto 14px; width:min(94%, 560px); aspect-ratio:3 / 1;
+        background:var(--gc-cover) no-repeat center / contain;
     }
-    .gc-custom-art.gc-channel-art #channelIntro::before { background:var(--gc-cover) no-repeat center / contain; border-radius:0; }
     .gc-channel-art #channel-header .channel-header__title::before {
         content:""; display:inline-block; pointer-events:none; flex:none;
-        width:32px; height:32px; margin-inline-end:8px;
-        background:var(--gc-system) no-repeat center / contain;
+        width:84px; height:28px; margin-inline-end:8px;
+        background:var(--gc-cover) no-repeat center / contain;
     }
     @media(min-width:1150px) {
-        .gc-channel-art.gc-custom-art #channel-header .channel-header__title::before {
-            background-image:var(--gc-cover); width:140px; height:28px;
+        .gc-channel-art #channel-header .channel-header__title::before {
+            width:108px; height:36px;
         }
     }
     @media(max-width:767px) {
-        .gc-channel-art #channelIntro::before {width:100%; margin-bottom:10px;}
+        .gc-enabled.gc-channel-art #channelIntro::before {width:100%; margin-bottom:10px;}
     }
 }

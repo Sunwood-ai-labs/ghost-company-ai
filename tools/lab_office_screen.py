@@ -243,7 +243,14 @@ async def _palettes(page, mm, path):
     else:
         await page.locator("#global-header .gc-palette").click()
     dialog = page.locator("#gc-workspace[open]")
-    if await dialog.locator(".gc-color-option").count() != 4:
+    if (
+        await dialog.locator(".gc-color-option").count() != 5
+        or await dialog.locator(".gc-color-option").first.get_attribute("data-swatch") != "pastel"
+        or await dialog.locator('.gc-color-option[aria-pressed="true"]').get_attribute(
+            "data-swatch"
+        )
+        != "pastel"
+    ):
         raise _Failure("office_palette_options")
     control = "#sbrSearchFormContainer" if phone else "#global-header"
     target = page.locator(control)
@@ -254,6 +261,7 @@ async def _palettes(page, mm, path):
         ("apricot", "rgb(145, 70, 51)"),
         ("native", None),
         ("violet", "rgb(71, 74, 151)"),
+        ("pastel", "rgb(254, 247, 237)"),
     ]:
         option = dialog.locator(f'button[data-swatch="{key}"]')
         await option.click()
@@ -271,7 +279,7 @@ async def _palettes(page, mm, path):
         ):
             print(f"Palette check {key} {actual}", flush=True)
             raise _Failure("office_palette")
-        if key in ("mint", "apricot", "native"):
+        if key in ("mint", "apricot", "native", "violet"):
             await dialog.locator(".gc-dismiss").click()
             await _shot(page, mm, path.with_stem(path.stem + "-" + key))
             if phone:
@@ -286,13 +294,13 @@ async def _palettes(page, mm, path):
                 != key
             ):
                 raise _Failure("office_palette_reopen")
-    if len(set(values)) != 4 or await page.evaluate(
+    if len(set(values)) != 5 or await page.evaluate(
         "document.getElementById('ghostco-wallpaper').disabled"
     ):
         raise _Failure("office_palette_independence")
     await dialog.locator('[data-swatch="mint"]').click()
     await dialog.locator(".gc-dismiss").click()
-    print(f"PASS {path.stem} all four palettes {values}", flush=True)
+    print(f"PASS {path.stem} all five palettes {values}", flush=True)
 
 
 async def _brand(page, mm, path):
@@ -321,10 +329,41 @@ async def _brand(page, mm, path):
         or not all(b in ("default", "unread", "mentions") for b in values[5])
     ):
         raise _Failure("office_system_identity")
+    await _shot(page, mm, path.with_stem(path.stem + "-identity"))
+    if not values[2] or not values[3] or not values[4] or values[10] < 12:
+        raise _Failure("office_brand_layout")
+    size = await page.evaluate("""async () => {
+        const art = getComputedStyle(document.querySelector("#channelIntro"),"::before");
+        const el = new Image();
+        el.src = art.backgroundImage.slice(5,-2);
+        await el.decode();
+        const tablet = document.createElement("canvas");
+        tablet.width=90; tablet.height=30;
+        const ctx = tablet.getContext("2d");
+        ctx.drawImage(el,0,0,90,30);
+        const alpha = ctx.getImageData(0,0,90,30).data.filter((v,i) => i%4 === 3 && v<4);
+        return [el.naturalWidth, el.naturalHeight, Math.round(100*alpha.length/2700),
+          Math.round(parseFloat(art.width)), Math.round(parseFloat(art.height))];
+    }""")
+    print("Channel art", path.stem, size, flush=True)
+    if (
+        size[:2] != [2172, 724]
+        or not 20 < size[2] < 65
+        or size[3] < 280
+        or abs(size[3] - 3 * size[4]) > 2
+    ):
+        raise _Failure("office_transparent_art")
     if path.stem == "office-desktop":
-        await _shot(page, mm, path.with_stem(path.stem + "-identity"))
-        if not values[2] or not values[3] or not values[4] or values[10] < 12:
-            raise _Failure("office_brand_layout")
+        colors = await page.evaluate("""() => {
+            const style = s => getComputedStyle(document.querySelector(s));
+            return [style("#SidebarContainer").backgroundColor,
+             style("#global-header .gc-wordmark").color,
+             style("#global-header #searchFormContainer").color,
+             style("#SidebarContainer .SidebarChannel.active .SidebarChannelLink").color];
+        }""")
+        print("Pastel", colors, flush=True)
+        if colors[0] != "rgb(240, 235, 255)" or "rgb(255, 255, 255)" in colors[1:]:
+            raise _Failure("office_soft_colors")
 
 
 async def _workspace(page, mm, targets, path):
@@ -369,7 +408,7 @@ async def _workspace(page, mm, targets, path):
             or await page.locator("#global-header").evaluate(
                 "n => getComputedStyle(n).backgroundColor"
             )
-            != "rgb(71, 74, 151)"
+            != "rgb(254, 247, 237)"
         ):
             raise _Failure("office_header")
         await nav.locator(".gc-cases").click()
@@ -642,7 +681,9 @@ async def _view(page, mm, targets, path, metrics):
             row = await post.evaluate(_MEASURE, word)
             metrics.append(row)
             dest = path if index == 0 else path.with_stem(f"{path.stem}-{index}")
-            await _shot(page, mm, dest)
+            # Each post is measured. Save the parent and final reply, plus any clipped row.
+            if index in (0, len(targets) - 1) or not row[0] or row[1] < 12 or max(row[2:]) > 2:
+                await _shot(page, mm, dest)
             if not row[0] or row[1] < 12 or max(row[2:]) > 2:
                 failed = True
         if failed:

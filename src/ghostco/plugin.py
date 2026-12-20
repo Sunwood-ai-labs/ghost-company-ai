@@ -6,6 +6,7 @@ import io
 import json
 import struct
 import tarfile
+import zlib
 from importlib.metadata import version
 from importlib.resources import files
 from pathlib import Path
@@ -13,14 +14,48 @@ from pathlib import Path
 ID = "ai.sunwood.ghost-company"
 
 
-def brand_assets(folder: Path | None) -> dict[str, str] | None:
-    """Read only a matching square icon and wide banner, never the rest of the folder."""
-    if not folder:
-        return None
+def _check_chunks(data: bytes) -> None:
+    """Check every PNG chunk, including its CRC, before embedding a local override."""
+    at, seen = 8, False
+    for _ in range(len(data) // 12):
+        if at + 12 > len(data):
+            break
+        size, name = struct.unpack_from(">I4s", data, at)
+        end = at + size + 8
+        if (
+            end + 4 > len(data)
+            or zlib.crc32(data[at + 4 : end]) != struct.unpack_from(">I", data, end)[0]
+        ):
+            break
+        if name == b"IEND":
+            if size == 0 and seen and end + 4 == len(data):
+                return
+            break
+        if name == b"IHDR" and at != 8:
+            break
+        seen |= name == b"IDAT" and size > 0
+        at = end + 4
+    raise ValueError("PNG のデータが破損しています。")
+
+
+def brand_assets(folder: Path | None) -> dict[str, str]:
+    """Use distinct artwork for the system icon and transparent channel illustration."""
+    if folder is None:
+        root = files("ghostco.browser")
+        return {
+            key: "data:image/"
+            + mime
+            + ";base64,"
+            + base64.b64encode(root.joinpath(filename).read_bytes()).decode("ascii")
+            for key, filename, mime in [
+                ("system", "ghost-system.svg", "svg+xml"),
+                ("channel", "ghost-channel.png", "png"),
+            ]
+        }
     pair = {}
     for name in ("system", "channel"):
         path = folder / f"{name}.png"
-        if path.is_symlink() or path.stat().st_size > 1_000_000:
+        if path.is_symlink() or path.stat().st_size > 2_500_000:
             raise ValueError("画像の保存場所とサイズを確認してください。")
         raw = path.read_bytes()
         if (
@@ -29,13 +64,16 @@ def brand_assets(folder: Path | None) -> dict[str, str] | None:
             or not raw.endswith(b"\0\0\0\0IEND\xaeB`\x82")
         ):
             raise ValueError("画像は PNG で用意してください。")
+        _check_chunks(raw)
         w, h = struct.unpack(">II", raw[16:24])
         if not (
             128 <= w <= 4096
             and 64 <= h <= 4096
-            and (w == h if name == "system" else w * 174 == h * 900)
+            and (w == h if name == "system" else w == 3 * h or w * 174 == h * 900)
         ):
-            raise ValueError("アイコンは正方形、チャンネルは900対174の画像を用意してください。")
+            raise ValueError(
+                "アイコンは正方形、チャンネルは3対1または900対174の画像を用意してください。"
+            )
         pair[name] = "data:image/png;base64," + base64.b64encode(raw).decode()
     return pair
 

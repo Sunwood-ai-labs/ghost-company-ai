@@ -319,3 +319,67 @@ html[data-gc-palette=native] #global-header .gc-command:hover { background: #888
     #gc-workspace .gc-color-option { gap: 7px; padding-inline: 8px; }
     #gc-workspace .gc-sample { width: 30px; }
 }
+/* Keep the paper and lavender washes of the illustration over large areas.
+   Use its indigo outline as ink, not as the fill for the whole app. */
+html[data-gc-palette=pastel] {
+    --gc-paper: #fff8ef;
+    --gc-side: #f0ebff; --gc-side-rgb: 240,235,255;
+    --gc-top: #e5ddff; --gc-top-rgb: 229,221,255;
+    --gc-ink: #474a97; --gc-ink-rgb: 71,74,151;
+    --gc-text: #343563; --gc-border:#d8d5ec;
+    --gc-accent: #ffc9ac;
+}
+#gc-workspace [data-swatch=pastel] .gc-sample {
+    background: linear-gradient(110deg,#e7dcff 27%, #fff4df 27% 51%, #ffc9ac 51% 76%, #cdf3d9 76%);
+}
+@media screen and (forced-colors:none) {
+    html[data-gc-palette=pastel] :is(body, #root, #global-header) {
+        --sidebar-text: var(--gc-text) !important; --sidebar-text-rgb: 52,53,99 !important;
+        --sidebar-header-text: var(--gc-text) !important; --sidebar-header-text-rgb:52,53,99 !important;
+        --sidebar-unread-text: #37366b !important; --sidebar-unread-text-rgb:55,54,107 !important;
+        --sidebar-text-hover-bg: #e1daf9 !important; --sidebar-text-hover-bg-rgb:225,218,249 !important;
+        --sidebar-text-active-border: var(--gc-ink) !important;
+        --sidebar-text-active-color: var(--gc-text) !important;
+        --sidebar-text-active-color-rgb:52,53,99 !important;
+        --mention-bg: #ffcfb7 !important; --mention-color: var(--gc-text) !important;
+        --online-indicator: #298766 !important;
+    }
+    html[data-gc-palette=pastel] :is(#global-header, #navbar .navbar-header,
+            #sidebar-right #sbrSearchFormContainer:has(.gc-pocket),
+            #sidebar-right .sidebar-right-container:has(.gc-pocket)) {
+        background-color:#fef7ed; color:var(--gc-text); box-shadow:inset 0 -1px 0 var(--gc-border);
+    }
+    html[data-gc-palette=pastel] #global-header #searchFormContainer {
+        color:#45467a; background:#fff; border-color:#bab7d6;
+    }
+    html[data-gc-palette=pastel] :is(.gc-wordmark, .gc-bar .gc-command, .gc-pocket,
+            #global-header button[aria-haspopup], #global-header .icon) { color:var(--gc-text); }
+    html[data-gc-palette=pastel] #global-header .gc-command:hover,
+    html[data-gc-palette=pastel] #global-header #searchFormContainer:hover { background:#e7e1ff; }
+    html[data-gc-palette=pastel] #SidebarContainer .SidebarChannel .SidebarChannelLink {
+        color:var(--gc-text) !important;
+    }
+    html[data-gc-palette=pastel] #SidebarContainer .SidebarChannel.active {
+        background:#ffdcc5 !important; box-shadow: inset 4px 0 var(--gc-ink);
+    }
+    html[data-gc-palette=pastel] #SidebarContainer .SidebarChannel.active .SidebarChannelLink {
+        color:#303160 !important;
+    }
+    html[data-gc-palette=pastel] :is(#gc-workspace .gc-dialog-head, #ghostco-guide .gc-head) {
+        color:var(--gc-text); background: var(--gc-side);
+    }
+    html[data-gc-palette=pastel] :is(#gc-workspace button.gc-dismiss,#ghostco-guide button) {
+        color:var(--gc-text); border-color:#b4aed4; background:#fff9;
+    }
+    html[data-gc-palette=pastel] :is(#gc-workspace .gc-tab[aria-pressed=true],#gc-workspace .gc-primary,
+            #channelIntro .action-button:has(.gc-intro-link), .gc-private-open) {
+        background:#ccf2df; color:#254c48; border-color:#84bbab;
+    }
+    html[data-gc-palette=pastel] #gc-workspace .gc-color-option[aria-pressed=true] {
+        background:#fff3cf;
+    }
+    html[data-gc-palette=pastel] #channelIntro .action-button:has(.gc-intro-link):hover { background:#b2e6ce; }
+    html[data-gc-palette=pastel] :is(.gc-bar,.gc-dialog-head,.gc-tabs,.gc-head) button:focus-visible {
+        outline:3px solid var(--gc-ink); outline-offset:-3px;
+    }
+}

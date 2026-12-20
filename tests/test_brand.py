@@ -5,6 +5,7 @@ import io
 import struct
 import tarfile
 import zlib
+from importlib.resources import files
 
 import pytest
 
@@ -25,9 +26,21 @@ def png(w, h):
     )
 
 
-def test_brand_pair(tmp_path):
+def test_default_bundle_includes_both_illustrations():
+    with tarfile.open(fileobj=io.BytesIO(bundle()), mode="r:gz") as tar:
+        js = tar.extractfile(ID + "/webapp/dist/main.js").read()
+    system = files("ghostco.browser").joinpath("ghost-system.svg").read_bytes()
+    channel = files("ghostco.browser").joinpath("ghost-channel.png").read_bytes()
+    assert b"data:image/svg+xml;base64," + base64.b64encode(system) in js
+    assert b"data:image/png;base64," + base64.b64encode(channel) in js
+    width, height, depth, kind = struct.unpack(">IIBB", channel[16:26])
+    assert width == height * 3 and width >= 1800 and (depth, kind) == (8, 6)
+
+
+@pytest.mark.parametrize("size", [(900, 174), (900, 300)])
+def test_brand_pair(tmp_path, size):
     icon = png(128, 128)
-    cover = png(900, 174)
+    cover = png(*size)
     (tmp_path / "system.png").write_bytes(icon)
     (tmp_path / "channel.png").write_bytes(cover)
     data = bundle(brand_dir=tmp_path)
@@ -38,7 +51,15 @@ def test_brand_pair(tmp_path):
         assert str(tmp_path).encode() not in js
 
 
-@pytest.mark.parametrize("cover", [None, b"not a PNG", png(120, 120), png(900, 174)[:-6]])
+def corrupt_png():
+    data = bytearray(png(900, 174))
+    data[45] ^= 1
+    return bytes(data)
+
+
+@pytest.mark.parametrize(
+    "cover", [None, b"not a PNG", png(120, 120), png(900, 174)[:-6], corrupt_png()]
+)
 def test_invalid_cover_fails_before_output(tmp_path, cover):
     (tmp_path / "system.png").write_bytes(png(128, 128))
     if cover:
