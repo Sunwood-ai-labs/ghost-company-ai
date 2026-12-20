@@ -501,7 +501,7 @@ class Mattermost:
                     separators=(",", ":"),
                 ),
             )
-        if not props and not approval and re.search(r"![a-z]", message):
+        if not files and not approval and report is None and re.search(r"![a-z]", message):
             # Presentation only. The client separately checks the DM and bot author.
             props["ghostco_hints"] = "1"
         await self._deliver(channel, root, message, props)

@@ -105,7 +105,7 @@ test('ignore webhooks, edits, bot instructions, custom posts, and already format
         assert.equal(format('!approve 123',extra),'!approve 123');
     }
     assert.equal(format('!review 2',{},'another plugin'), 'another plugin');
-    for (const message of ['!other','利用料は !usage','`!usage`','> !usage','```\n!usage\n```','申請\n!approve abcd']) {
+    for (const message of ['!other','利用料は !usage-extra','`!usage`','> !usage','```\n!usage\n```','申請\n!approve abcd']) {
         assert.equal(format(message),message);
     }
 });
@@ -132,4 +132,19 @@ test('registered room forms keep original casing and Japanese spaces', () => {
         assert.equal(formatFor('!Dev テスト',type),'!Dev テスト');
         assert.equal(formatFor('!STATUS',type),'!STATUS');
     }
+});
+
+test('private bot hints can have a room origin but still require a matching reader and bot DM', () => {
+    const props={ghostco_root:'parent',ghostco_room:'o',ghostco_kind:'approval',ghostco_reader:'me'};
+    const text='実行条件を確認してください。\n!approve 1234abde\n!reject 1234abde';
+    assert.equal(hint(text,{props}), '実行条件を確認してください。\n**!approve 1234abde**\n**!reject 1234abde**');
+    assert.equal(hint(text,{props:{...props,ghostco_reader:'guest'}}),text);
+    assert.equal(hint(text,{props,channel_id:'room'}),text);
+    assert.equal(hint(text,{props,user_id:'guest'}),text);
+});
+test('an example shared by a colleague is styled without including the surrounding sentence', () => {
+    assert.equal(format('一覧は !members で確認'), '一覧は **!members** で確認');
+    assert.equal(format('See !review 2 for the difference.'),'See **!review 2** for the difference.');
+    for (const text of ['> !members', '手順は `!usage`', 'explain\n!help', 'https://example.org/!help', 'a!usage', '```\n!models\n```'])
+        assert.equal(format(text),text);
 });

@@ -16,7 +16,7 @@ _CASES = (
     ("!review 2", "!review 2", "!review 2"),
     ("!Dev　修正を相談", "!Dev　修正を相談", "!Dev　修正を相談"),
     ("!models set single local", "!models set single local", "!models set single local"),
-    ("一覧は !members で確認", "一覧は !members で確認", None),
+    ("一覧は !members で確認", "一覧は !members で確認", "!members"),
     ("!membersExtra", "!membersExtra", None),
     ("!unknown", "!unknown", None),
     ("`!usage`", "!usage", None),
@@ -54,7 +54,7 @@ async def _check(page, panel, pid, text, command):
     mark = body.locator("strong.gc-chat-command")
     await expect(mark).to_be_visible()
     await expect(mark).to_be_in_viewport(ratio=0.95)
-    require(await mark.text_content() == command == text)
+    require(await mark.text_content() == command and command in text)
     require(await body.evaluate("el => el.scrollWidth <= el.clientWidth + 1"))
     require(
         await mark.evaluate(
@@ -164,7 +164,7 @@ async def _run(mm, page, channel, output):
         await _capture(mm, page, output / "office-commands-desktop.png")
 
         replies = []
-        for source, text, command in _CASES:
+        for source, text, command in _CASES[:5]:
             reply = await mm.post(source, root=root, channel=channel)
             require(reply["channel_id"] == channel and reply["root_id"] == root)
             require(reply["message"] == source)
@@ -185,9 +185,15 @@ async def _run(mm, page, channel, output):
                 await control.click()
         for pid, text, command in replies:
             await _check(page, _THREAD, pid, text, command)
-        for pid, text, command in replies[:4]:
-            await _check(page, _THREAD, pid, text, command)
         await _capture(mm, page, output / "office-commands-desktop-thread.png")
+        # Keep the invalid input and code samples out of the user-facing capture.
+        for source, text, command in _CASES[5:]:
+            reply = await mm.post(source, root=root, channel=channel)
+            require(reply["channel_id"] == channel and reply["root_id"] == root)
+            require(reply["message"] == source)
+            await _check(page, _THREAD, reply["id"], text, command)
+        for pid, text, command in replies:
+            await _check(page, _THREAD, pid, text, command)
         await _style_changes(mm, page, root)
         for pid, text, _cmd in replies[:4]:
             require((await mm.api(f"/posts/{pid}"))["message"] == text)

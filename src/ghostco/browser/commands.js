@@ -65,7 +65,7 @@ function commandNote(node, text) {
 // Markdown under Mattermost control, including code quoted in a request.
 function postCommands(post, store) {
     if (!post || post.type || post.edit_at || post.delete_at || post.props?.from_webhook ||
-        post.props?.ghostco_root || typeof post.message !== "string" || !post.message.includes("!")) return [];
+        typeof post.message !== "string" || !post.message.includes("!")) return [];
     const e=store?.getState().entities;
     const channel=e?.channels?.channels?.[post.channel_id];
     const props=post.props || {};
@@ -80,7 +80,13 @@ function postCommands(post, store) {
         return commandHints(post.message);
     }
     const prefix=ghostCommand(post.message,channel?.type === "P" || channel?.type === "G");
-    if (!prefix) return [];
+    if (props.ghostco_root) return [];
+    if (!prefix) {
+        // A colleague may be explaining a command in a normal sentence.
+        // Keep quoted, linked, formatted and multiline examples untouched.
+        if (/[\r\n\v\f\u0085\u2028\u2029`*~<>\\[\]]|https?:|www\./i.test(post.message)) return [];
+        return commandHints(post.message);
+    }
     const rich=/[`*~@<>\\[\]]|(?:\w+:\/\/|www\.)|(?:^|\s)_[^\n]*_/i.test(post.message);
     return [{start:0,value:rich ? prefix : post.message.trimEnd()}];
 }
@@ -100,7 +106,7 @@ function formatGhostCommand(post, message, store) {
 
 // The host owns the text nodes. Add only a class, and only to a matching
 // strong in this post. Never wrap controls or replace the site's clipboard.
-function GhostCommandMarker({postId, tokens}) {
+function GhostCommandMarker({postId, tokens, privateReport}) {
     const marker=window.React.useRef(null);
     window.React.useLayoutEffect(() => {
         const body=marker.current?.parentElement?.querySelector(".post-message__text");
@@ -127,5 +133,7 @@ function GhostCommandMarker({postId, tokens}) {
         watch.observe(body,{childList:true,subtree:true});
         return () => { watch.disconnect(); clear(); };
     },[postId,tokens]);
-    return window.React.createElement("span",{hidden:true,ref:marker});
+    return window.React.createElement("span",{
+        hidden:true, ref:marker, className:privateReport ? "gc-private-marker" : undefined,
+    });
 }
