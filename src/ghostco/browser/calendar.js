@@ -160,7 +160,17 @@ function openPlanner(options, initial) {
             const weekdays=en?["M","T","W","T","F","S","S"]:["月","火","水","木","金","土","日"];
             for(const d of weekdays) put(grid,"small",d);
             for(const d of days) {
-                const date=button(grid,String(+d.slice(8)),()=>pick(d),"date");
+                const date=button(grid,String(+d.slice(8)),()=>{
+                    pick(d);
+                    // Redrawing replaces the focused button. Keep the chosen date
+                    // keyboard-accessible and reveal its first plan on short screens.
+                    const selected=shell.querySelector(".gc-date-grid [aria-pressed=true]");
+                    selected?.focus({preventScroll:true});
+                    const first=shell.querySelector(".gc-plan-row");
+                    if (first && first.getBoundingClientRect().bottom > work.getBoundingClientRect().bottom - 8) {
+                        first.scrollIntoView({block:"nearest",behavior:"instant"});
+                    }
+                },"date");
                 date.dataset.day=d;
                 if(d<"1900-01-01" || d>"2100-12-31") date.disabled=true;
                 if (mode==="month"&& d.slice(0,7)!==day.slice(0,7)) date.classList.add("gc-adjacent");

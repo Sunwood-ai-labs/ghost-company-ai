@@ -546,7 +546,18 @@ async def _plans(page, mm, path, dialog, guest):
         await check_width()
     chosen = planner.locator(f'[data-day="{plan["start"][:10]}"]')
     await chosen.click(timeout=3000)
-    await button("details").filter(has_text=title).wait_for(timeout=3000)
+    selected_plan = button("details").filter(has_text=title)
+    await selected_plan.wait_for(timeout=3000)
+    if not await selected_plan.evaluate("""row => {
+        const card=row.getBoundingClientRect();
+        const panel=row.closest("dialog");
+        const bottom=Math.min(panel.getBoundingClientRect().bottom, innerHeight);
+        const top=panel.querySelector(".gc-tabs").getBoundingClientRect().bottom;
+        return card.top >= top && card.bottom <= bottom + 1;
+    }"""):
+        raise _Failure("office_plan_clipped_after_selection")
+    if not await chosen.evaluate("el => el === document.activeElement"):
+        raise _Failure("office_plan_date_focus")
     await check_width()
     await _shot(page, mm, path.with_stem(path.stem + "-calendar"))
     if not mobile:

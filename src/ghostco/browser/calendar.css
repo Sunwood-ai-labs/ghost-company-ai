@@ -45,6 +45,15 @@
 #gc-workspace .gc-planner .gc-primary {background:#cef3e2;color:#234e47;border-color:#79bc9f;}
 #gc-workspace .gc-planner [data-action=confirm-cancel] {color:#803e2f;background:#ffebe1;}
 @media(max-width:480px) {
+    /* Calendar is already named by the active view button. Leave the heading
+       available to assistive technology without repeating the label visually. */
+    #gc-workspace:has(.gc-date-grid) {max-height:calc(100dvh - 24px);}
+    #gc-workspace .gc-planner:has(.gc-date-grid) > h3 {
+        position:absolute; width:1px; height:1px; margin:0; overflow:hidden; clip-path:inset(50%);
+    }
+    #gc-workspace .gc-planner .gc-date-grid + h4 {margin-top:10px;}
+    #gc-workspace .gc-plan-row {scroll-margin-bottom:10px;}
+    #gc-workspace .gc-planner .gc-plan-tools {margin-block:6px;}
     #gc-workspace .gc-plan-nav {grid-template-columns:1.2fr 1fr .9fr; gap:4px;}
     #gc-workspace .gc-date-grid {gap:0;}
     #gc-workspace .gc-plan-form {column-gap:8px;}
