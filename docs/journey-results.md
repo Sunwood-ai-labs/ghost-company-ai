@@ -4,6 +4,14 @@
 
 一つのケースで指定した操作と結果を確認してから、その行を完了とします。ジョブ全体が失敗していても、成功した操作と失敗した操作を分けて記録します。使い捨ての Mattermost 10.11 と Chrome を使い、検証者が同じ手順で再現できるようにしています。参加者の感想、実端末の通知、外部モデルの性能の評価は含みません。
 
+シナリオと課題は次の組み合わせで確認できます。
+
+- [真奈・社長](personas/ceo.md) · [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41)
+- [ハル・新入社員](personas/newcomer.md) · [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42)
+- [遥・開発責任者](personas/lead.md) · [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43)
+- [奏・運用担当](personas/ops.md) · [#44](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/44)
+- [葵・キーボード利用者](personas/access.md) · [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45)
+
 | ケース | 結果の根拠 | 実際に確認した内容 |
 | --- | --- | --- |
 | CE-01〜03 | [初回の社長の操作](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50619026613/job/156192217991) | 390×844。本人が開発と検査を別々に許可し、複数指名をやり直し、別スレッドへの誤送信と前の承認の再利用を拒否した。モデルの提案は固定、実行はDocker。 |
