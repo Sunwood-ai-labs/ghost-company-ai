@@ -84,5 +84,13 @@
   },
   "v0.1.12": {
     "no_ui": "Only the disposable test client, workflows, verification tools and documentation changed. The product interface is unchanged."
+  },
+  "v0.1.13": {
+    "run": 50607540517,
+    "images": {
+      "assets/screens/v0.1.13/desktop.png": "e8304c5aa497e2a4c4b155a0f02953a1e252e8ee021abe8e610f0778bf591347",
+      "assets/screens/v0.1.13/advice.png": "d61601bc4304fbe82780db1cef6230bbe106faf09b4feef0229d3e37d958b990",
+      "assets/screens/v0.1.13/usage.png": "783d279085166394b2c0341fb5a3cd900a89d7a37482a446dca05fe3fd510297"
+    }
   }
 }
