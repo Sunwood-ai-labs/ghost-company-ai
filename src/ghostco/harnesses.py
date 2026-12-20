@@ -11,7 +11,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import glm_api, opencode
+from . import glm_api, ollama_identity, opencode
 from .config import _path
 from .model import Agent, Model, ModelConfig, ModelError
 from .names import DEFAULT_NAMES, Names
@@ -32,7 +32,10 @@ class External(Agent):
         provider, _, name = self.target.partition("/")
         try:
             async with asyncio.timeout(90):
-                if provider == "opencode":
+                if provider == "opencode-local":
+                    payload = await opencode.complete(self.target, messages, properties=properties)
+                    expected = self.target
+                elif provider == "opencode":
                     payload = await opencode.complete(self.target, messages)
                     expected = self.target
                 elif provider == "claude-glm":
@@ -89,7 +92,7 @@ def _validate(spec):
             not isinstance(name, str)
             or not _ALIAS.fullmatch(name)
             or not isinstance(target, str)
-            or len(target) > 110
+            or len(target) > (111 if target.startswith("opencode-local/") else 110)
             or not (target == "setup" or _GLM.fullmatch(target) or opencode.valid_name(target))
         ):
             raise ValueError(_INVALID)
@@ -169,7 +172,12 @@ def _prerequisites(target):
         if not re.fullmatch(r"[!-~]+", os.getenv(key, "")):
             return "  [認証未設定 / Missing credentials]"
     try:
-        if provider == "opencode":
+        if provider == "opencode-local":
+            try:
+                ollama_identity.origin()
+            except ValueError:
+                return "  [ローカル接続未設定 / Local server not configured]"
+        if provider in ("opencode", "opencode-local"):
             opencode._binary()
         elif provider == "claude-glm":
             from . import claude_glm

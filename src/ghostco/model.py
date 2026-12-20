@@ -16,6 +16,23 @@ import httpx
 from .usage import capture_tokens
 
 
+def structured_output(properties: dict) -> dict:
+    """Constrain local model replies to the same fields through either client."""
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "proposal",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": properties,
+                "required": list(properties),
+            },
+        },
+    }
+
+
 class ModelError(RuntimeError):
     pass
 
@@ -299,19 +316,7 @@ class Model(Agent):
         }
         if urlsplit(config.base_url).hostname in {"127.0.0.1", "::1", "localhost"}:
             data["temperature"] = 0
-            data["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "proposal",
-                    "strict": True,
-                    "schema": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "properties": properties,
-                        "required": list(properties),
-                    },
-                },
-            }
+            data["response_format"] = structured_output(properties)
         async with httpx.AsyncClient(
             timeout=90, trust_env=False, transport=self.transport
         ) as client:

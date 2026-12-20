@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import os
 import re
@@ -277,7 +278,7 @@ def verify_receipt(state: Path) -> None:
             raise Failure("expected exactly one completed host execution")
 
 
-async def main() -> None:
+async def main(*, local_employee: bool = False) -> None:
     cli = shutil.which("ghostco")
     if sys.platform != "linux" or not cli:
         raise Failure("requires Linux and installed ghostco on PATH")
@@ -301,6 +302,13 @@ async def main() -> None:
             count = completions(cid)
             if count < 6 or count != check.calls:
                 raise Failure(f"found {count} successful chat requests, expected at least six")
+            if local_employee:
+                from tools.lab_local_employee import exercise as run_employee
+
+                phase("switch to a local employee in Mattermost")
+                await run_employee(mm, Path(folder).resolve() / "local-employee", base, MODEL)
+                if completions(cid) != count + 1:
+                    raise Failure("local employee did not use exactly one additional completion")
             phase("cleanup")
     print(
         f"PASS {MODEL} chat_requests={count} preapproval_entries=0 exact_code=true "
@@ -315,7 +323,8 @@ def diagnostic(error: Exception) -> str:
     frames = " ".join(
         f"{Path(f.filename).stem}.{f.name}:{f.lineno}"
         for f in traceback.extract_tb(error.__traceback__)
-        if Path(f.filename).name in {"lab_inference.py", "lab_mattermost.py", "acceptance.py"}
+        if Path(f.filename).name
+        in {"lab_inference.py", "lab_mattermost.py", "acceptance.py", "lab_local_employee.py"}
     )
     status = (
         f" HTTP {error.response.status_code}" if isinstance(error, httpx.HTTPStatusError) else ""
@@ -325,7 +334,13 @@ def diagnostic(error: Exception) -> str:
 
 if __name__ == "__main__":
     try:
-        asyncio.run(main())
+        parser = argparse.ArgumentParser(description=__doc__)
+        parser.add_argument(
+            "--local-employee",
+            action="store_true",
+            help="Also switch to native OpenCode in the owner DM",
+        )
+        asyncio.run(main(local_employee=parser.parse_args().local_employee))
     except Exception as exc:  # noqa: BLE001 - redact at CLI boundary
         print("FAIL", diagnostic(exc), file=sys.stderr)
         sys.exit(1)

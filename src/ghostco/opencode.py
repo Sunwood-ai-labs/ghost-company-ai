@@ -16,7 +16,9 @@ from pathlib import Path
 
 import httpx
 
+from . import ollama_identity
 from .free_catalog import available
+from .model import structured_output
 
 _MAX_OUTPUT = 4 * 1024 * 1024
 _NAME = re.compile(r"opencode/[A-Za-z0-9][A-Za-z0-9._:+-]{0,95}")
@@ -24,7 +26,38 @@ _SID = re.compile(r"ses_[A-Za-z0-9_-]{6,100}")
 
 
 def valid_name(value: str) -> bool:
-    return bool(_NAME.fullmatch(value))
+    return isinstance(value, str) and (
+        bool(_NAME.fullmatch(value))
+        or (value.startswith("opencode-local/") and ollama_identity.valid(value.split("/", 1)[1]))
+    )
+
+
+def _provider(target: str) -> str:
+    if not valid_name(target):
+        raise ValueError("Invalid OpenCode model")
+    return "ghostco-local" if target.startswith("opencode-local/") else "opencode"
+
+
+def _local_provider(model: str, properties: dict | None) -> dict:
+    """Register exactly one explicit local tag. Never add a hosted failover."""
+    name = model.split("/", 1)[1]
+    return {
+        "npm": "@ai-sdk/openai-compatible",
+        "options": {"baseURL": ollama_identity.origin() + "/v1", "apiKey": "ollama"},
+        "models": {
+            name: {
+                "name": name,
+                "options": {
+                    "temperature": 0,
+                    "response_format": structured_output(properties)
+                    if properties
+                    else {"type": "json_object"},
+                },
+                "limit": {"context": 32768, "output": 4096},
+                "cost": {"input": 0, "output": 0},
+            }
+        },
+    }
 
 
 def _binary() -> Path:
@@ -39,7 +72,12 @@ def _binary() -> Path:
     return exe.resolve(strict=True)
 
 
-def environment(directory: Path, model: str) -> dict[str, str]:
+def environment(directory: Path, model: str, *, properties: dict | None = None) -> dict[str, str]:
+    provider = _provider(model) if model else "opencode"
+    extra = {}
+    if provider == "ghostco-local":
+        extra = {"provider": {provider: _local_provider(model, properties)}}
+        model = provider + "/" + model.split("/", 1)[1]
     # An allowlist avoids leaking bot credentials, service keys or injected launch options.
     env = {
         k: os.environ[k]
@@ -80,7 +118,8 @@ def environment(directory: Path, model: str) -> dict[str, str]:
             "OPENCODE_DISABLE_EXTERNAL_SKILLS": "1",
             "OPENCODE_CONFIG_CONTENT": json.dumps(
                 {
-                    "enabled_providers": ["opencode"],
+                    "enabled_providers": [provider],
+                    **extra,
                     "share": "disabled",
                     "autoupdate": False,
                     "permission": {"*": "deny"},
@@ -92,7 +131,10 @@ def environment(directory: Path, model: str) -> dict[str, str]:
                             "description": "Text response only",
                             "prompt": "Only return the requested JSON object. Never use tools, external sources or files.",
                             "permission": {"*": "deny"},
-                            "steps": 1,
+                            # On the last step OpenCode appends an assistant prefill.
+                            # Local structured decoding must start from the user turn.
+                            # No tools are available and the receipt allows one answer.
+                            "steps": 2 if provider == "ghostco-local" else 1,
                         }
                     },
                     **({"model": model, "small_model": model} if model else {}),
@@ -101,6 +143,8 @@ def environment(directory: Path, model: str) -> dict[str, str]:
             ),
         }
     )
+    if provider == "ghostco-local":
+        env["OPENCODE_DISABLE_MODELS_FETCH"] = "1"
     return env
 
 
@@ -177,7 +221,7 @@ def unpack(receipt: object, session_id: str, model: str) -> dict:
         ):
             raise ValueError
         for who in (request["model"], response):
-            if who["providerID"] != "opencode" or "opencode/" + who["modelID"] != model:
+            if who["providerID"] != _provider(model) or who["modelID"] != model.split("/", 1)[1]:
                 raise ValueError
         texts = []
         for part in item["parts"]:
@@ -288,7 +332,7 @@ async def _turn(client, model, prompt):
     base = f"/session/{sid}"
     request = {
         "agent": "ghostco",
-        "model": {"providerID": "opencode", "modelID": model.split("/", 1)[1]},
+        "model": {"providerID": _provider(model), "modelID": model.split("/", 1)[1]},
         "parts": [{"type": "text", "text": prompt}],
     }
     async with client.stream("GET", "/event") as stream:
@@ -373,14 +417,18 @@ async def catalog() -> tuple[str, ...]:
         return await _catalog(root, environment(root, ""))
 
 
-async def complete(model: str, messages: list[dict[str, str]]) -> dict:
-    if not _NAME.fullmatch(model):
-        raise ValueError("Invalid OpenCode model")
+async def complete(
+    model: str, messages: list[dict[str, str]], *, properties: dict | None = None
+) -> dict:
+    local = _provider(model) == "ghostco-local"
+    name = model.split("/", 1)[1]
     with tempfile.TemporaryDirectory(prefix="ghostco-agent-") as directory:
         root = Path(directory)
-        env = environment(root, model)
+        env = environment(root, model, properties=properties) if local else environment(root, model)
         async with asyncio.timeout(90):
-            if model not in await _catalog(root, env):
+            if local:
+                digest = await ollama_identity.fingerprint(name)
+            elif model not in await _catalog(root, env):
                 raise ValueError("No matching zero-priced OpenCode entry")
             prompt = (
                 "Return exactly one JSON object. Read the following conversation in role order. "
@@ -390,4 +438,7 @@ async def complete(model: str, messages: list[dict[str, str]]) -> dict:
             ).encode()
             if len(prompt) > 256000:
                 raise ValueError("Input too long")
-            return await _serve(root, env, model, prompt.decode())
+            result = await _serve(root, env, model, prompt.decode())
+            if local and digest != await ollama_identity.fingerprint(name):
+                raise ValueError("Local model revision changed during the request")
+            return result

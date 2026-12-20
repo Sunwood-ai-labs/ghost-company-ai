@@ -138,7 +138,22 @@ jobs:
           timeout -k 10s 330s python -B -m tools.lab_dm_only
           GHOSTCO_BROWSER_CHANNEL=chrome timeout -k 5s 180s python -B -m tools.lab_accounts
       - if: matrix.suite == 'inference'
-        run: python -m tools.lab_inference
+        name: Verify the pinned OpenCode client and its local request
+        run: |
+          archive="$RUNNER_TEMP/opencode-linux-x64-1.18.3.tgz"
+          bin="$RUNNER_TEMP/ghostco-opencode"
+          curl --fail --silent --show-error --max-time 100 --max-filesize 100000000 \
+            https://registry.npmjs.org/opencode-linux-x64/-/opencode-linux-x64-1.18.3.tgz -o "$archive"
+          test "$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = \
+            'p+19dSTf3pWL3+Rh/Ym94DvS9mNxNG94HJnR5oMCDhQvgimdT5tSdoK4ETtk4XOoCKz3OcTQDPHTdYKcJg32KQ=='
+          tar -xOzf "$archive" package/bin/opencode > "$bin"
+          chmod 700 "$bin"
+          export GHOSTCO_OPENCODE_BIN="$bin"
+          test "$(timeout 15s "$bin" --version)" = "1.18.3"
+          timeout -k 5s 70s python -B -m tools.lab_runtime_clients --runtime local
+          echo "GHOSTCO_OPENCODE_BIN=$bin" >> "$GITHUB_ENV"
+      - if: matrix.suite == 'inference'
+        run: python -m tools.lab_inference --local-employee
       - if: matrix.suite == 'team'
         run: GHOSTCO_BROWSER_CHANNEL=chrome python -B -m tools.lab_team
       - if: matrix.suite == 'natural'
