@@ -4,6 +4,8 @@
 
 Keep chat short. Put the authoritative copy of team documents in the room’s drive and mention the project, filename and version in chat. Keep execution code, conditions, results, diffs and acceptance records in the configured owner’s DM with the dedicated bot. Never copy them or approval codes into a shared room. A folder name cannot restrict access.
 
+To ask about a document, open a saved version in the registered room and choose **Discuss this version**. Add a question to the draft, check the employee names and send it yourself. The selected version goes to those employees’ AI models, even if a newer one exists. Use a UTF-8 `.txt`, `.md` or `.csv` file of at most 12,288 bytes. The button is unavailable in DMs. See the [room guide](office.md).
+
 ## Install or upgrade
 
 Mattermost 10.11.0 or later must run on **Linux amd64**. The archive below targets neither ARM64 nor Windows or macOS. Use a Python 3.11+ virtual environment, Go 1.24.3+ and a POSIX shell at the repository root. Back up the existing installation first. Build both components from the same checkout and choose an unused archive name.

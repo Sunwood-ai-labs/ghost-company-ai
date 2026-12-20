@@ -6,11 +6,11 @@ If you started a job in a registered room, check the ticket next to **Open lates
 
 ## Pick a person or request work
 
-With three verified employee bots, send `!ask @takumi What can you help with?` as a new post in the registered room. Replace `takumi` with the configured bot username. Only the named bot replies with a fixed guide. To start work, send a separate request such as `@all Check the timeout setting and propose a fix`. Other room members cannot approve or start jobs. See [room setup](office.md) and [targeted replies](targeted-replies.md).
+With three verified employee bots, send `!ask @takumi What can you help with?` as a new post in the registered room. Replace `takumi` with the configured bot username. Only the named bot replies with a fixed guide. For a real discussion, send `@team discuss What might slow down this release?` in the room. Each configured employee answers without starting a job that executes code. To start work, send a separate request such as `@all Check the timeout setting and propose a fix`. Other room members cannot approve or start jobs. See [room setup](office.md) and [targeted replies](targeted-replies.md).
 
 ## Ask for independent opinions
 
-Send `!consult What should we verify before this release?` as a new top-level message in your direct conversation with Rin. Two or three assigned roles receive the question separately. Each gets one model call and no previous answers, chat history, browser access or execution tools. The reply identifies each role, its model and an output reference. A disagreement stays visible. Use `!stop` in that thread to cancel.
+Send `!consult What should we verify before this release?` as a new top-level message in your direct conversation with Rin. Two or three assigned roles receive the question separately. Each gets one model call and no previous answers, chat history, browser access or execution tools. Open **報告.txt** from the reply to see each role, its model and an output reference. A disagreement stays visible. Use `!stop` in that thread to cancel.
 
 The default uses the registered model for all three roles. The administrator can select different models available at that endpoint in [the consultation settings](delegation.md). Each request consumes model calls, including calls cancelled after dispatch. Reply `!usage` in the original thread to compare counts, input and output tokens, and [estimated costs](usage.md). An unknown price is never reported as zero.
 
