@@ -9,6 +9,10 @@ from tools.check_gallery import png_size
 
 RUNS = "https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/"
 LINK = re.compile(r"\[!\[([^][\n]*)\]\(\.\./\.\./([^()\s]+)\)\]\(\.\./\.\./\2\)")
+PORTRAIT = re.compile(
+    r'<a href="\.\./\.\./(?P<path>[^"\s]+)"><img alt="(?P<alt>[^"\n]+)" '
+    r'src="\.\./\.\./(?P=path)" width="340"></a>'
+)
 
 
 def unique(pairs):
@@ -41,9 +45,13 @@ def check_note(tag, body, entry):
         body,
         flags=re.MULTILINE | re.DOTALL,
     )
+    # Linked HTML thumbnails wrap on GitHub. Normalize them for the same checks as Markdown.
+    body = PORTRAIT.sub(lambda m: f"[![{m['alt']}](../../{m['path']})](../../{m['path']})", body)
+    if re.search(r"(?m)^[ \t]*\|[^\n]*!\[", body):
+        errors.append("keep screenshots outside tables so they can wrap on narrow screens")
     visible = LINK.sub("", body)
     if re.search(r"!\[|<img\b", visible, re.IGNORECASE):
-        errors.append("use a Markdown screenshot linked to the same full-size file")
+        errors.append("link the screenshot to the same full-size file using the documented format")
     links = list(LINK.finditer(body))
     if not isinstance(entry, dict):
         return errors + ["expected a release object"]

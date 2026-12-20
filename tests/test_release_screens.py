@@ -59,6 +59,25 @@ class ReleaseScreens(unittest.TestCase):
         entry = {"run": 123, "images": {FILE: HASH, other: hashlib.sha256(different).hexdigest()}}
         self.assertEqual(self.errors(BODY + IMAGE.replace(FILE, other), entry), [])
 
+    def test_linked_portraits_can_wrap(self):
+        portrait = (
+            f'<a href="../../{FILE}"><img alt="Private room" src="../../{FILE}" width="340"></a>'
+        )
+        self.assertEqual(self.errors(BODY.replace(IMAGE, portrait)), [])
+        for wrong in (
+            portrait.replace(FILE, "wrong.png", 1),
+            portrait.replace(' width="340"', ""),
+            portrait.replace("340", "121"),
+            portrait.replace("Private room", ""),
+            portrait.replace("Private room", "個人用"),
+        ):
+            with self.subTest(wrong=wrong):
+                self.assertTrue(self.errors(BODY.replace(IMAGE, wrong)))
+
+    def test_screenshots_cannot_be_squeezed_into_table_cells(self):
+        table = "| Portrait |\n| :----: |\n| " + IMAGE + " |"
+        self.assertTrue(self.errors(BODY.replace(IMAGE, table)))
+
     def test_no_ui(self):
         reason = {"no_ui": "Only the build configuration changed."}
         self.png.unlink()

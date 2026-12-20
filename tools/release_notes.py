@@ -25,6 +25,8 @@ def publication(root: Path, tag: str, run: int, art_commit: str | None = None) -
     cover = cover.replace("](../../assets/", f"]({base}")
     # The image and its full-resolution link must use the same immutable tree.
     body = body.replace("](../../assets/screens/", f"]({base}screens/")
+    for attribute in ("src", "href"):
+        body = body.replace(f'{attribute}="../../assets/screens/', f'{attribute}="{base}screens/')
     link = f"[Ubuntu integration tests](https://github.com/{PROJECT}/actions/runs/{run})"
     return heading.removeprefix("# "), f"{cover}\n\n{body}\n\n{link}"
 
