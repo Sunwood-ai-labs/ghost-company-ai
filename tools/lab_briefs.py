@@ -110,6 +110,14 @@ async def _ordinary(page, mm, post, output):
     await _capture(mm, page, output / "office-brief-answer-en.png")
 
 
+async def _seek_reverse(page, target):
+    for _ in range(40):
+        await page.keyboard.press("Shift+Tab")
+        if await target.evaluate("e => e.matches(':focus')", timeout=1500):
+            return
+    raise AssertionError("code demo is unreachable by keyboard")
+
+
 async def _keyboard(mm, page, output):
     # Exercise a real member's mixed post. Never turn execution records into examples.
     lines = ["  column " + "x" * 140, "", *(f"    row {i:02d}" for i in range(26))]
@@ -132,15 +140,47 @@ async def _keyboard(mm, page, output):
     await expect(region).to_have_count(1)
     await expect(region).to_have_accessible_name(re.compile("Code block|コードブロック"))
     require(await region.text_content() == code)
-    # Start one Tab stop beyond the region and enter it using the keyboard.
+    # Wait for the permalink jump and lazy diagram layout before measuring focus.
+    await walkthrough(page)
+    await page.evaluate("document.fonts.ready.then(() => true)")
+    await article.frame_locator("iframe").locator("svg").first.wait_for(timeout=11500)
+    more = article.locator(
+        "xpath=ancestor::*[contains(@class,'post-message--collapsed')][1]"
+    ).locator("#showMoreButton")
     toggle = article.locator("figure button")
-    await toggle.focus()
-    await page.keyboard.press("Shift+Tab")
+    await page.evaluate("""() => {
+        window.gcFocusTrace = [];
+        document.addEventListener('focusin', e => {
+            const tag = e.target.tagName;
+            const role = e.target.matches('.gc-rich > pre') ? 'source' :
+                e.target.matches('.gc-figure button') ? 'toggle' :
+                e.target.closest('.gc-rich') ? 'article' : 'other';
+            if (window.gcFocusTrace.length < 90) window.gcFocusTrace.push([tag, role]);
+        });
+    }""")
+    try:
+        if await more.is_visible():
+            await _seek_reverse(page, more)
+            await page.keyboard.press("Enter")
+            await more.wait_for(state="hidden", timeout=2500)
+        await _seek_reverse(page, toggle)
+        await expect(toggle).to_be_focused()
+        await page.keyboard.press("Shift+Tab")
+    finally:
+        trace = await page.evaluate("window.gcFocusTrace.slice(-9)")
+        print(f"Keyboard focus order (tag, role) {trace}", flush=True)
     await expect(region).to_be_focused()
     require(
         await region.evaluate("""el => el.matches(':focus-visible') &&
         getComputedStyle(el).outlineStyle !== 'none' &&
         el.scrollWidth > el.clientWidth && el.scrollHeight > el.clientHeight""")
+    )
+    require(
+        await region.evaluate("""el => {
+        const box=el.getBoundingClientRect();
+        return el.matches(':focus-visible') && box.bottom>0 && box.top<innerHeight &&
+            el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+    }""")
     )
     await page.keyboard.press("ArrowRight")
     await page.keyboard.press("ArrowDown")
