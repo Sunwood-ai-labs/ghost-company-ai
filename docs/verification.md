@@ -2,7 +2,9 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
-## 3担当の指名と承認
+## v0.3.0 の指名と承認
+
+[実際の画面と使い方](guides/v0.3.0.md) · [同一コミットの全ジョブは公開ノート末尾の検査記録から確認できます](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.3.0)
 
 | 記録 | 観測結果 |
 | --- | --- |
