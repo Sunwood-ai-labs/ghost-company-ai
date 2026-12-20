@@ -126,7 +126,12 @@ function registerRich(registry, store, frameUrl) {
         const p = e.posts.posts[postId];
         if (!p || p.type || p.edit_at || p.delete_at || p.props?.from_webhook || typeof p.message !== "string") return null;
         const answer = reportForPost(e, p);
-        if (!answer && (!e.users.profiles[p.user_id] || e.users.profiles[p.user_id].is_bot ||
+        const author = e.users.profiles[p.user_id];
+        const uid = e.users.currentUserId;
+        const dm = e.channels.channels[p.channel_id];
+        const ownAnswer = p.props?.ghostco_kind === "answer" && p.props.ghostco_reader === uid &&
+            p.root_id && dm?.type === "D" && !dm.delete_at && dm.name === [uid,p.user_id].sort().join("__");
+        if (!answer && (!author || (author.is_bot && !ownAnswer) ||
             !/^```(?:mermaid|sysml)\r?$/m.test(p.message) || /!(?:approve|reject)\b/i.test(p.message))) return null;
         const text = answer || p.message;
         const lang = ghostLanguage();

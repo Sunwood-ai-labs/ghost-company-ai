@@ -67,17 +67,15 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(msg, Post(key, CHANNEL, ROOT, "依頼"))
             self.assertEqual(msg.is_root, key == ROOT)
         await self.mm.send(CHANNEL, ROOT, "答え")
-        self.assertEqual(
-            self.sent, [{"channel_id": CHANNEL, "root_id": ROOT, "message": "```\n答え\n```"}]
-        )
+        self.assertEqual(self.sent, [{"channel_id": CHANNEL, "root_id": ROOT, "message": "答え"}])
 
     async def test_rich_report_preserves_fallback_and_never_formats_votes(self):
         report = "# 観測\n**確認**\n```mermaid\ngraph LR\nA-->B\n```"
         text = "DONE　J-" + "1" * 32 + "\nDev　" + report
         await self.mm.send(CHANNEL, ROOT, text, report=report)
-        self.assertEqual(self.sent[-1]["message"], format_message(text))
+        self.assertEqual(self.sent[-1]["message"], report)
         self.assertEqual(
-            self.sent[-1]["props"], {"ghostco_report": report, "ghostco_reader": OWNER}
+            self.sent[-1]["props"], {"ghostco_kind": "answer", "ghostco_reader": OWNER}
         )
         await self.mm.send(CHANNEL, ROOT, "承認待ち\n!approve 12345678", approval=True)
         self.assertNotIn("props", self.sent[-1])
@@ -177,7 +175,12 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
 
     def test_format(self):
         self.assertIn("省略", format_message("a" * 11001))
-        self.assertEqual(format_message("``` @all https://example.test").count("```"), 2)
+        self.assertEqual(
+            format_message("``` @all https://example.test"), "｀｀｀ ＠all https：//example.test"
+        )
+        self.assertNotIn("](", format_message("![out](/x) [internal](//example.test)"))
+        self.assertNotIn("www.", format_message("www.example.test"))
+        self.assertEqual(format_message("一つ目\n二つ目"), "一つ目\n二つ目")
         source = "` @all https://example.test \\u0040"
         encoded = approval_code(source)
         self.assertEqual(json.loads(encoded), source)

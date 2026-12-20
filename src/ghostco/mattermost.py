@@ -55,12 +55,28 @@ def approval_code(code: str) -> str:
 
 
 def format_message(text: str, *, approval: bool = False) -> str:
-    """Fence plain text. Check the entire assembled approval before queuing it."""
+    """Send prose without a code wrapper. Never start a mention or embed a link."""
     if len(text) > _LIMIT:
         if approval:
             raise ValueError("承認依頼が表示上限を超えています")
         text = text[:_LIMIT] + "\n（以降省略）"
-    return "```\n" + re.sub(r"(?i)\bwww\.", "www．", text.translate(_DISPLAY)) + "\n```"
+    return _prose(text)
+
+
+def _prose(text: str, *, examples=False) -> str:
+    # Only a closed, explicitly labelled code example can start a fence.
+    value = re.sub(r"(?i)\bwww\.", "www．", text.translate(_DISPLAY))
+    value = re.sub(r"\](?=\s*[\[(：])", "］", value)
+    value = value.replace("<", "＜").replace("~~~", "～～～")
+    if examples:
+
+        def block(match):
+            return "```" + match[1] + "\n" + match[2].replace("：", ":") + "\n```"
+
+        value = re.sub(
+            r"(?m)^｀｀｀([A-Za-z][\w+-]{0,18})\r?\n([^｀]+?)\r?\n｀｀｀[ \t]*$", block, value
+        )
+    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -390,14 +406,18 @@ class Mattermost:
                 or re.search(r"!(?:approve|reject)\b", report, re.IGNORECASE)
             ):
                 raise ValueError("通常の回答だけを整形できます。")
-            props = {"ghostco_reader": self._owner, "ghostco_report": report}
+            props = {"ghostco_reader": self._owner, "ghostco_kind": "answer"}
         if origin is not None:
             room, parent = origin
             if room not in self._rooms or not _id(parent) or (channel, root) not in self._topics:
                 raise ValueError("専用DMと依頼元を確認してください。")
             # Only the owner's private replies carry the exact public origin.
             props = {"ghostco_room": room, "ghostco_root": parent}
-        message = format_message(text, approval=approval)
+        message = (
+            _prose(report, examples=True)
+            if report is not None
+            else format_message(text, approval=approval)
+        )
         await self._login()
         if not await self._dm(channel) or not await self._root(
             channel, root, bot=(channel, root) in self._topics

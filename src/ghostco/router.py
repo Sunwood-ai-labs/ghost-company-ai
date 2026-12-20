@@ -461,10 +461,16 @@ class Run:
                 if self.assignment:
                     await self.guard_room()
                     await self.router.connect_topic(self.scope, self.assignment)
-                await self.say(
-                    f"受付　{self.case_id} / J-{self.job_id}　{self.router.names.label('Coordinator')}\n!status で経過を確認できます。",
-                    "received",
-                )
+                # One answer is sufficient for an ordinary owner question.
+                if (
+                    self.assignment
+                    or self.router.team
+                    or not isinstance(self.router.transport, Mattermost)
+                ):
+                    await self.say(
+                        f"受付　{self.case_id} / J-{self.job_id}　{self.router.names.label('Coordinator')}\n!status で経過を確認できます。",
+                        "received",
+                    )
                 state, report = await self.work(conversation, text)
         except asyncio.CancelledError:
             raise
