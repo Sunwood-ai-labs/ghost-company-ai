@@ -29,12 +29,13 @@
     !memory list research
     !memory show research ID
     !memory allow research ID
+    !memory draft research ID
     !memory revoke research ID
     !memory delete research ID
 
 post-42 は自分で付ける空白なしの出典です。出典は160文字、本文は1000文字までです。出典の内容は取得しません。ID は追加時に返る32桁の値に置き換えます。秘密情報は入力しないでください。
 
-追加直後は未許可（pending）です。show で出典と本文を確認（seen）した1件だけ allow で再利用可能（allowed）になります。revoke で未許可に戻り、再許可には再確認が必要です。delete で保存した1件を消します。Mattermostの投稿や既に渡した本文は消えません。会話からの自動学習も自動挿入もありません。
+追加直後は未許可（pending）です。show で出典と本文を確認（seen）した1件だけ allow で再利用可能（allowed）になります。draft で、現在も許可した1件の本文を本人DMに下書きとして表示します。この操作はモデルに送信しません。revoke で未許可に戻り、再許可には再確認が必要です。delete で保存した1件を消します。Mattermostの投稿や既に渡した本文は消えません。会話からの自動学習も自動挿入もありません。
 
 ## 呼び出し側の条件
 

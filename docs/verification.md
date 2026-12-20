@@ -2,6 +2,18 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.1.13 に向けた検証
+
+| 対象 | 実際に確かめたこと | 試験条件 |
+| --- | --- | --- |
+| [社員への指名と本人用ツール](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50605461874/job/156149666363) | 開発担当だけが1回返信し、同席者からの依頼は無視。記憶とスキルの許可・失効、誤承認の拒否を確認 | 使い捨て Mattermost と Docker。モデル応答は固定 |
+| [停止・再起動・旧版の復元](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50606389108/job/156152543159) | Docker で承認の競合と実行中の停止を試し、再起動後に追記が増えないことを確認。v0.1.0 で作った台帳からの移行先・復元先で2件の再配送と旧承認を拒否 | [稼働中の停止](runtime-recovery.md)と[移行形式の制限](upgrade-lab.md)。自動試験の対応先は[24項目](acceptance-map.md) |
+| [閲覧の分離](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50606389108/job/156152543196) | Chrome を再起動しても2つのログイン先を分離し、公開用セッションは破棄。共有撤回後とアカウント変更時はモデル送信0件 | [この試験で用意した Mattermost の一般アカウント](accounts-lab.md) |
+| [依頼と並列相談](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50606668637/job/156153440050) | 合計6回の呼び出し、入力1,603・出力193トークンを記録と照合。相談の3回答を区別し、単価未設定は不明と表示 | Qwen 2.5 3B と Mattermost。最初の検査でモデル名の区切り文字の表示差が判明し、表示に合わせて再検証 |
+| [作業ツリーと公開 PR](https://github.com/Sunwood-ai-labs/ghost-company-ai/pull/35) | 手元のブランチ、コミット `5d079760e65fab8cf6117a4e3b1d52b2720dde3e` と[成功した検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50606351618/job/156152425480)をマージ前に CLI で照合 | [採用と反映の区別](delivery.md)。作業ツリー、対象版、非表示の変更が一致しない場合は停止 |
+
+開発中の異なるコミットで得た証拠です。本人による試行と端末への通知は含みません。
+
 ## v0.1.12 の画面操作と20課題
 
 どの検査も個人の端末やアカウントを使いません。Mattermost 10.11.0 の Web App を Chrome で開き、390 × 844 CSS ピクセルでタッチ操作を有効にしました。標準の入力欄と送信ボタンを通し、送信後にサーバーから内容を読み戻しました。
