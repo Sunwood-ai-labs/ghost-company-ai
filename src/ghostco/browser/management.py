@@ -31,16 +31,21 @@ class Panel:
             f'<style nonce="{self.nonce}">{STYLE}</style>',
             f"<header><nav>{LOGO}<strong>Ghost Company</strong><span>ローカル管理</span></nav></header>",
             "<main><h1>登録ページの管理</h1>",
-            "<p>ログインと本文の共有は別々に設定できます。共有を許可すると、質問のたびに表示中の本文を最大6,000文字までモデルに送ります。</p><section>",
+            "<p>共有を許可したページだけ、質問のたびに本文を最大6,000文字までモデルに送ります。ログインだけでは共有されません。</p><section>",
         ]
+        isolated = self.engine.isolated()
+        if not isolated:
+            parts.append(
+                '<p class="restriction">OSの権限分離が必要です。この環境で共有できるのは公開ページだけです。</p>'
+            )
         descriptions = {
-            "work": "仕事用・保存あり",
-            "personal": "個人用・保存あり",
+            "work": "仕事用・専用プロファイル",
+            "personal": "個人用・専用プロファイル",
             "public": "公開ページ・毎回リセット",
         }
         for key, url in URLS.items():
             policy = self.engine.policy(key)
-            disabled = key != "public" and not self.engine.isolated()
+            disabled = key != "public" and not isolated
             enabled = policy.share and not disabled
             checked = "checked" if enabled else ""
             label, badge = (
@@ -53,15 +58,14 @@ class Panel:
                 f'<span class="url">{url}</span><small>{descriptions[key]}</small></div>'
                 f'<div><input type="hidden" name="key" value="{key}">'
             )
-            if disabled:
-                parts.append(
-                    "<p>OSの権限分離を確認できないため、非公開ページは共有できません。</p>"
-                )
-            elif key != "public":
+            if not disabled and key != "public":
                 parts.append(
                     f'<label>GitHub ID <input type="text" name="account" autocomplete="off" maxlength="39" value="{html.escape(policy.account)}"></label> '
                     '<button name="op" value="login">手動ログイン</button>'
                 )
+            if disabled and not policy.share:
+                parts.append("</div></form>")
+                continue
             parts.append('<div class="actions">')
             if not disabled:
                 parts.append(
@@ -72,7 +76,10 @@ class Panel:
                 parts.append('<button name="op" value="revoke">共有を撤回</button>')
             parts.append("</div></div></form>")
         parts.append(
-            "</section><footer>設定を保存・撤回すると、そのプロファイルを選んだ既存のスレッドは無効になります。新規DMで !profile と登録名を送ってください。手動ログイン後はタブを閉じてください。</footer></main></html>"
+            "</section><footer>設定を変えた後は新規 DM でプロファイルを選び直してください。"
+            "公開ページなら <code>!profile public</code> を送ります。"
+            + (" 手動ログイン後はタブを閉じてください。" if isolated else "")
+            + "</footer></main></html>"
         )
         return "".join(parts)
 

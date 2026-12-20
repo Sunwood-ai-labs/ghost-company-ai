@@ -248,7 +248,21 @@ async def run(mm, folder, endpoint):
     ModelConfig(endpoint, MODEL).save(home)
     rooms = folder / "rooms.json"
     room = {"channel_id": mm.group, "type": "G", "members": [mm.owner, mm.bot, mm.third]}
-    rooms.write_text(json.dumps({"rooms": [room]}), encoding="utf-8")
+    phase("read-only room candidate")
+    before = {p["id"] for p in await mm.posts(mm.group)}
+    cfg = cli.Settings(home, repo, mm.site, mm.owner, mm.token)
+    with patch("builtins.print"):
+        await cli.room_template(cfg, mm.group, rooms)
+    candidate = json.loads(rooms.read_bytes())
+    room["members"].sort()
+    require(candidate == {"rooms": [room]})
+    require({p["id"] for p in await mm.posts(mm.group)} == before)
+    try:
+        await cli.room_template(cfg, mm.public, folder / "public.json")
+    except ValueError:
+        require(not (folder / "public.json").exists())
+    else:
+        raise AssertionError("unexpected public channel export")
     argv = [
         "ghostco",
         "serve",
@@ -320,7 +334,7 @@ async def main():
             await run(mm, Path(d).resolve(), endpoint)
             require(completions(cid) == 3)
     print(
-        "PASS office https_reads=1 model_calls=3 private_votes=2 host_done=2 sealed_refs=3 "
+        "PASS office room_candidate=true https_reads=1 model_calls=3 private_votes=2 host_done=2 sealed_refs=3 "
         "guest_refused=true group_votes_ignored=true wrong_dm_refused=true "
         "replay_refused=true original_unchanged=true"
     )

@@ -49,7 +49,7 @@ async def _posts(mm, channel, root):
         key=lambda p: p["create_at"],
     )
     targets = [(root, "待機時間")]
-    for word in ("Research", "Dev", "QA", "完了"):
+    for word in ("Research", "Dev", "Dev の承認待ち", "QA", "QA の承認待ち", "完了"):
         match = next(
             (
                 p
@@ -58,7 +58,11 @@ async def _posts(mm, channel, root):
             ),
             None,
         )
-        if not match or not re.fullmatch("[a-z0-9]{26}", match["id"]):
+        if (
+            not match
+            or not re.fullmatch("[a-z0-9]{26}", match["id"])
+            or any(previous == match["id"] for previous, _ in targets)
+        ):
             raise _Failure("office_reply")
         targets.append((match["id"], word))
     await mm.api(f"/users/{mm.owner}/patch", {"locale": "ja"}, method="PUT")
@@ -288,6 +292,10 @@ async def _run(mm, channel, root, output, metrics):
                     rows = metrics[name] = []
                     async with asyncio.timeout(44):
                         await _view(page, mm, targets, output / f"office-{name}.png", rows)
+                    print(
+                        f"PASS {name} {width}x{height} targets={len(rows)} min_font={min(row[1] for row in rows)} max_overflow={max(max(row[2:]) for row in rows)}",
+                        flush=True,
+                    )
                 except _Failure as exc:
                     print(f"Screen {name}: {exc} rows={rows}", flush=True)
                     errors.append(str(exc))
