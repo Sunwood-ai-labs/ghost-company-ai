@@ -38,6 +38,7 @@ jobs:
           python -m tools.plan_table --check
           python -m tools.check_docs
           python -m tools.check_release_art
+          python -m tools.check_release_screens
       - name: Exercise the installed package and Web App
         env:
           GHOSTCO_TEST_CHROMIUM: '1'
