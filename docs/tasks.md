@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **34 / 39**　`████████▋· 87.2%`
+確認済み **35 / 39**　`████████▉· 89.7%`
 
 登録40件のうち対象外1件を除き、35件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 1 ・ 進行中 1 ・ 検証待ち 1 ・ 保留 2
+一部 1 ・ 進行中 1 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -23,7 +23,7 @@
 | v0.1.11 | 3 / 3 | `██████████ 100%` |
 | v0.1.12 | 3 / 3 | `██████████ 100%` |
 | v0.1.13 | 10 / 10 | `██████████ 100%` |
-| v0.2.0 | 3 / 4 | `███████▌·· 75%` |
+| v0.2.0 | 4 / 4 | `██████████ 100%` |
 | v0.3.0 | 1 / 2 | `█████····· 50%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
@@ -50,7 +50,7 @@
 | [#31](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/31) | TOUCH | 検証担当 | v0.1.12 | 確認済み | 使い捨て環境で依頼と2回の承認を画面から送りDMで差分とQA結果を確認する | [資料](../docs/guides/v0.1.12.md) |
 | [#32](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/32) | SCENARIOS | 検証担当 | v0.1.12 | 確認済み | 固定20課題で結果・宛先と実行回数を照合する。利用者調査には加算しない | [資料](../docs/self-checks.md) |
 | [#33](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/33) | RUNNERS | 運用 | v0.1.12 | 確認済み | Node 24対応のActionsで検査しサインイン不要の課題別結果を幅320・390・1280pxで確認する | [資料](../docs/controlled-results.md) |
-| [#37](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/37) | SOLOLAB | 実行基盤 | v0.2.0 | 検証待ち | 同一版で単独構成の承認・再配送・停止・移行とアカウント分離を検査する | [資料](../docs/solo-lab.md) |
+| [#37](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/37) | SOLOLAB | 実行基盤 | v0.2.0 | 確認済み | 同一版で単独構成の承認・再配送・停止・移行とアカウント分離を検査する | [資料](../docs/solo-lab.md) |
 | [#38](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/38) | CREWLAB | 実行基盤 | v0.3.0 | 進行中 | 単独構成を再検査し誤配送・担当間の情報混入・予算超過・未承認実行を拒否する | [資料](../docs/acceptance-map.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | SOLO | 任意調査 | 未定 | 保留 | 原資料の単独担当の評価条件はAT-01〜16 全件と本人試行20件中17件以上の成功 | [資料](../docs/acceptance.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | CORE | 実行基盤 | v0.2.0 | 確認済み | 停止・再起動・承認競合を実運用条件で再現し二重実行を防ぐ | [資料](../docs/runtime-recovery.md) |
