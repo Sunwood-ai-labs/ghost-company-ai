@@ -68,7 +68,8 @@ class Model:
         assert body == "登録資料"
         return "設定値が不正です"
 
-    async def propose(self, instructions, messages):
+    async def propose(self, instructions, messages, *, after_success=False):
+        assert after_success == (len(messages) > 1)
         if len(messages) == 1:
             self.handoffs.append(messages[0]["content"])
             value = next(self.values)
