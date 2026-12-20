@@ -138,5 +138,21 @@
       "assets/screens/v0.4.0/sidebar.png": "ebb571c3b59e74fbc20a79a62591fed75dd74b042ac3979ad9a925d73d7dc86d",
       "assets/screens/v0.4.0/sidebar-desktop.png": "6f78b969660c4c5911e8f1c808adaa3eeebd6a1008c3e569391f4dc7ca69cad7"
     }
+  },
+  "v0.4.1": {
+    "runs": {
+      "assets/screens/v0.4.1/commands-desktop.png": 50652061103,
+      "assets/screens/v0.4.1/choices.png": 50651727495,
+      "assets/screens/v0.4.1/vote.png": 50651727495,
+      "assets/screens/v0.4.1/models.png": 50650368302,
+      "assets/screens/v0.4.1/answer.png": 50650368302
+    },
+    "images": {
+      "assets/screens/v0.4.1/commands-desktop.png": "e0e86fc06132e15946227105fb5c9a0cb98232eac5165d5d2bd47dd6935432eb",
+      "assets/screens/v0.4.1/choices.png": "0921cc4409646db058b08fbb0a3d390b8d0b4c4578cb8a18b2270f3e96161447",
+      "assets/screens/v0.4.1/vote.png": "281efb4384ac3a2a95bc22b1caa58bcb044f4267359033c3966ffe92882b11f0",
+      "assets/screens/v0.4.1/models.png": "607be728bf9fdd9efa0f7a5b0de2ee2868bcbcd12acbac0dc13642077c0cb69d",
+      "assets/screens/v0.4.1/answer.png": "cb231eb3872f2432aa0e9f29126b135b8bdab98b438638578fe7bcc1c89e5773"
+    }
   }
 }

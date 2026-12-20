@@ -2,6 +2,12 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.4.1 のコマンドと社員の接続先
+
+- [PCの投稿と返信](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50652061103)では日本語の指名と引数、説明文の中の操作例、長い文の折り返しと選択、5配色、強制色、プラグインの解除を確認しました。投稿に含まれるコマンドの実行可否は各送信先で異なります。
+- [部屋から本人DMを開く試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50651727495)では、案件先頭の進捗・停止コマンドを確認しました。開発と検査の両方で、承認・拒否の案内と実際に返信したコマンドは番号まで強調されます。公開する画像は撮影直前に番号を伏せたものです。[本人用ツール](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50649810595)では日英の操作例を確認しました。
+- [リンへの質問](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50650368302)では新しい DM で指定した接続先を使い、OpenCode 経由でローカル Qwen が応答しました。この質問は推論1回、実行0件です。タクミの GLM は Windows の CLI で別途確認しました。[機種・経路ごとの結果と制限](harnesses.md)と[実画面](guides/v0.4.1.md)を参照してください。
+
 ## v0.4.0 の会話と資料
 
 [画面を見る](guides/v0.4.0.md) · [検証ごとの実行記録](drive-results.md)
