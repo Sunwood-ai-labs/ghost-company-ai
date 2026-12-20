@@ -1,0 +1,229 @@
+"""Run a real private request and replay its received frame across session boundaries."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import traceback
+from contextlib import asynccontextmanager, closing
+from pathlib import Path
+
+from ghostco.config import Settings
+from ghostco.host import Host
+from ghostco.ledger import Ledger
+from ghostco.model import Proposal
+from ghostco.router import Router
+from tools.acceptance import approval
+from tools.lab_mattermost import ObservedTransport, check, lab, reject_sources
+from tools.lab_office import until
+
+REQUEST = "Append the word once to count.txt"
+SOURCE = "with open('count.txt', 'a', encoding='utf-8') as f:\n    f.write('once')"
+
+
+class Fixed:
+    async def propose(self, instructions, messages, **options):
+        if options.get("after_success"):
+            return Proposal("recorded")
+        check(messages[-1]["content"] == REQUEST, "unexpected request")
+        return Proposal("Append the marker once", SOURCE)
+
+
+def check_records(ledger, host, *, finished):
+    with closing(sqlite3.connect(ledger, timeout=2)) as db:
+        jobs = db.execute("SELECT state,calls FROM jobs").fetchall()
+        approvals = db.execute("SELECT consumed IS NOT NULL FROM approvals").fetchall()
+    with closing(sqlite3.connect(host, timeout=2)) as db:
+        runs = db.execute("SELECT state FROM receipts").fetchall()
+    check(jobs == ([("DONE", 2)] if finished else []), "unexpected jobs")
+    check(approvals == ([(1,)] if finished else []), "unexpected approvals")
+    check(runs == ([("DONE",)] if finished else []), "unexpected executions")
+
+
+def check_replies(posts, channel, root):
+    check(len(posts) == len({p["id"] for p in posts}) == 4, "unexpected bot post count")
+    for p in posts:
+        check(
+            p["channel_id"] == channel
+            and p["root_id"] == root
+            and not p["edit_at"]
+            and not p["delete_at"],
+            "reply destination or integrity",
+        )
+    for prefix in ("受付　", "承認待ち　Dev", "Dev　プログラムの結果 DONE", "DONE　J-"):
+        check(
+            sum(p["message"].startswith("```\n" + prefix) for p in posts) == 1,
+            "missing or repeated stage",
+        )
+
+
+class Session(ObservedTransport):
+    def __init__(self, mm):
+        super().__init__(mm)
+        self.received = {}
+        self.barrier = asyncio.Event()
+
+    async def _posted(self, event):
+        post = await super()._posted(event)
+        if post:
+            self.received[post.post_id] = event
+        elif event.get("event") == "posted":
+            raw = event["data"]["post"]
+            body = json.loads(raw) if isinstance(raw, str) else raw
+            if body["message"] == "end of negative cases":
+                self.barrier.set()
+        return post
+
+    async def replay(self, router, event):
+        # Inject the original received frame at the same production parser. The
+        # client still verifies the post, owner and destination against live REST.
+        post = await self._posted(event)
+        check(post is not None, "source no longer matches")
+        await router.handle(post)
+        check(router.active is None, "duplicate request was accepted")
+
+    async def reconnect(self):
+        self.ready.clear()
+        await self._socket.close()
+        await asyncio.wait_for(self.ready.wait(), 20)
+
+
+@asynccontextmanager
+async def listen(mm, cfg):
+    transport = Session(mm)
+    db = Ledger(cfg.ledger)
+    db.recover()
+    host = Host(cfg.home / "host")
+    router = Router(cfg, db, host, Fixed(), transport)
+
+    async def receive(post):
+        await transport.receive(post)
+        await router.handle(post)
+
+    try:
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(transport.serve(receive))
+            try:
+                await asyncio.wait_for(transport.ready.wait(), 20)
+                yield transport, router
+            finally:
+                await router.close()
+                await asyncio.wait_for(transport.close(), 12)
+    finally:
+        host.close()
+
+
+async def exercise(mm, folder):
+    work = folder / "work"
+    work.mkdir()
+    cfg = Settings(folder / "home", work, mm.site, mm.owner, mm.token)
+    host = cfg.home / "host" / "host.sqlite3"
+    result = work / "count.txt"
+    channels = (mm.foreign, mm.public, mm.group, mm.dm)
+
+    async def replies():
+        return [
+            p
+            for channel in channels
+            for p in await mm.posts(channel)
+            if p["user_id"] == mm.bot and not p["type"] and p["id"] not in baseline
+        ]
+
+    baseline = set()
+    baseline = {p["id"] for p in await replies()}
+    seed = await mm.post("pending edit")
+    legacy = await mm.post(REQUEST)
+    previous = {"event": "posted", "data": {"channel_type": "D", "post": json.dumps(legacy)}}
+    check(Ledger(cfg.ledger).import_posts(mm.site, mm.owner, [legacy["id"]]) == 1, "old receipt")
+    hook = await mm.api(
+        "/hooks/incoming",
+        {"channel_id": mm.public, "display_name": "Boundary", "channel_locked": False},
+    )
+
+    async with listen(mm, cfg) as (transport, router):
+        await reject_sources(mm, transport, seed, hook, REQUEST)
+        await mm.post("end of negative cases", channel=mm.group)
+        await asyncio.wait_for(transport.barrier.wait(), 10)
+        check(not transport.accepted and router.active is None, "unregistered source accepted")
+        await transport.replay(router, previous)
+        check_records(cfg.ledger, host, finished=False)
+        check(not await replies() and not list(work.iterdir()), "negative case produced output")
+        print(
+            "PASS DM only stranger=0 group=0 public=0 hook=0 edit=0 jobs=0 executions=0 replies=0",
+            flush=True,
+        )
+
+        root = (await mm.post(REQUEST))["id"]
+
+        async def pending():
+            prompts = [p for p in await replies() if "!approve " in p["message"]]
+            return prompts[0] if len(prompts) == 1 else None
+
+        prompt = await until(pending, 20)
+        check(
+            prompt["channel_id"] == mm.dm and prompt["root_id"] == root and not result.exists(),
+            "approval scope",
+        )
+        ticket = approval(prompt["message"], SOURCE)
+        event = transport.received[root]
+        check(router.active is not None, "missing pending job")
+        task = router.active.task
+        # Redeliver while the first request still owns the approval.
+        repeated = await transport._posted(event)
+        check(repeated and repeated.post_id == root, "wrong post")
+        await router.handle(repeated)
+        check(
+            router.active and router.active.task is task and not result.exists(),
+            "duplicate changed pending job",
+        )
+        await mm.post("!approve " + ticket, root=root)
+        await asyncio.wait_for(asyncio.shield(task), 75)
+        check_records(cfg.ledger, host, finished=True)
+        check_replies(await replies(), mm.dm, root)
+        await transport.reconnect()
+        await transport.replay(router, event)
+    async with listen(mm, cfg) as (fresh, router):
+        await fresh.replay(router, event)
+        await fresh.replay(router, previous)
+        check_replies(await replies(), mm.dm, root)
+        check_records(cfg.ledger, host, finished=True)
+        check(
+            result.read_bytes() == b"once" and list(work.iterdir()) == [result],
+            "unexpected file effect",
+        )
+    print(
+        "PASS replay pending=1 reconnect=1 restart=1 legacy_jobs=0 jobs=1 approvals=1 executions=1 append=1",
+        flush=True,
+    )
+
+
+async def main():
+    os.environ["NO_PROXY"] = os.environ["no_proxy"] = "127.0.0.1"
+    with tempfile.TemporaryDirectory(prefix="dm-only-") as folder:
+        async with lab() as mm, asyncio.timeout(170):
+            await exercise(mm, Path(folder).resolve())
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except Exception as error:  # noqa: BLE001 - omit site, IDs, prompts and credentials
+
+        def fail(exc):
+            if isinstance(exc, ExceptionGroup):
+                for child in exc.exceptions:
+                    fail(child)
+            else:
+                frames = [
+                    (f.name, f.lineno)
+                    for f in traceback.extract_tb(exc.__traceback__)
+                    if f.filename == __file__
+                ]
+                print("FAIL direct", type(exc).__name__, frames, file=sys.stderr)
+
+        fail(error)
+        sys.exit(1)
