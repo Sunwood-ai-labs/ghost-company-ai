@@ -243,6 +243,7 @@
             };
             const logo = __GHOST_LOGO__;
             const removeWorkspace = mountWorkspace(registry, store, open, logo);
+            const removeSidebar = ghostSidebar(store);
             const removeIdentity = mountIdentity(store, logo, __GHOST_IDENTITY__);
             // Mattermost's global Escape handler can consume the dialog's native cancel.
             const onKey = (event) => {
@@ -282,6 +283,7 @@
             registry.registerChannelHeaderButtonAction(icon, open, label, label);
             registry.registerMainMenuAction(label, open, icon);
             this.cleanup = () => {
+                removeSidebar();
                 removeIdentity();
                 window.removeEventListener("ghostco-language", translateGuide);
                 removeWorkspace();

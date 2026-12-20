@@ -48,6 +48,8 @@ nekoshift = "ghostco.cli:main"
     "drive-api.js",
     "drive.js",
     "commands.js",
+    "sidebar.js",
+    "sidebar.css",
     "calendar.css",
     "drive.css",
     "vendor/ghost-client.js",
