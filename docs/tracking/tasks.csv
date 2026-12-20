@@ -40,7 +40,7 @@ MIGRATE,18,移行担当,v0.1.13,確認済み,旧版の形式を特定できた�
 CLIENT,19,Web,未定,一部,未対応画面を分類しスマホ実機の操作と通知を確認する,docs/clients.md
 SCOPE,19,設計,対象外,対象外,権限の迂回や任意端末の操作など採用しない機能を明記する,docs/clients.md
 MODELS,40,実行基盤,v0.3.1,一部,Mattermostから社員ごとにGLMとOpenCodeの接続先を切り替えて応答元と料金区分を照合する,docs/harnesses.md
-PARITY,49,検証担当,v0.3.1,進行中,公開版の各機能と操作を列挙しMattermostから使える範囲と制約を原典と照合する,docs/roadmap.md
+PARITY,49,検証担当,v0.3.1,確認済み,公開版の各機能と操作を列挙しMattermostから使える範囲と制約を原典と照合する,docs/comparison.md
 CE01,41,社長,v0.3.2,確認済み,CE-01　通勤中に開発を指名し本人DMで開発と検査を1回ずつ許可する,docs/journey-results.md
 CE02,41,社長,v0.3.2,確認済み,CE-02　2人宛ての曖昧な依頼を調査だけに絞り余計な作業を防ぐ,docs/journey-results.md
 CE03,41,社長,v0.3.2,確認済み,CE-03　別案件への誤承認から正しい会話に戻り二重実行を防ぐ,docs/journey-results.md
