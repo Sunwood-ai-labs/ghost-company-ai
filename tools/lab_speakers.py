@@ -73,6 +73,34 @@ async def set_lab_avatars(mm, speakers):
     print("PASS four distinct avatars on disposable bot accounts", flush=True)
 
 
+async def request_review(mm, channel, root, topic, refs, diff):
+    """Verify the same public case number and private sealed version, not just any DM."""
+    room = [p for p in await mm.posts(channel) if p["root_id"] == root and p["user_id"] == mm.bot]
+    latest = room[0]
+    number = re.search(r"G-[0-9A-F]{4}-[0-9A-F]{4}", latest["message"])
+    parent = await mm.api(f"/posts/{topic}")
+    require(number and number[0] in parent["message"] and "未反映" in latest["message"])
+    require(latest["props"]["ghostco_owner"] == mm.owner)
+    for item in room:
+        require(not any(key in json.dumps(item["props"]) for key in (topic, mm.dm, *refs)))
+    await mm.post("!review", topic)
+
+    async def reviewed():
+        for p in await mm.posts():
+            if (
+                p["user_id"] == mm.bot
+                and p["root_id"] == topic
+                and "変更と検査　1/" in p["message"]
+            ):
+                return p
+        return None
+
+    reply = await until(reviewed, 16)
+    require(reply["props"]["ghostco_room"] == channel and reply["props"]["ghostco_root"] == root)
+    require(all(s in reply["message"] for s in (diff, "QA 合格 " + refs[2], "!adopt " + refs[1])))
+    print("PASS case number + private review of sealed diff and QA", flush=True)
+
+
 async def provision(mm):
     team = (await mm.api(f"/channels/{mm.public}"))["team_id"]
     speakers, tokens = {}, {}
@@ -222,10 +250,21 @@ async def exercise(mm, settings, channel, speakers, qa, browser):
             require(not re.search(r"[a-z0-9]{26}|[a-f0-9]{8}", text))
 
     check_room(posts)
+    await request_review(mm, channel, root, topic, refs, '+{"login_timeout_seconds"：30}')
     if destination := os.environ.get("GHOSTCO_SCREEN_DIR"):
         from tools.lab_office_screen import capture
 
         await capture(mm, channel, root, Path(destination), speakers=speakers)
+
+    await mm.post("!adopt " + refs[1], topic)
+    recorded = await private("採用を記録")
+    require(recorded["root_id"] == topic and "未反映" in recorded["message"])
+    with closing(sqlite3.connect(settings.ledger.as_uri() + "?mode=ro", uri=True)) as db:
+        require(
+            db.execute("SELECT job_id,patch_ref,qa_ref,choice FROM patch_decisions").fetchall()
+            == [(job.job_id, refs[1], refs[2], "adopt")]
+        )
+    print("PASS adopt decision bound to exact QA revision without applying", flush=True)
 
     # Replies preserve the sole visible root. The owner request is a barrier
     # after the guest event on the same coordinator WebSocket.

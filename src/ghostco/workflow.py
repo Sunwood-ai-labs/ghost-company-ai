@@ -265,7 +265,7 @@ async def run_team(
     def finish(passed: bool, reason: str) -> tuple[str, str]:
         verify()
         decision = (
-            "修正案を採用するか判断してください。"
+            "この返信欄に !review と送ると、差分と検査結果をこのDMに表示します。採否の記録は任意です。元の作業先には未反映です。"
             if passed
             else "未解決点を確認し、再依頼するか判断してください。"
         )

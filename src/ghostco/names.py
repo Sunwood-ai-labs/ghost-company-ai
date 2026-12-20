@@ -96,7 +96,7 @@ class Names:
         return f"**{self.label(role)}**　{action}"
 
     def approval(self, role: str) -> str:
-        return f"**{self.name(role)}の承認待ち**　{self.Coordinator}とのDMへ"
+        return f"**{self.name(role)}の承認待ち**　依頼主と{self.Coordinator}のDMで確認"
 
 
 DEFAULT_NAMES = Names()

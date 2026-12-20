@@ -22,7 +22,7 @@ from tools.lab_inference import MODEL, completions, ollama, phase
 from tools.lab_mattermost import docker, lab
 from tools.lab_natural import vote_for
 from tools.lab_office import until
-from tools.lab_speakers import provision, ready
+from tools.lab_speakers import provision, ready, request_review
 from tools.lab_team import INITIAL, document, fixture
 
 REQUEST = (
@@ -132,6 +132,7 @@ async def exercise(mm, cfg, channel, speakers):
                 )
             )
         )
+    await request_review(mm, channel, root, topic, refs, "+30")
     if dest := os.getenv("GHOSTCO_SCREEN_DIR"):
         from tools.lab_office_screen import capture
 
