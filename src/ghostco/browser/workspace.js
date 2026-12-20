@@ -1,4 +1,4 @@
-// This module is included in the plugin closure. All work stays in the current tab.
+// The workspace shares the current Mattermost session, including personal preferences.
 function mountWorkspace(registry, store, openGuide, logo) {
     const doc = document;
     const entities = () => store.getState().entities;
@@ -247,9 +247,25 @@ function mountWorkspace(registry, store, openGuide, logo) {
         }
     }
 
+    let scope;
+    function forget() {
+        scope = undefined;
+        content.replaceChildren();
+        feedback.textContent = "";
+    }
+    const unsubscribe = store.subscribe(() => {
+        if (!scope || scope()) return;
+        forget();
+        if (work.open) work.close();
+    });
+    work.addEventListener("close", () => { if (!work.open) forget(); });
     function show(which) {
         const c = channel();
         const items = activeCases(c);
+        const uid = entities().users.currentUserId;
+        const teamId = entities().teams.currentTeamId;
+        scope = () => c?.id === channel()?.id && uid === entities().users.currentUserId &&
+            teamId === entities().teams.currentTeamId;
         heading.textContent = c?.display_name && allowed(c) ? c.display_name : "Ghost Company";
         content.replaceChildren();
         feedback.textContent = "";
@@ -259,7 +275,6 @@ function mountWorkspace(registry, store, openGuide, logo) {
         else if (which === "cases") caseList(c, items);
         else {
             const team = peopleFor(items);
-            const uid = entities().users.currentUserId;
             const writable = () => {
                 if (!allowed(c) || c.id !== channel()?.id || !isId(uid) || entities().users.currentUserId !== uid) return false;
                 const owner = activeCases(c)[0]?.post.props.ghostco_owner;
@@ -276,9 +291,13 @@ function mountWorkspace(registry, store, openGuide, logo) {
             };
             const inThread = allowed(c) && (!items[0] || items[0].post.props.ghostco_owner === uid) &&
                 matchMedia("(max-width: 768px)").matches && !!doc.querySelector("#sidebar-right.is-open");
-            const options = {content, put, make, show, items, c, team, portrait, canDraft:writable(), inThread, insert, project, guide:showGuide};
-            const pages = companyPages(options);
-            if (Object.hasOwn(pages,which)) pages[which]();
+            const options = {content, put, make, show, items, c, team, portrait, canDraft:writable(),
+                inThread, insert, project, guide:showGuide, work, fail, entities, current:scope, lang:work.lang};
+            if (which === "calendar" || which === "schedule") openPlanner(options, which);
+            else {
+                const pages = companyPages(options);
+                if (Object.hasOwn(pages,which)) pages[which]();
+            }
         }
         if (!work.open) {
             work.showModal();
@@ -357,6 +376,8 @@ function mountWorkspace(registry, store, openGuide, logo) {
     };
     window.addEventListener("keydown", onKey, true);
     return () => {
+        unsubscribe();
+        forget();
         observer.disconnect();
         doc.documentElement.classList.remove("gc-enabled", "gc-tinted");
         delete doc.documentElement.dataset.gcPalette;

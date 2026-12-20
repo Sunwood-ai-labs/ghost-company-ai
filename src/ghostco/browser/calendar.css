@@ -1,0 +1,61 @@
+#gc-workspace .gc-planner h3:focus {outline:none;}
+#gc-workspace .gc-planner h4 {font-size:16px;line-height:1.4;font-weight:700; color:var(--gc-text); margin:18px 0 6px;}
+#gc-workspace .gc-plan-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-block:8px;}
+#gc-workspace .gc-plan-tools button,
+#gc-workspace .gc-years button {border-color:#d0cdeb;line-height:1.3;}
+#gc-workspace .gc-plan-tools :is(input,select) {
+    min-width:0; flex:1; min-height:44px; color:var(--gc-text); border:1px solid #b8b6d3; border-radius:9px;
+    padding:7px 9px; background:white; font-size:16px;
+}
+#gc-workspace .gc-planner button[aria-pressed=true] {color:white; background:#51469c; border-color:transparent;}
+#gc-workspace .gc-planner button:disabled {opacity:.6;cursor:default;}
+#gc-workspace .gc-planner button:not(:disabled):hover {box-shadow:inset 0 0 0 2px #8d87c6;}
+#gc-workspace .gc-plan-nav, #gc-workspace .gc-modes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));}
+#gc-workspace .gc-modes {grid-template-columns:repeat(4,minmax(0,1fr));}
+#gc-workspace .gc-plan-nav button, #gc-workspace .gc-modes button {padding-inline:3px;}
+#gc-workspace .gc-dates {display:grid;grid-template-columns:44px 1fr 44px auto; text-align:center;}
+#gc-workspace .gc-dates button {padding-inline:5px;}
+#gc-workspace .gc-dates :is([data-action=previous],[data-action=next]) {font:700 22px/1 sans-serif;}
+#gc-workspace .gc-date-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;align-items:center;text-align:center;}
+#gc-workspace .gc-date-grid small {margin:6px 0 0;font-size:13px;}
+#gc-workspace .gc-date-grid button {min-width:0;min-height:44px;position:relative;padding:2px 0 6px;color:#343459;font-variant-numeric:tabular-nums;}
+#gc-workspace .gc-date-grid .gc-adjacent {color:#645f82;background:#f7f6fa;font-weight:400;}
+#gc-workspace .gc-date-grid [aria-current=date] {box-shadow:inset 0 0 0 2px #7567af;}
+#gc-workspace .gc-date-grid .gc-marked::after {content:"";width:6px;height:6px;position:absolute;bottom:4px;left:calc(50% - 3px);border-radius:50%;background:currentColor;}
+#gc-workspace .gc-years {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+#gc-workspace .gc-years button {font-size:18px; padding-block:14px; background:#faf9ff;}
+#gc-workspace .gc-years small {margin-top:5px;font-size:13px;}
+#gc-workspace .gc-plan-row {
+    display:grid;width:100%;gap:4px;text-align:left; margin-block:7px;border:1px solid #d7d4ec;
+    border-inline-start:6px solid #f2bc68;background:#fcfbff;padding:11px 14px; line-height:1.4;overflow-wrap:anywhere;
+}
+#gc-workspace .gc-plan-row[data-role=dev] {border-inline-start-color:#ef9669;}
+#gc-workspace .gc-plan-row[data-role=research] {border-inline-start-color:#a299e9;}
+#gc-workspace .gc-plan-row[data-role=qa] {border-inline-start-color:#67c2a1;}
+#gc-workspace .gc-plan-row strong {font-size:16px;color:var(--gc-text);}
+#gc-workspace .gc-plan-form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;}
+#gc-workspace .gc-plan-form label:not([hidden]) {display:grid;gap:4px;min-width:0;font-weight:600; line-height:1.35;}
+#gc-workspace .gc-plan-form :is(input,select,textarea) {box-sizing:border-box;width:100%;min-width:0;max-width:100%;font-size:16px;font-weight:400;}
+#gc-workspace .gc-plan-form [data-field=allDay] {display:flex!important;align-items:center;gap:10px;}
+#gc-workspace .gc-plan-form input[type=checkbox] {width:22px;height:22px;min-height:22px;accent-color:#5647a6;margin:8px 0;}
+#gc-workspace .gc-plan-form :is([data-field=title],[data-field=allDay],[data-field=note],[data-field=repeat],.gc-plan-tools) {grid-column:1 / -1;}
+#gc-workspace .gc-plan-form textarea {min-height:72px;resize:vertical;}
+#gc-workspace .gc-plan-form button {flex:1;}
+#gc-workspace .gc-memo {white-space:pre-wrap;overflow-wrap:anywhere; padding:10px;background:#fff7e3;border-radius:10px;}
+#gc-workspace .gc-planner .gc-primary {background:#cef3e2;color:#234e47;border-color:#79bc9f;}
+#gc-workspace .gc-planner [data-action=confirm-cancel] {color:#803e2f;background:#ffebe1;}
+@media(max-width:480px) {
+    #gc-workspace .gc-plan-nav {grid-template-columns:1.2fr 1fr .9fr; gap:4px;}
+    #gc-workspace .gc-date-grid {gap:0;}
+    #gc-workspace .gc-plan-form {column-gap:8px;}
+    #gc-workspace .gc-plan-form :is(input,select) {padding-inline:4px;}
+    #gc-workspace .gc-dates strong {font-size:14px;}
+}
+@media(max-width:365px) {
+    #gc-workspace .gc-plan-form {grid-template-columns:minmax(0,1fr);}
+    #gc-workspace .gc-plan-nav button {font-size:13px;}
+}
+@media (forced-colors:active) {
+    #gc-workspace .gc-planner [aria-pressed=true] {outline:2px solid Highlight;outline-offset:-3px;}
+    #gc-workspace .gc-planner .gc-marked::after {background:ButtonText;}
+}

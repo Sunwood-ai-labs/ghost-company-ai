@@ -47,6 +47,16 @@ def test_manifest_and_site_scoped_script():
             ).decode("ascii")
             in script
         )
+        # Only the pinned Client4 SDK may handle CSRF for the preference API.
+        sdk = files("ghostco.browser").joinpath("vendor/ghost-client.js").read_bytes()
+        assert hashlib.sha256(sdk).hexdigest() == (
+            "e103a8b98c927c2638ca1a99eaf730ee53d1852dcf1fc93840b43b020908a9ac"
+        )
+        assert script.count(sdk.decode()) == 1
+        script = script.replace(sdk.decode(), "")
+        assert script.count("ghostPreferencesClient(") == 1
+        assert script.count("client.savePreferences(") == 1
+        assert script.count("client.getUserPreferences(") == 1
         for forbidden in (
             "document.cookie",
             "XMLHttpRequest",
@@ -55,7 +65,9 @@ def test_manifest_and_site_scoped_script():
         ):
             assert forbidden not in script
         assert "https://github.com/Sunwood-ai-labs/ghost-company-ai/" in script
-        assert "127.0.0.1" not in script
+        # Loopback is only an exception to the HTTPS requirement for this origin.
+        local = '["127.0.0.1","[::1]","localhost"].includes(site.hostname)'
+        assert script.count(local) == 1 and "127.0.0.1" not in script.replace(local, "")
         assert "registerPostMessageAttachmentComponent" in script
         # A single non-identifying palette preference. No post, token or user data.
         storage = [line.strip() for line in script.splitlines() if "localStorage" in line]

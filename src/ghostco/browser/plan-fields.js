@@ -30,7 +30,7 @@ function ghostPlanFields(agenda) {
         return checked({...plan, start: shift(plan.start), end: shift(plan.end)});
     }
 
-    function draft(record) {
+    function draft(record, lang = 'ja') {
         const {title, start} = checked(record);
         const text = title.normalize('NFKC');
         const command = /@|![a-z]|\p{C}|[\u2028\u2029]|(?:^|\s)\/\S/iu;
@@ -38,6 +38,7 @@ function ghostPlanFields(agenda) {
         if (command.test(text) || link.test(text)) {
             throw new Error('件名に制御命令、メンション、URL、制御文字を含む予定は下書きにできません');
         }
+        if (lang === "en") return title + " starts on " + start.replace("T", " ") + " JST.";
         return '予定「' + title + '」の開始は ' + start.replace('T', ' ') + ' JST です。';
     }
 

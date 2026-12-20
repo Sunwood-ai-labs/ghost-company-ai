@@ -71,6 +71,7 @@ test('日をまたぐ予定を同じ長さで移動し、範囲外と端数は�
 test('下書きは宛先とメモを含めず、件名と開始日時を明記', () => {
     const text = draft(Object.freeze(read(previous, form)));
     assert.ok(text.includes(form.title));
+    assert.equal(draft(read(previous, form), "en"), "打ち合わせ starts on 2024-02-28 23:30 JST.");
     assert.match(text, /2024-02-28 23:30 JST/);
     assert.doesNotMatch(text, /@|非公開|qa/);
     assert.ok(draft({...previous, title: 'リリース！'}).includes('リリース！'));

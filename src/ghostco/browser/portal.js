@@ -28,6 +28,8 @@ function companyPages({content, put, make, show, items, c, team, portrait, canDr
         route("assign","社員と依頼",team[0]+"が受付、担当を指名");
         route("structure","組織図","社長と4人の役割・承認権限");
         route("cases","案件と承認","進捗と依頼主のDMを開く");
+        route("calendar","カレンダー","日・週・月・年から予定を選ぶ");
+        route("schedule","予定一覧","自分の予定を検索・変更・復元");
         route("palette","配色","パステルなど5つのテーマ");
         route("settings","設定と共有","背景、ブラウザ、資料の共有");
         route("development","開発状況","ロードマップと公開Issue");
