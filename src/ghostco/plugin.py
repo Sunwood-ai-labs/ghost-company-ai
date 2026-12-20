@@ -12,6 +12,8 @@ from importlib.metadata import version
 from importlib.resources import files
 from pathlib import Path
 
+from .avatars import badges
+
 ID = "ai.sunwood.ghost-company"
 
 
@@ -112,10 +114,13 @@ def bundle(*, brand_dir: Path | None = None) -> bytes:
     css = root.joinpath("theme.css").read_text("utf-8")
     image = base64.b64encode(root.joinpath("ghost-office.png").read_bytes()).decode("ascii")
     js = root.joinpath("plugin.js").read_text("utf-8")
-    workspace = root.joinpath("workspace.js").read_text("utf-8")
-    workspace += "\n" + root.joinpath("brand.js").read_text("utf-8")
+    workspace = "\n".join(
+        root.joinpath(name).read_text("utf-8")
+        for name in ("workspace.js", "skills.js", "portal.js", "brand.js")
+    )
     menu = root.joinpath("menu.css").read_text("utf-8")
     skin = root.joinpath("workspace.css").read_text("utf-8")
+    skin += "\n" + root.joinpath("portal.css").read_text("utf-8")
     rich = "\n".join(
         root.joinpath(name).read_text("utf-8") for name in ("rich.js", "sysml.js", "diagrams.js")
     )
@@ -132,6 +137,7 @@ def bundle(*, brand_dir: Path | None = None) -> bytes:
         )
         .replace("__GHOST_MENU__", json.dumps(menu + "\n" + skin))
         .replace("__GHOST_WORKSPACE__", workspace)
+        .replace("__GHOST_BADGES__", json.dumps(badges()))
         .replace("__GHOST_RICH__", rich)
         .replace("__GHOST_FRAME__", json.dumps(frame_name))
         .replace("__GHOST_IDENTITY__", json.dumps(brand_assets(brand_dir)))
