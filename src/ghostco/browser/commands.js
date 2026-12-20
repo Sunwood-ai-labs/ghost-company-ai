@@ -22,6 +22,9 @@ function ghostCommand(text, inRoom = false) {
 // Match only the arguments of each example. A sentence can contain several.
 function commandHints(text) {
     if (typeof text !== "string" || !text.includes("!") || /`|~~~|^\s*>/m.test(text)) return [];
+    // Markdown treats four columns of indentation as code, including a
+    // leading tab. Injecting bold markers would change the example itself.
+    if (/^(?: {4}| {0,3}\t)/m.test(text)) return [];
     const args = {
         models: /^ set (?:single|research|dev|qa) (?:[a-zA-Z0-9_-]+|登録名)/,
         approve: /^ (?:[a-f0-9]{8}|番号)(?![a-zA-Z0-9_-])/,

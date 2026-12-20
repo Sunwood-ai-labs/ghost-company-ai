@@ -21,6 +21,8 @@ _CASES = (
     ("!unknown", "!unknown", None),
     ("`!usage`", "!usage", None),
     ("```\n!review 2\n```", "!review 2", None),
+    ("    !usage", "!usage", None),
+    ("\t!review 2", "!review 2", None),
 )
 
 

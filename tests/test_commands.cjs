@@ -164,3 +164,13 @@ test('the fixed case header in the private thread shows both controls, even for 
         assert.equal(hint(header+tail,{...options,...extra}),header+tail);
     }
 });
+
+test('indented code is left alone by the format hook, including hints in bot instructions', () => {
+    for (const text of ['    !usage', '\t!review 2', '   \t!usage', '     See !review 2 first']) {
+        assert.equal(format(text), text);
+        assert.equal(hint(text), text);
+        assert.equal(hint('Example\n\n'+text), 'Example\n\n'+text);
+    }
+    assert.equal(format('See !review 2'), 'See **!review 2**');
+    assert.equal(format('!ask\t動作を確認'), '**!ask\t動作を確認**');
+});
