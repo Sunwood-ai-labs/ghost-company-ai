@@ -116,11 +116,23 @@ def bundle(*, brand_dir: Path | None = None) -> bytes:
     js = root.joinpath("plugin.js").read_text("utf-8")
     workspace = "\n".join(
         root.joinpath(name).read_text("utf-8")
-        for name in ("workspace.js", "skills.js", "portal.js", "brand.js")
+        for name in (
+            "workspace.js",
+            "skills.js",
+            "portal.js",
+            "brand.js",
+            "agenda.js",
+            "plans.js",
+            "periods.js",
+            "plan-fields.js",
+            "calendar.js",
+            "vendor/ghost-client.js",
+        )
     )
     menu = root.joinpath("menu.css").read_text("utf-8")
     skin = root.joinpath("workspace.css").read_text("utf-8")
     skin += "\n" + root.joinpath("portal.css").read_text("utf-8")
+    skin += "\n" + root.joinpath("calendar.css").read_text("utf-8")
     rich = "\n".join(
         root.joinpath(name).read_text("utf-8") for name in ("rich.js", "sysml.js", "diagrams.js")
     )

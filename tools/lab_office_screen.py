@@ -449,6 +449,132 @@ async def _company(page, mm, path, dialog, guest):
     )
 
 
+async def _plans(page, mm, path, dialog, guest):
+    """Exercise personal plans in fresh sessions for the CEO at two widths and the observer."""
+    mobile = path.stem == "office-mobile"
+    planner = dialog.locator(".gc-planner")
+
+    def button(action):
+        return planner.locator(f'[data-action="{action}"]')
+
+    async def change(action):
+        await button(action).click(timeout=3000)
+        await planner.locator(".gc-plan-nav").wait_for(timeout=4800)
+        if "確認できません" in await dialog.locator(".gc-feedback").inner_text():
+            raise _Failure("office_save_failed")
+
+    async def check_width():
+        if await dialog.evaluate("d=>d.scrollWidth>d.clientWidth+1"):
+            raise _Failure("office_plan_overflow")
+
+    async def saved():
+        plans = [
+            json.loads(row["value"])
+            for row in await mm.api("/users/me/preferences")
+            if row["category"] == "ghostco_plan" and row["user_id"] == mm.owner
+        ]
+        if len(plans) != 1:
+            raise _Failure("office_plan_count")
+        return plans[0]
+
+    title = "ログイン画面の確認"
+    note = "社長用のメモ"
+    await dialog.locator('[data-go="schedule"]').click()
+    await planner.locator(".gc-plan-list").wait_for(timeout=5000)
+    if guest:
+        if await button("details").count() or title in await dialog.inner_text():
+            raise _Failure("office_plan_leak")
+        await dialog.locator('[data-tab="home"]').click()
+        print("PASS observer has a separate schedule", flush=True)
+        return
+    if not mobile:
+        await button("new").click()
+        form = planner.locator("form")
+        await form.locator('[name="title"]').fill(title)
+        await form.locator('[name="role"]').select_option("qa")
+        await form.locator('[name="note"]').fill(note)
+        await check_width()
+        await change("save")
+        first = await saved()
+        if first["revision"] != 1 or first["title"] != title:
+            raise _Failure("office_plan_new")
+        await button("details").click()
+        await button("edit").click()
+        await form.locator('[name="repeat"]').select_option("weekly")
+        await change("save")
+        await button("details").click()
+        await change("postpone")
+        moved = await saved()
+        if moved["start"] <= first["start"] or moved["repeat"] != "weekly":
+            raise _Failure("office_plan_move")
+        await button("details").click()
+        await button("cancel").click()
+        await change("confirm-cancel")
+        if not (await saved())["deleted"]:
+            raise _Failure("office_plan_cancel")
+        await button("details").click()
+        await change("restore")
+        print("PASS created, edited, moved, canceled and restored a personal plan", flush=True)
+    plan = await saved()
+    if plan["deleted"] or plan["revision"] != 5 or plan["note"] != note:
+        raise _Failure("office_plan_restore")
+    query = planner.locator('input[type="search"]')
+    await query.fill("該当なし")
+    if await button("details").count():
+        raise _Failure("office_plan_filter")
+    await query.fill("ログイン")
+    await button("details").filter(has_text=title).wait_for(timeout=3000)
+    await query.fill("")
+    await check_width()
+    await _shot(page, mm, path.with_stem(path.stem + "-schedule"))
+    await button("details").click()
+    if note not in await planner.inner_text():
+        raise _Failure("office_plan_memo")
+    if mobile:
+        if await button("draft").count():
+            raise _Failure("office_plan_wrong_composer")
+    elif note in await planner.locator(".gc-template").inner_text():
+        raise _Failure("office_plan_memo_in_request")
+    await button("back").click()
+    await dialog.locator('[data-tab="home"]').click()
+    await dialog.locator('[data-go="calendar"]').click()
+    await button("month").wait_for(timeout=4800)
+    for key, count in (("year", 12), ("day", 0), ("week", 7), ("month", 42)):
+        await button(key).click()
+        if await button("choose-month" if key == "year" else "date").count() != count:
+            raise _Failure("office_plan_" + key)
+        await check_width()
+    chosen = planner.locator(f'[data-day="{plan["start"][:10]}"]')
+    await chosen.click(timeout=3000)
+    selected_plan = button("details").filter(has_text=title)
+    await selected_plan.wait_for(timeout=3000)
+    if not await selected_plan.evaluate("""row => {
+        const card=row.getBoundingClientRect();
+        const panel=row.closest("dialog");
+        const bottom=Math.min(panel.getBoundingClientRect().bottom, innerHeight);
+        const top=panel.querySelector(".gc-tabs").getBoundingClientRect().bottom;
+        return card.top >= top && card.bottom <= bottom + 1;
+    }"""):
+        raise _Failure("office_plan_clipped_after_selection")
+    if not await chosen.evaluate("el => el === document.activeElement"):
+        raise _Failure("office_plan_date_focus")
+    await check_width()
+    await _shot(page, mm, path.with_stem(path.stem + "-calendar"))
+    if not mobile:
+        await button("details").click()
+        await button("draft").click()
+        await dialog.wait_for(state="hidden", timeout=3000)
+        box = page.locator("#create_post #post_textbox")
+        draft = await box.input_value()
+        if not draft.startswith("@ミオ ") or title not in draft or note in draft:
+            raise _Failure("office_plan_draft")
+        await box.fill("")
+        await page.locator("#global-header .gc-home").click()
+    else:
+        await dialog.locator('[data-tab="home"]').click()
+    print(f"PASS {path.stem} schedule, four calendar views and correct draft access", flush=True)
+
+
 async def _workspace(page, mm, targets, path):
     phone = path.stem == "office-mobile"
     guest = path.stem == "office-guest"
@@ -498,6 +624,11 @@ async def _workspace(page, mm, targets, path):
     await dialog.wait_for()
     await _header_clear(page, path)
     await _company(page, mm, path, dialog, guest)
+    room = (await mm.api(f"/posts/{targets[0][0]}"))["channel_id"]
+    ids = {p["id"] for p in await mm.posts(room)}
+    await _plans(page, mm, path, dialog, guest)
+    if ids != {p["id"] for p in await mm.posts(room)}:
+        raise _Failure("office_plan_sent")
     await dialog.locator('[data-go="cases"]').click()
     case = dialog.locator(".gc-case").filter(has_text="待機時間").first
     await case.wait_for(timeout=3000)
@@ -1103,6 +1234,11 @@ async def _run(mm, channel, root, output, metrics, speakers):
                                 "httpOnly": True,
                             },
                             {"url": mm.site, "name": "MMUSERID", "value": uid},
+                            *(
+                                [{"url": mm.site, "name": "MMCSRF", "value": mm.csrf[uid]}]
+                                if uid in mm.csrf
+                                else []
+                            ),
                         ]
                     )
                     page = await context.new_page()
