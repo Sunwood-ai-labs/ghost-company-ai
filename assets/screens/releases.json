@@ -72,5 +72,14 @@
       "assets/screens/v0.1.10/calendar.png": "4eaa92ae6b1b440cd34192baacd4aaf330c8168c909c2c20c94a18b0c9f4a491",
       "assets/screens/v0.1.10/schedule.png": "0d9551814070d0cef2ba9f66afac078daeed80a0df4b34b288276cd73171afea"
     }
+  },
+  "v0.1.11": {
+    "run": 50591245797,
+    "images": {
+      "assets/screens/v0.1.11/english.png": "baaf74854e8c2e83cfc8efad8b0b4b017fddc28ed8d6325cb66a052967d50468",
+      "assets/screens/v0.1.11/japanese.png": "a9b4a00caa522473b531a529a8cfbf765eba40114a24c6fcb8b6c2e58f2c7b2b",
+      "assets/screens/v0.1.11/workspace.png": "dcf1995596aa874a9aae60e28eb25cd16b8dc2426806654f8595e032962e5ade",
+      "assets/screens/v0.1.11/source.png": "dff8fd5b54e5f4188e2a76dde17003968d87a7ba958c34be220ff1c7317a5435"
+    }
   }
 }

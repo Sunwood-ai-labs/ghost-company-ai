@@ -20,6 +20,17 @@ def test_pin_existing_art_without_changing_historical_tag():
     assert "../../assets/" not in body
 
 
+@pytest.mark.parametrize("ref", [None, "b" * 40])
+def test_linked_portraits_share_the_immutable_release_tree(ref):
+    _, body = publication(Path.cwd(), "v0.1.10", 50589692455, ref)
+    base = f"https://raw.githubusercontent.com/Sunwood-ai-labs/ghost-company-ai/{ref or 'v0.1.10'}"
+    for page in ("calendar", "schedule"):
+        url = f"{base}/assets/screens/v0.1.10/{page}.png"
+        assert body.count(f'href="{url}"') == 1
+        assert body.count(f'src="{url}"') == 1
+    assert "../../assets/" not in body
+
+
 def test_default_pins_version():
     _, body = publication(Path.cwd(), "v0.1.0", 50554721313)
     assert "/v0.1.0/assets/release-header-v0.1.0.svg)" in body

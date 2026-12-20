@@ -12,7 +12,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 
 専用 Bot が1つあれば、本人 DM だけで使い始められます。社員ごとに Bot を用意すれば、3人がそれぞれの名前とアイコンで同じスレッドに進捗を返します。
 
-**v0.1.10**　[変更点](docs/releases/v0.1.10.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [5人の使い方を検討](docs/usability.md)
+**v0.1.11**　[変更点](docs/releases/v0.1.11.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [5人の使い方を検討](docs/usability.md)
 
 <p align="center">
   <a href="assets/screens/ja/room.png"><img src="assets/screens/ja/room.png" alt="パステルの開発室。社長のログイン待機時間の依頼と、右側に並ぶ6件の返信"></a>
@@ -20,7 +20,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 
 *初期配色のパステル。中央で社長がログインの待機時間を調べるよう依頼し、右のスレッドに4人が進捗を返しています。*
 
-画像は v0.1.11 開発版の実画面です。画像を選ぶと原寸で開きます。[画面試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50591245797)では、使い捨ての Mattermost Team Edition 10.11.0 とテスト用の社員アカウントを用意し、Chrome で PC 幅と 390px 幅を確認しました。モデルには固定応答を使い、[実際のモデルの動作](docs/inference-lab.md)は別途検証しています。
+画像を選ぶと原寸で開きます。[画面試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50591245797)では、使い捨ての Mattermost Team Edition 10.11.0 とテスト用の社員アカウントを用意し、Chrome で PC 幅と 390px 幅を確認しました。モデルには固定応答を使い、[実際のモデルの動作](docs/inference-lab.md)は別途検証しています。
 
 ## 表示言語を変える
 
@@ -61,6 +61,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 | --- | --- | --- |
 | 承認の前後で何が変わるか試す | [ローカルデモ](#まずは手元で試す) | Python 3.11 以上、Git |
 | 検索欄で担当を選び、案件を開く | [依頼と案件](docs/guides/v0.1.7.md) | プラグインを入れられる管理者、Web ブラウザ |
+| 表示言語を切り替える | [会社メニューと管理画面](docs/guides/v0.1.11.md) | ブラウザで日英を選択。承認の原文は保持 |
 | 予定を立てる | [カレンダーと予定一覧](docs/guides/v0.1.10.md) · [保存と制限](docs/plans.md) | 本人の Mattermost 設定に保存。時刻は日本時間 |
 | 組織図を見る、スキルから依頼を作る | [会社メニュー](docs/guides/v0.1.9.md) · [使える9件](docs/skills.md) | Web 用プラグイン。本人が確認してから送信 |
 | 配色を変える、図を描く | [パステルと図の表示](docs/guides/v0.1.8.md) · [Markdown・Mermaid・SysML の投稿例](docs/diagrams.md) | Web 用プラグイン。承認対象は原文表示 |
@@ -79,7 +80,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone --branch v0.1.10 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.11 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -93,7 +94,7 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone --branch v0.1.10 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.11 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -203,7 +204,7 @@ PC は検索欄の隣の「会社」、スマホ幅は上部の Ghost から[組
 
 ## Mattermost の検索欄から依頼と案件を開く
 
-管理者が [Web 用プラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.10/ghost-company-v0.1.10.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
+管理者が [Web 用プラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.11/ghost-company-v0.1.11.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
 
 - 「依頼」で全員か1人を選ぶと、書きかけの下書きの先頭に宛先が入ります。内容を確認して自分で送信してください。
 - 「案件」はこの部屋で読み込んだ最新30スレッドまでを表示します。通知時刻を確認し、[部屋の返信や本人の DM へ移動](docs/chat-design.md)できます。
@@ -307,7 +308,7 @@ ghostco agent about --identity shiori
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.1.10
+python -m tools.check_docs --tag v0.1.11
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools
