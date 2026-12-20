@@ -38,8 +38,7 @@ def help_text(names: Names) -> str:
 **@{names.Research}** 登録資料を調査
 **@{names.Dev}** 3人で修正と検証
 **@{names.QA}** 現在の Git 基準版を検査
-同じスレッドで !status または !stop
-!members で担当を確認。承認はCEOの専用DMで行います。"""
+進捗は依頼の下の「返信」に表示します。\n依頼主は !members で担当を確認。!status で状況を確認、!stop で停止。\n承認と差分の確認は依頼主と{names.Coordinator}のDMで行います。"""
 
 
 def command(

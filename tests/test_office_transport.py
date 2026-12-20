@@ -165,6 +165,19 @@ class OfficeTests(unittest.IsolatedAsyncioTestCase):
             self.channels[ROOM] = dict({"id": ROOM, "type": "G", "delete_at": 0}, **change)
             self.assertFalse(await self.mm.validate_room(ROOM, ROOT))
 
+    async def test_button_props_keep_private_ids_out_of_room(self):
+        await self.mm.open_topic("案件")
+        await self.mm.send(DM, TOPIC, "報告", origin=(ROOM, ROOT))
+        self.assertEqual(self.sent[-1]["props"], {"ghostco_room": ROOM, "ghostco_root": ROOT})
+        await self.mm.announce(ROOM, ROOT, "受付", owner_entry=True)
+        self.assertEqual(self.sent[-1]["props"], {"ghostco_owner": OWNER})
+        self.assertNotIn(DM, str(self.sent[-1]))
+        self.assertNotIn(TOPIC, str(self.sent[-1]))
+        with self.assertRaises(ValueError):
+            await self.mm.send(DM, TOPIC, "報告", origin=(DM, ROOT))
+        with self.assertRaises(ValueError):
+            await self.mm.send(DM, TOPIC, "報告", origin=(ROOM, "bad"))
+
     async def test_topic(self):
         self.assertEqual(await self.mm.open_topic("案件"), (DM, TOPIC))
         reply = self.posts[REPLY] = post(DM, id=REPLY, root_id=TOPIC)

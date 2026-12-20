@@ -1,3 +1,11 @@
+button.gc-private-open {
+    min-height: 44px; padding: 6px 14px; margin: 5px 0; border-radius: 10px;
+    background: var(--button-bg, #2255aa); color: var(--button-color, white);
+    border: 1px solid transparent; font: 700 14px/1.4 system-ui, sans-serif; cursor: pointer;
+}
+button.gc-private-open:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
+button.gc-private-open:disabled { cursor: wait; }
+.gc-private [role="status"] { display: block; font-size: 14px; line-height: 1.6; }
 button.gc-thread-help {
     flex: none; display: inline-flex; align-items: center; justify-content: center;
     min-width: 46px; min-height: 44px; border: 0; padding: 0 6px; margin: 0 4px;

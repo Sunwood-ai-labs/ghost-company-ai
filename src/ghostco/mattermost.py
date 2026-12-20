@@ -335,32 +335,58 @@ class Mattermost:
         self.trust_topic(channel, root)
         return channel, root
 
-    async def announce(self, channel: str, root: str, text: str) -> None:
+    async def announce(
+        self, channel: str, root: str, text: str, *, owner_entry: bool = False
+    ) -> None:
         """Callers supply fixed notices only. Approval prompts belong in send()."""
         if not text.strip() or len(text) > _LIMIT:
             raise ValueError("通知文が不正です")
         if not await self.validate_room(channel, root):
             raise RuntimeError("通知先を確認できません")
         message = text.translate(str.maketrans(_UNSAFE, "｀＠：／．"))
-        await self._deliver(channel, root, message)
+        # The requester already authored the room root. No DM or job identifiers go here.
+        props = {"ghostco_owner": self._owner} if owner_entry else {}
+        await self._deliver(channel, root, message, props)
 
-    async def send(self, channel: str, root: str, text: str, *, approval: bool = False) -> None:
+    async def send(
+        self,
+        channel: str,
+        root: str,
+        text: str,
+        *,
+        approval: bool = False,
+        origin: tuple[str, str] | None = None,
+    ) -> None:
+        props = {}
+        if origin is not None:
+            room, parent = origin
+            if room not in self._rooms or not _id(parent) or (channel, root) not in self._topics:
+                raise ValueError("専用DMと依頼元を確認してください。")
+            # Only the owner's private replies carry the exact public origin.
+            props = {"ghostco_room": room, "ghostco_root": parent}
         message = format_message(text, approval=approval)
         await self._login()
         if not await self._dm(channel) or not await self._root(
             channel, root, bot=(channel, root) in self._topics
         ):
             raise RuntimeError("返信先の DM または親投稿を確認できません")
-        await self._deliver(channel, root, message)
+        await self._deliver(channel, root, message, props)
 
-    async def _deliver(self, channel: str, root: str, message: str) -> str:
+    async def _deliver(
+        self, channel: str, root: str, message: str, props: dict[str, str] | None = None
+    ) -> str:
         payload = {"channel_id": channel, "root_id": root, "message": message}
-        result = await self._request("/posts", payload)
+        result = await self._request("/posts", {**payload, "props": props} if props else payload)
         if (
             not isinstance(result, dict)
             or not _id(result.get("id"))
             or result.get("user_id") != self._bot
             or any(result.get(k) != v for k, v in payload.items())
+            or props
+            and (
+                not isinstance(result.get("props"), dict)
+                or any(result["props"].get(k) != v for k, v in props.items())
+            )
         ):
             raise RuntimeError("返信の配送を確認できません")
 
