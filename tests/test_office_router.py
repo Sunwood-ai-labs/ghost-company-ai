@@ -104,7 +104,7 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
         self.scope = Scope("lab", O, C, R)
         self.start()
 
-    def start(self):
+    def start(self, speakers=None):
         self.router = Router(
             self.cfg,
             self.db,
@@ -114,6 +114,7 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
             browser=self.browser,
             team=self.team,
             office=self.office,
+            speakers=speakers,
         )
         self.addAsyncCleanup(self.router.close)
 
@@ -139,6 +140,49 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
         ]:
             self.assertNotIn(forbidden, public)
         self.assertTrue(all((c, p) == (D, P) for c, p, _ in self.chat.private))
+
+    def enable_speakers(self):
+        ids = {"Research": "x" * 26, "Dev": "y" * 26, "QA": "z" * 26}
+        path = self.cfg.home.parent / "team-room.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "rooms": [{"type": "P", "members": [O, B, *ids.values()], "channel_id": C}],
+                    "speakers": ids,
+                }
+            )
+        )
+        self.office = Office.load(path, self.db, "lab", O)
+        speakers = Mock(aliases={"anne_lab": "research", "dev.jun": "dev", "qa_lab": "qa"})
+        speakers.announce = AsyncMock()
+        self.start(speakers)
+        return speakers
+
+    async def test_real_aliases_in_members_and_assignment(self):
+        speakers = self.enable_speakers()
+        await self.group("!members", "roster")
+        self.assertIn("anne_lab", self.chat.notices[-1][1])
+        await self.group("@unassigned 資料を調査", "somebody")
+        self.assertIsNone(self.router.active)
+        await self.group("＠ANNE_LAB 資料を調査")
+        await asyncio.wait_for(self.router.active.task, 4)
+        speakers.announce.assert_awaited_once_with(C, R, "Research")
+        self.assertIn("private research", self.chat.private[-1][-1])
+        self.assertIn("完了", self.chat.notices[-1][1])
+        self.model.propose.assert_not_called()
+        self.clean_room()
+
+    async def test_missing_speaker_never_sends_private_work_to_room(self):
+        speakers = self.enable_speakers()
+        speakers.announce.side_effect = RuntimeError("synthetic private token")
+        await self.group("@dev.jun 調査して")
+        await asyncio.wait_for(self.router.active.task, 4)
+        speakers.announce.assert_awaited_once_with(C, R, "Research")
+        self.assertEqual(self.db.latest(self.scope).state, "FAILED")
+        self.browser.ask.assert_not_called()
+        self.model.propose.assert_not_called()
+        self.assertNotIn("private token", str(self.chat.private))
+        self.clean_room()
 
     async def test_group_commands_and_rejection(self):
         await self.group("雑談", "general", "general")

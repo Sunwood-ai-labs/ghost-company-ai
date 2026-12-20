@@ -1,0 +1,93 @@
+"""Send fixed stage notices through three dedicated Mattermost bots."""
+
+import asyncio
+import re
+
+from .mattermost import Mattermost, _id
+
+STAGES = {
+    "Research": "**Research**　登録資料を調べています。",
+    "Dev": "**Dev**　作業コピーで修正案を作ります。",
+    "QA": "**QA**　読み取り専用コピーで検査します。",
+}
+_RESERVED = {"team", "all", "here", "everyone", "channel", "全員", "みんな"}
+
+
+class Speakers:
+    def __init__(
+        self,
+        site: str,
+        owner: str,
+        rooms: dict[str, tuple[str, frozenset[str]]],
+        identities: dict[str, str],
+        tokens: dict[str, str],
+    ):
+        if (
+            not rooms
+            or identities.keys() != STAGES.keys()
+            or tokens.keys() != STAGES.keys()
+            or not all(map(_id, identities.values()))
+            or not all(isinstance(t, str) and re.fullmatch(r"[!-~]+", t) for t in tokens.values())
+            or len(set(tokens.values())) != len(STAGES)
+        ):
+            raise ValueError("発言用 Bot の設定が不正です")
+        actors = {owner, *identities.values()}
+        if len(actors) != len(STAGES) + 1 or any(
+            not isinstance(users, frozenset) or not actors <= users for _, users in rooms.values()
+        ):
+            raise ValueError("各部屋に CEO と異なる3人の発言用 Bot が必要です")
+        self._owner = owner
+        self._rooms = dict(rooms)
+        self._ids = dict(identities)
+        self._clients = {
+            role: Mattermost(site, owner, tokens[role], rooms=self._rooms) for role in STAGES
+        }
+        self._aliases: dict[str, str] = {}
+        self._closed = False
+
+    @property
+    def aliases(self) -> dict[str, str]:
+        return self._aliases.copy()
+
+    async def start(self, coordinator_id: str) -> None:
+        self._aliases.clear()
+        if self._closed:
+            raise RuntimeError("発言用 Bot は終了しています")
+        if (
+            not _id(coordinator_id)
+            or coordinator_id == self._owner
+            or coordinator_id in self._ids.values()
+            or any(coordinator_id not in users for _, users in self._rooms.values())
+        ):
+            raise ValueError("受付 Bot の設定が不正です")
+
+        aliases = {}
+        roles = {role.lower() for role in STAGES}
+        for role, client in self._clients.items():
+            if await client.identify() != self._ids[role]:
+                raise RuntimeError("発言用 Bot の ID が一致しません")
+            name = client.bot_name.lower()
+            if (
+                not re.fullmatch(r"[a-z0-9_.-]+", name)
+                or name in _RESERVED
+                or name in aliases
+                or (name in roles and name != role.lower())
+            ):
+                raise RuntimeError("発言用 Bot のユーザー名を確認してください")
+            aliases[name] = role.lower()
+
+        await self._clients["Research"].check_owner()
+        self._aliases = aliases
+
+    async def announce(self, channel: str, root: str, role: str) -> None:
+        if self._closed or not self._aliases:
+            raise RuntimeError("発言用 Bot の本人確認が必要です")
+        if role not in STAGES:
+            raise ValueError("担当が不正です")
+        # Mattermost rechecks the pinned login, exact room membership and owner root.
+        await self._clients[role].announce(channel, root, STAGES[role])
+
+    async def close(self) -> None:
+        self._closed = True
+        self._aliases.clear()
+        await asyncio.gather(*(client.close() for client in self._clients.values()))

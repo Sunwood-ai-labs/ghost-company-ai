@@ -7,6 +7,7 @@ import asyncio
 import json
 import os
 import sys
+from contextlib import AsyncExitStack
 from importlib.metadata import version
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from .mattermost import Mattermost
 from .model import Model, ModelConfig
 from .office import Office
 from .router import Router
+from .speakers import Speakers
 
 
 async def serve(
@@ -52,15 +54,36 @@ async def serve(
         transport = Mattermost(
             settings.site, settings.owner, settings.token, rooms=office.rooms if office else None
         )
-        host = Host(settings.home / "host", image=image)
-        router = Router(settings, ledger, host, model, transport, team=team, office=office)
-        try:
+        async with AsyncExitStack() as cleanup:
+            cleanup.push_async_callback(transport.close)
+            host = Host(settings.home / "host", image=image)
+            cleanup.callback(host.close)
+            speakers = None
+            if office and office.speaker_ids:
+                tokens = {
+                    role: os.getenv(f"GHOSTCO_{role.upper()}_BOT_TOKEN", "")
+                    for role in office.speaker_ids
+                }
+                speakers = Speakers(
+                    settings.site, settings.owner, office.rooms, office.speaker_ids, tokens
+                )
+                cleanup.push_async_callback(speakers.close)
+                await speakers.start(await transport.identify())
+                if transport.bot_name.lower() in {*speakers.aliases, "research", "dev", "qa"}:
+                    raise ValueError("受付 Bot には担当と異なるユーザー名を指定してください。")
+            router = Router(
+                settings,
+                ledger,
+                host,
+                model,
+                transport,
+                team=team,
+                office=office,
+                speakers=speakers,
+            )
+            cleanup.push_async_callback(router.close)
             print("Ghost Company　専用Botで接続を開始します。", flush=True)
             await transport.serve(router.handle)
-        finally:
-            await router.close()
-            await transport.close()
-            host.close()
 
 
 async def room_template(settings: Settings, channel: str, output: Path | None):

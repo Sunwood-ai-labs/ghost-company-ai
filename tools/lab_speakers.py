@@ -1,0 +1,304 @@
+"""Opt-in Ubuntu lab. Real Mattermost authors and Docker runs, scripted inference."""
+
+import asyncio
+import json
+import os
+import re
+import sqlite3
+import sys
+import tempfile
+import traceback
+import unicodedata
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+
+from ghostco import cli, router
+from ghostco.config import Settings
+from ghostco.host import IMAGE
+from ghostco.ledger import Ledger, Scope
+from ghostco.model import Model, ModelConfig, Proposal
+from ghostco.review import review
+from tools.acceptance import approval, require
+from tools.lab_mattermost import docker, lab
+from tools.lab_office import until
+from tools.lab_team import DEV, INITIAL, fixture
+
+REQUEST = "@all ログインの待機時間が短くて失敗することがあります。原因を調べて、修正と検査までお願いします。"
+INDIVIDUAL = "@research_lab ログイン時の再現条件だけ、もう一度調べてください。"
+FINDING = "登録資料では待機1秒で失敗し、30秒で成功しました。"
+SUMMARY = "設定の待機時間を30秒に変更しました。"
+
+
+class FakeBrowser:
+    def __init__(self, home):
+        self.questions = []
+
+    def select(self, profile):
+        require(profile == "public")
+        return profile
+
+    async def ask(self, selection, question, answer):
+        require(selection == "public")
+        self.questions.append(question)
+        return FINDING
+
+
+async def provision(mm):
+    team = (await mm.api(f"/channels/{mm.public}"))["team_id"]
+    speakers, tokens = {}, {}
+    for role in ("Research", "Dev", "QA"):
+        name = role.lower() + "_lab"
+        bot = await mm.api("/bots", {"username": name, "display_name": role})
+        uid = bot["user_id"]
+        require(bot["display_name"] == role)
+        token = (await mm.api(f"/users/{uid}/tokens", {"description": "lab only"}))["token"]
+        me = await mm.api("/users/me", token=token)
+        require(me["id"] == uid and me["username"] == name and me["is_bot"])
+        await mm.api(f"/teams/{team}/members", {"team_id": team, "user_id": uid})
+        speakers[role] = uid
+        tokens[f"GHOSTCO_{role.upper()}_BOT_TOKEN"] = token
+
+    members = [mm.owner, mm.bot, *speakers.values(), mm.third]
+    require(len(set(members)) == 6)
+    room = await mm.api(
+        "/channels",
+        {"team_id": team, "name": "lab-office", "display_name": "開発室", "type": "P"},
+    )
+    channel = room["id"]
+    for uid in members[1:]:
+        await mm.api(f"/channels/{channel}/members", {"user_id": uid})
+    actual = await mm.api(f"/channels/{channel}", token=mm.token)
+    require(actual["type"] == "P" and actual["team_id"] == team)
+    require({m["user_id"] for m in await mm.api(f"/channels/{channel}/members")} == set(members))
+    return {"channel_id": channel, "type": "P", "members": members}, speakers, tokens
+
+
+async def ready(mm, task):
+    # A DM round trip proves the production socket is consuming events.
+    probes = set()
+    async with asyncio.timeout(20):
+        for _ in range(10):
+            if task.done():
+                await task
+                raise RuntimeError("early exit")
+            probes.add((await mm.post("!help"))["id"])
+            await asyncio.sleep(1)
+            if any(p["user_id"] == mm.bot and p["root_id"] in probes for p in await mm.posts()):
+                return
+    raise TimeoutError
+
+
+async def exercise(mm, settings, channel, speakers, qa, browser):
+    ledger = Ledger(settings.ledger)
+    baseline = {p["id"] for p in await mm.posts()}
+    root = (await mm.post(REQUEST, channel=channel))["id"]
+    original = await mm.api(f"/posts/{root}")
+    require(
+        original["user_id"] == mm.owner
+        and original["message"] == REQUEST
+        and not original["root_id"]
+    )
+    scope = Scope(mm.site, mm.owner, channel, root)
+
+    async def private(prefix):
+        async def read():
+            for p in await mm.posts():
+                if p["id"] in baseline or p["user_id"] != mm.bot:
+                    continue
+                if p["message"].startswith("```\n" + prefix):
+                    return p
+            return None
+
+        return await until(read, 90)
+
+    async def completion(previous=()):
+        async def read():
+            posts = [
+                p
+                for p in reversed(await mm.posts(channel))
+                if not p["type"]
+                and p["user_id"] not in (mm.owner, mm.third)
+                and p["id"] not in previous
+            ]
+            if posts and posts[-1]["user_id"] == mm.bot and "**完了**" in posts[-1]["message"]:
+                return posts
+            return None
+
+        return await until(read, 15)
+
+    prompt = await private("承認待ち　Dev ")
+    topic = prompt["root_id"]
+    require(topic and topic != root)
+    parent = await mm.api(f"/posts/{topic}")
+    require(parent["channel_id"] == mm.dm and parent["user_id"] == mm.bot and not parent["root_id"])
+    dev = approval(prompt["message"], DEV)
+    require(ledger.latest(scope).state == "WAITING")
+    (work,) = (settings.home / "cases").glob("case-*/Dev-*/settings.json")
+    require(work.read_bytes() == INITIAL)
+    await mm.post("!approve " + dev, topic)
+    prompt = await private("承認待ち　QA ")
+    require(prompt["root_id"] == topic and "読み取り専用" in prompt["message"])
+    vote = approval(prompt["message"], qa)
+    job = ledger.latest(scope)
+    require(vote != dev and job.state == "WAITING")
+    require(ledger.artifacts(job.job_id)[1] in prompt["message"])
+    await mm.post("!approve " + vote, topic)
+    result = await private("DONE　J-" + job.job_id)
+    require(result["root_id"] == topic)
+    refs = ledger.artifacts(job.job_id)
+    require(
+        len(refs) == 3
+        and all(s in result["message"] for s in (*refs, FINDING, SUMMARY, "LOGIN_TIMEOUT　DONE"))
+    )
+    report = review(settings.home, job.job_id, refs[1], require_submitted=True)
+    require("合格 " + refs[2] in report and '+{"login_timeout_seconds":30}' in report)
+    posts = await completion()
+    require([p["user_id"] for p in posts if p["user_id"] != mm.bot] == list(speakers.values()))
+    require(len(browser.questions) == 1)
+    require(ledger.get(job.job_id).state == "DONE")
+
+    forbidden = (
+        dev,
+        vote,
+        topic,
+        *refs,
+        job.job_id,
+        FINDING,
+        SUMMARY,
+        "30秒",
+        "1秒",
+        "LOGIN_TIMEOUT",
+        "settings.json",
+        "login_timeout_seconds",
+        "pathlib",
+        "write_text",
+        "!approve",
+        "!reject",
+        "確認番号",
+        "J-",
+        "http",
+        "```",
+        "合格",
+        "DONE",
+    )
+
+    def check_room(items):
+        for p in items:
+            require(p["root_id"] == root and not p["edit_at"] and not p["delete_at"])
+            require(not p.get("file_ids") and not p.get("props", {}).get("attachments"))
+            text = unicodedata.normalize("NFKC", p["message"])
+            require(not any(word in text for word in forbidden))
+            require(not re.search(r"[a-z0-9]{26}|[a-f0-9]{8}", text))
+
+    check_room(posts)
+    if destination := os.environ.get("GHOSTCO_SCREEN_DIR"):
+        from tools.lab_office_screen import capture
+
+        await capture(mm, channel, root, Path(destination), speakers=speakers)
+
+    # Replies preserve the sole visible root. The owner request is a barrier
+    # after the guest event on the same coordinator WebSocket.
+    before = {p["id"] for p in posts}
+    await mm.post("@all 第三者の依頼です。", root, channel, mm.other)
+    barrier = (await mm.post("!help"))["id"]
+
+    async def acknowledged():
+        return any(p["root_id"] == barrier and p["user_id"] == mm.bot for p in await mm.posts())
+
+    await until(acknowledged, 15)
+    baseline.update(p["id"] for p in await mm.posts() if p["root_id"] == barrier)
+    require(ledger.latest(scope).job_id == job.job_id)
+    require(
+        {
+            p["id"]
+            for p in await mm.posts(channel)
+            if not p["type"] and p["user_id"] not in (mm.owner, mm.third)
+        }
+        == before
+    )
+    await mm.post(INDIVIDUAL, root, channel)
+    more = await completion(before)
+    check_room(more)
+    require([p["user_id"] for p in more if p["user_id"] != mm.bot] == [speakers["Research"]])
+    require(len(browser.questions) == 2 and "再現条件だけ" in browser.questions[-1])
+    second = ledger.latest(scope)
+    require(second.job_id != job.job_id and second.state == "DONE")
+    individual = await private("DONE　J-" + second.job_id)
+    require(individual["root_id"] == topic and FINDING in individual["message"])
+    private_posts = [
+        p for p in await mm.posts() if p["user_id"] == mm.bot and p["id"] not in baseline
+    ]
+    require(sum("!approve " in p["message"] for p in private_posts) == 2)
+    require(all(p["id"] == topic or p["root_id"] == topic for p in private_posts))
+    with closing(sqlite3.connect(settings.ledger.as_uri() + "?mode=ro", uri=True)) as db:
+        require(db.execute("SELECT count(*) FROM jobs").fetchone() == (2,))
+        rows = db.execute(
+            "SELECT job_id,run_id,step,decision FROM approvals ORDER BY step"
+        ).fetchall()
+    require(
+        [(j, step, d) for j, _, step, d in rows] == [(job.job_id, i, "APPROVE") for i in (2, 3)]
+    )
+    require(rows[0][1] != rows[1][1])
+    require((settings.workspace / "settings.json").read_bytes() == INITIAL)
+    require({p.name for p in settings.workspace.iterdir()} == {".git", "settings.json"})
+
+
+async def run(mm, folder):
+    repo, roster, checks = fixture(folder)
+    home = folder / "state"
+    home.mkdir(mode=0o700)
+    ModelConfig("http://127.0.0.1:1", "scripted-lab").save(home)
+    room, speakers, tokens = await provision(mm)
+    rooms_path = folder / "rooms.json"
+    rooms_path.write_text(json.dumps({"rooms": [room], "speakers": speakers}), encoding="utf-8")
+    env = dict(mm.cli_env(), GHOSTCO_HOME=str(home), GHOSTCO_WORKSPACE=str(repo), **tokens)
+    browser = FakeBrowser(home)
+    script = iter([Proposal("待機時間を変更します。", DEV), Proposal(SUMMARY)])
+
+    async def propose(self, instructions, messages, **options):
+        return next(script)
+
+    with (
+        patch.dict(os.environ, env),
+        patch.object(Model, "propose", propose),
+        patch.object(router, "Browser", return_value=browser),
+    ):
+        settings = Settings.environment()
+        task = asyncio.create_task(cli.serve(settings, (roster, checks), office_path=rooms_path))
+        try:
+            await ready(mm, task)
+            await exercise(
+                mm,
+                settings,
+                room["channel_id"],
+                speakers,
+                json.loads(checks.read_bytes())["LOGIN_TIMEOUT"],
+                browser,
+            )
+            require(next(script, None) is None and not task.done())
+        finally:
+            if not task.done():
+                task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+
+async def main():
+    require(sys.platform == "linux" and os.geteuid() != 0)
+    docker("pull", IMAGE, timeout=180)
+    with tempfile.TemporaryDirectory(prefix="speakers-lab-") as folder:
+        async with lab() as mm, asyncio.timeout(420):
+            await run(mm, Path(folder).resolve())
+    print(
+        "PASS speakers scripted_model=true role_bots=3 private_votes=2 research_only=true guest_ignored=true original_unchanged=true"
+    )
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except Exception as exc:  # noqa: BLE001 - redact lab messages and tokens
+        lines = [
+            f.lineno for f in traceback.extract_tb(exc.__traceback__) if f.filename == __file__
+        ]
+        raise SystemExit(f"FAIL speakers {type(exc).__name__} at {lines}") from None

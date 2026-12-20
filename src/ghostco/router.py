@@ -20,13 +20,9 @@ from .mattermost import Mattermost, Post, approval_code
 from .model import Model, ModelError, NextStep, Proposal, exact_source
 from .office import HELP as OFFICE_HELP
 from .office import LABEL, MEMBERS, Office, command
+from .speakers import STAGES, Speakers
 from .team import RosterError, progress
 
-_STAGES = {
-    "Research": "**Research**　登録資料を調べています。",
-    "Dev": "**Dev**　作業コピーで修正案を作ります。",
-    "QA": "**QA**　読み取り専用コピーで検査します。",
-}
 HELP = """新規 DM に依頼を書き、返信で追記できます。
 !approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
 !status　直近の状態を確認　!stop　作業を停止
@@ -92,7 +88,15 @@ class Run:
         if self.assignment:
             await self.guard_room()
             # The room transport receives exclusively fixed text indexed by role.
-            await self.router.notice(self.scope, _STAGES[role])
+            if self.router.speakers:
+                try:
+                    await self.router.speakers.announce(self.scope.channel, self.scope.root, role)
+                except (RuntimeError, OSError, ValueError):
+                    raise Halt(
+                        "FAILED", f"{role} の投稿先または Bot を確認できないため中止しました。"
+                    ) from None
+            else:
+                await self.router.notice(self.scope, STAGES[role])
 
     async def say(self, text: str, kind="progress"):
         ok = await self.router.reply(self.scope, text, approval=kind == "approval")
@@ -381,11 +385,15 @@ class Router:
         browser: Browser | None = None,
         team: tuple[Path, Path] | None = None,
         office: Office | None = None,
+        speakers: Speakers | None = None,
     ):
         self.settings, self.ledger, self.host = settings, ledger, host
         self.model, self.transport = model, transport
         self.browser = browser or Browser(settings.home)
         self.team, self.office = team, office
+        self.speakers = speakers
+        if bool(office and office.speaker_ids) != (speakers is not None):
+            raise ValueError("設定した社員 Bot が不足しています。")
         if office:
             if not team or settings.site != office.site or settings.owner != office.owner:
                 raise ValueError("オフィスの名簿とサイト設定を確認してください。")
@@ -503,7 +511,8 @@ class Router:
     async def handle_office(self, scope: Scope, post: Post):
         if not self.office or scope.channel not in self.office.rooms:
             return
-        parsed = command(post.text, self.transport.bot_name)
+        aliases = self.speakers.aliases if self.speakers else {}
+        parsed = command(post.text, self.transport.bot_name, aliases)
         if not parsed:
             return
         action, text = parsed
@@ -522,6 +531,9 @@ class Router:
             message = OFFICE_HELP
         elif action == "members":
             message = MEMBERS
+            for name, role in aliases.items():
+                label = next(label for label in STAGES if label.lower() == role)
+                message = message.replace(f"**{label}**", f"**{label}**　＠{name}")
         elif action in ("pause", "resume"):
             self.office.pause(scope.channel, action == "pause")
             message = (
