@@ -1,5 +1,9 @@
 // Private planning is independent of the job queue. Only an explicit draft
 // action can copy a title and an occurrence's start time to the current room.
+function calendarCount(n, unit) {
+    return n + " " + unit + (n === 1 ? "" : "s");
+}
+
 function ghostSiteBase(location, teams) {
     const team = teams?.teams?.[teams.currentTeamId]?.name;
     if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(team || "")) throw new Error("team");
@@ -148,7 +152,7 @@ function openPlanner(options, initial) {
                 const month=day.slice(0,4)+"-"+String(i).padStart(2,"0")+"-01";
                 const occupied=[...counts].filter(([d,n])=>d.slice(0,7)===month.slice(0,7)&&n).length;
                 const cell=button(months,dateLabel(month,{month:"short"}),()=>pick(month,"month"),"choose-month");
-                put(cell,"small",en?occupied+" days":occupied+"日");
+                put(cell,"small",en?calendarCount(occupied, "day"):occupied+"日");
                 cell.dataset.month=month.slice(0,7);
             }
             return;
@@ -176,7 +180,7 @@ function openPlanner(options, initial) {
                 if (mode==="month"&& d.slice(0,7)!==day.slice(0,7)) date.classList.add("gc-adjacent");
                 if (d===agenda.today()) date.setAttribute("aria-current","date");
                 const count=counts.get(d);
-                date.setAttribute("aria-label",long(d)+(en?" · "+count+" plans":"　"+count+"件"));
+                date.setAttribute("aria-label",long(d)+(en?" · "+calendarCount(count, "plan"):"　"+count+"件"));
                 if (count) date.classList.add("gc-marked");
                 active(date,d===day);
             }
@@ -215,7 +219,7 @@ function openPlanner(options, initial) {
                 return diff || a.start.localeCompare(b.start);
             });
             container.replaceChildren();
-            const status=put(container,"p",en?rows.length+" plans · one row per series":rows.length+"件　繰り返しは1件にまとめて表示","gc-count");
+            const status=put(container,"p",en?calendarCount(rows.length, "plan")+" · one row per series":rows.length+"件　繰り返しは1件にまとめて表示","gc-count");
             status.setAttribute("role","status");
             for(const row of rows.slice(pageIndex*10,pageIndex*10+10)) itemRow(container,row);
             const controls=group(container);

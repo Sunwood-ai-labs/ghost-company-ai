@@ -872,6 +872,7 @@ async def _figures(page, mm, target, path):
 
 
 async def _render_figures(page, mm, target, path):
+    english = path.stem.endswith("-en")
     response = await page.goto(
         f"{mm.site}/labteam/pl/{target}", wait_until="domcontentloaded", timeout=15000
     )
@@ -929,16 +930,18 @@ async def _render_figures(page, mm, target, path):
         if not coverage[3]:
             raise _Failure("office_figure_obscured")
         await _shot(page, mm, path.with_stem(path.stem + "-" + lang))
-        if path.stem == "office-mobile" and lang == "sysml":
+        if path.stem.startswith("office-mobile") and lang == "sysml":
             child = figure.frame_locator("iframe")
-            await child.get_by_role("button", name="拡大").click()
-            await child.get_by_role("button", name="全体表示").click()
+            await child.get_by_role("button", name="Zoom in" if english else "拡大").click()
+            await child.get_by_role(
+                "button", name="Fit to width" if english else "全体表示"
+            ).click()
             print("PASS narrow SysML fit, zoom and return", flush=True)
-        await figure.get_by_role("button", name="原文を表示").click()
+        await figure.get_by_role("button", name="Show source" if english else "原文を表示").click()
         source = await figure.locator("pre").inner_text()
         if ("connect sensor" if lang == "sysml" else "flowchart TD") not in source:
             raise _Failure("office_figure_source")
-        await figure.get_by_role("button", name="図を表示").click()
+        await figure.get_by_role("button", name="Show diagram" if english else "図を表示").click()
         await svg.wait_for()
     print(f"PASS {path.stem} table, two sandboxed figures, source and back", flush=True)
 
@@ -1240,6 +1243,8 @@ async def _english_gallery(page, mm, path, control, target):
     await open_section("schedule")
     row = dialog.locator(".gc-plan-row").filter(has_text="ログイン画面の確認")
     await row.wait_for()
+    if not (await dialog.locator(".gc-count").inner_text()).startswith("1 plan ·"):
+        raise _Failure("office_plan_count")
     if "Weekly" not in await row.inner_text():
         raise _Failure("office_plan_language")
     await shot("schedule")
@@ -1273,7 +1278,7 @@ async def _english_gallery(page, mm, path, control, target):
     print(f"PASS {path.stem} English gallery, reload and Japanese restore", flush=True)
 
 
-async def _english_room(page, mm, targets, path):
+async def _english_room(page, mm, targets, path, sample):
     """Reopen the conversation in the English Mattermost client at this width."""
     await mm.api(f"/users/{mm.owner}/patch", {"locale": "en"}, method="PUT")
     try:
@@ -1294,6 +1299,11 @@ async def _english_room(page, mm, targets, path):
         await page.mouse.move(1, 1)
         await _header_clear(page, path)
         await _english_gallery(page, mm, path, control, targets[-1][0])
+        if sample:
+            await control.click()
+            await _switch_language(page.locator("#gc-workspace[open]"), "ja", "en")
+            await page.keyboard.press("Escape")
+            await _figures(page, mm, sample, path.with_stem(path.stem + "-en"))
         print(f"PASS {path.stem} English room with no setup banner", flush=True)
     finally:
         await mm.api(f"/users/{mm.owner}/patch", {"locale": "ja"}, method="PUT")
@@ -1385,7 +1395,9 @@ async def _run(mm, channel, root, output, metrics, speakers):
                             await _figures(page, mm, sample, output / f"office-{name}.png")
                     if speakers:
                         async with asyncio.timeout(65):
-                            await _english_room(page, mm, targets, output / f"office-{name}.png")
+                            await _english_room(
+                                page, mm, targets, output / f"office-{name}.png", sample
+                            )
                     print(
                         f"PASS {name} {width}x{height} targets={len(rows)} min_font={min(row[1] for row in rows)} max_overflow={max(max(row[2:]) for row in rows)}",
                         flush=True,
