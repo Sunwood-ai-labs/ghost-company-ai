@@ -1,6 +1,7 @@
 """Render the distributed logo and its three existing symbols to local PNG files."""
 
 import asyncio
+import base64
 import os
 import sys
 from importlib.resources import files
@@ -20,6 +21,18 @@ def _symbols():
         ("research", "dev", "qa"), (colors[0], colors[1], colors[3]), strict=True
     ):
         yield role, "-22 -23 144 144", defs + f'<use href="#body" color="{color}"/>'
+
+
+def badges() -> dict[str, str]:
+    """Use the same artwork in the request picker and the exported profiles."""
+    icons = {}
+    for role, view, content in _symbols():
+        svg = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="{view}">'
+            f'<rect x="-40" y="-40" width="240" height="240" fill="#161630"/>{content}</svg>'
+        )
+        icons[role] = "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+    return icons
 
 
 async def render() -> dict[str, bytes]:

@@ -1,5 +1,5 @@
 // These pages share one native dialog and the active room. Static links open only on a click.
-function companyPages({content, put, make, show, items, c, team, canDraft, insert, project, guide}) {
+function companyPages({content, put, make, show, items, c, team, portrait, canDraft, insert, project, guide}) {
     const roles = {all: "みんな",research:team[1],dev:team[2],qa:team[3]};
     const labels = {all:"全工程",research:"調査",dev:"開発",qa:"検査"};
     const heading = (title, detail) => {
@@ -102,20 +102,25 @@ function companyPages({content, put, make, show, items, c, team, canDraft, inser
             ["検証の記録","blob/develop/docs/verification.md"]]) link(list,title+" ↗",path);
     }
     function structure() {
-        heading("組織図","社長が仕事を決め、4人のAIが分担します。");
+        heading("組織図","社長1人とAI社員4人。受付から調査、開発、検査へ引き継ぎます。");
         const chart=put(content,"ol","","gc-org");
-        for (const [title,text] of [
-            ["社長（人間）","指示、開発と検査それぞれの実行承認、修正案の採否を決めます。"],
-            [team[0]+"（受付）","依頼を振り分け、社長のDMに承認依頼と結果を届けます。"],
-            [team[1]+"（調査）","登録した資料から根拠を集め、開発に渡します。"],
-            [team[2]+"（開発）","専用の作業場所で修正案を作り、検査する版を固定します。"],
-            [team[3]+"（検査）","提出版を別の環境で検査します。問題があれば開発に差し戻します。"]
+        for (const [key,title,text] of [
+            ["ceo","社長（人間）","仕事を依頼し、開発と検査を別々に承認します。修正案の採否も決めます。"],
+            ["coordinator",team[0]+"（受付）","依頼を振り分け、社長のDMに承認依頼と結果を届けます。"],
+            ["research",team[1]+"（調査）","登録した資料から根拠を集め、開発に渡します。"],
+            ["dev",team[2]+"（開発）","修正案を作り、検査する版を固定します。"],
+            ["qa",team[3]+"（検査）","別の環境で検査し、問題があれば開発に戻します。"]
         ]) {
             const row=put(chart,"li");
-            put(row,"strong",title);
-            put(row,"span",text);
+            row.dataset.role = key;
+            if (key === "ceo") {
+                put(row,"span","♛","gc-crown").setAttribute("aria-hidden","true");
+            } else portrait(row, key);
+            const info=put(row,"div");
+            put(info,"strong",title);
+            put(info,"span",text);
         }
-        put(content,"p","同席者は部屋で進捗を確認できます。実行を承認できるのは登録された依頼主だけです。採用の記録で元ファイルは変わりません。","gc-note");
+        put(content,"p","同席者は進捗を確認できます。実行の承認は依頼主だけに届きます。採用を記録しても、元のファイルは変わりません。","gc-note");
         make(content,"担当を選ぶ",()=>show("assign"),"gc-primary");
     }
     return {home, skills:library, settings, development, structure};

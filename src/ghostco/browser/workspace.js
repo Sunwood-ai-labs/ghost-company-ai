@@ -59,6 +59,13 @@ function mountWorkspace(registry, store, openGuide, logo) {
         el.height = 30;
         return el;
     };
+    const roleIcons = __GHOST_BADGES__;
+    const portrait = (parent, role) => {
+        const icon = put(parent, "img", "", "gc-portrait");
+        icon.src = roleIcons[role === "all" ? "coordinator" : role];
+        icon.alt = "";
+        icon.width = icon.height = 40;
+    };
     const make = (parent, label, action, cls) => {
         const btn = put(parent, "button", label, cls);
         btn.type = "button";
@@ -191,7 +198,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
             const row = mine ? make(list, "", () => prepare(c, prefix), "gc-person")
                 : put(list, "div", "", "gc-person");
             row.dataset.role = id;
-            put(row, "span", name.slice(0, 1), "gc-initial");
+            portrait(row, id);
             const who = put(row, "span");
             put(who, "strong", name + "　" + role);
             put(who, "small", note);
@@ -267,7 +274,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
                 }
                 prepare(c,"@"+target[role],body);
             };
-            const options = {content, put, make, show, items, c, team, canDraft:writable(), insert, project, guide:showGuide};
+            const options = {content, put, make, show, items, c, team, portrait, canDraft:writable(), insert, project, guide:showGuide};
             const pages = companyPages(options);
             if (Object.hasOwn(pages,which)) pages[which]();
         }

@@ -12,6 +12,8 @@ from importlib.metadata import version
 from importlib.resources import files
 from pathlib import Path
 
+from .avatars import badges
+
 ID = "ai.sunwood.ghost-company"
 
 
@@ -135,6 +137,7 @@ def bundle(*, brand_dir: Path | None = None) -> bytes:
         )
         .replace("__GHOST_MENU__", json.dumps(menu + "\n" + skin))
         .replace("__GHOST_WORKSPACE__", workspace)
+        .replace("__GHOST_BADGES__", json.dumps(badges()))
         .replace("__GHOST_RICH__", rich)
         .replace("__GHOST_FRAME__", json.dumps(frame_name))
         .replace("__GHOST_IDENTITY__", json.dumps(brand_assets(brand_dir)))

@@ -1,6 +1,7 @@
 """Opt-in Ubuntu lab. Real Mattermost authors and Docker runs, scripted inference."""
 
 import asyncio
+import base64
 import json
 import os
 import re
@@ -87,25 +88,76 @@ async def human_badges():
             await browser.close()
 
 
+async def compare_badges(images, saved):
+    """Match each returned avatar to its owner even after server-side resizing."""
+    require(images.keys() == saved.keys() and len(set(saved.values())) == 6)
+    if set(images.values()) == set(saved.values()):
+        require(images == saved)
+        return
+    from playwright.async_api import async_playwright
+
+    async with asyncio.timeout(30), async_playwright() as pw:
+        browser = await pw.chromium.launch(
+            channel=os.getenv("GHOSTCO_BROWSER_CHANNEL") or None, timeout=12000
+        )
+        try:
+            page = await browser.new_page(offline=True, service_workers="block")
+            pairs = [
+                [base64.b64encode(data).decode() for data in (images[k], saved[k])] for k in images
+            ]
+            matched = await page.evaluate(
+                """async rows => {
+                const read = async payload => {
+                    const img = new Image();
+                    img.src = 'data:image/png;base64,' + payload;
+                    await img.decode();
+                    const canvas = document.createElement('canvas');
+                    canvas.width = canvas.height = 48;
+                    const ctx = canvas.getContext('2d');
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img,0,0,48,48);
+                    return ctx.getImageData(0,0,48,48).data;
+                };
+                const pairs = await Promise.all(rows.map(r => Promise.all(r.map(read))));
+                const delta = (a,b) => a.reduce((s,v,i) => s + Math.abs(v-b[i]),0)/a.length;
+                return pairs.every(([ref,pic],i) => {
+                    const d = delta(ref,pic);
+                    return d < 10 && pairs.every(([other],j) => j === i || delta(other,pic) > d);
+                });
+            }""",
+                pairs,
+            )
+            require(matched)
+        finally:
+            await browser.close()
+
+
 async def set_lab_avatars(mm, speakers):
     """Only the isolated fixture may upload the images. Production CLI only exports."""
     require(re.fullmatch(r"http://127\.0\.0\.1:[1-9]\d{0,4}", mm.site))
     require(str(mm.client.base_url).rstrip("/") == mm.site)
-    require((await mm.api("/users/me"))["username"] == "ceo")
-    images = await render()
-    images.update(await human_badges())
-    headers = {"Authorization": "Bearer " + mm.admin}
-    saved = set()
-    for role, uid in {
+    owner = await mm.api("/users/me")
+    require(owner["username"] == "ceo" and owner["id"] == mm.owner and not owner.get("is_bot"))
+    require(set(speakers) == set(HANDLES))
+    audience = {
         "coordinator": mm.bot,
         **speakers,
         "ceo": mm.owner,
         "observer": mm.third,
-    }.items():
+    }
+    require(len(set(audience.values())) == 6)
+    for role, uid in audience.items():
         profile = await mm.api("/users/" + uid)
+        require(profile["id"] == uid)
         human = role in ("ceo", "observer")
         name = role if human else ("rin" if uid == mm.bot else HANDLES[role])
         require(profile["username"] == name and bool(profile.get("is_bot")) != human)
+    images = await render()
+    images.update(await human_badges())
+    require(set(images) == {role.lower() for role in audience} and len(set(images.values())) == 6)
+    headers = {"Authorization": "Bearer " + mm.admin}
+    saved = {}
+    for role, uid in audience.items():
         path = f"/api/v4/users/{uid}/image"
         response = await mm.client.post(
             path,
@@ -115,8 +167,8 @@ async def set_lab_avatars(mm, speakers):
         require(response.is_success)
         result = await mm.client.get(path, headers=headers)
         require(result.is_success and result.content.startswith(b"\x89PNG\r\n\x1a\n"))
-        saved.add(result.content)
-    require(len(saved) == 6)
+        saved[role.lower()] = result.content
+    await compare_badges(images, saved)
     print("PASS six distinct avatars on four disposable bots, CEO and observer", flush=True)
 
 

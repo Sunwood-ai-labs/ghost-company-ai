@@ -36,3 +36,26 @@ def test_distinct_roles(tmp_path):
     for data in files:
         assert data[:8] == b"\x89PNG\r\n\x1a\n"
         assert struct.unpack(">II", data[16:24]) == (256, 256)
+
+
+def test_company_icons_use_the_same_distinct_local_symbols_as_the_export():
+    import base64
+    import io
+    import tarfile
+    from xml.etree import ElementTree
+
+    from ghostco.avatars import badges
+    from ghostco.plugin import bundle
+
+    sources = badges()
+    assert set(sources) == {"coordinator", "research", "dev", "qa"}
+    assert len(set(sources.values())) == 4
+    with tarfile.open(fileobj=io.BytesIO(bundle()), mode="r:gz") as plugin:
+        main = plugin.extractfile(
+            next(n for n in plugin.getnames() if n.endswith("/main.js"))
+        ).read()
+    for value in sources.values():
+        assert value.encode() in main and value.startswith("data:image/svg+xml;base64,")
+        svg = ElementTree.fromstring(base64.b64decode(value.split(",", 1)[1], validate=True))
+        assert svg.tag.endswith("}svg") and "viewBox" in svg.attrib
+        assert all(use.get("href") == "#body" for use in svg.findall("{*}use"))

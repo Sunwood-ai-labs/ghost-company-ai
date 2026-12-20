@@ -62,7 +62,13 @@
 }
 
 #gc-workspace .gc-org {list-style:none; display:grid;gap:8px;padding:0;}
-#gc-workspace .gc-org li {background:#f1edff; border-radius:10px; padding:12px 16px;line-height:1.6;}
+#gc-workspace .gc-org li {display:flex; align-items:center; gap:12px; background:#f1edff; border-radius:10px; padding:10px 14px; line-height:1.5;}
+#gc-workspace .gc-org li > div {flex:1;min-width:0;}
+#gc-workspace .gc-org li > div > span {font-size:14px;}
+@media(max-width:520px) {
+    #gc-workspace .gc-org li {padding:8px 10px; gap:9px;}
+    #gc-workspace .gc-org :is(.gc-portrait,.gc-crown) {width:36px;height:36px;}
+}
 #gc-workspace .gc-org li:first-child {background:#fff2cd;}
 #gc-workspace .gc-org li:nth-child(2) {background:#f6f6fb;}
 #gc-workspace .gc-org li:nth-child(4) {background:#ffe5d6;}

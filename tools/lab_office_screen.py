@@ -396,6 +396,13 @@ async def _company(page, mm, path, dialog, guest):
         or "社長（人間）" not in await dialog.inner_text()
     ):
         raise _Failure("office_roles")
+    pictures = await dialog.locator(".gc-org img.gc-portrait").evaluate_all("""async icons => {
+        await Promise.all(icons.map(im => im.decode()));
+        return [icons.length,new Set(icons.map(im=>im.src)).size,
+            icons.every(im=>im.naturalWidth === 128 && im.getBoundingClientRect().width >= 35)];
+    }""")
+    if pictures != [4, 4, True] or await dialog.locator(".gc-crown").count() != 1:
+        raise _Failure("office_teammate_portraits")
     if not guest:
         await _shot(page, mm, path.with_stem(path.stem + "-roles"))
     await dialog.locator('[data-tab="home"]').click()
