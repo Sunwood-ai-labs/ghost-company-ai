@@ -1,0 +1,133 @@
+"""Render the public work index from the tracked tasks and verify the pilot crosswalk."""
+
+import argparse
+import csv
+from pathlib import Path
+
+from tools.check_plan import ISSUES, PLANS
+
+
+def table(root: Path) -> str:
+    def read(filename):
+        with (root / "docs" / filename).open(encoding="utf-8-sig", newline="") as stream:
+            return list(csv.DictReader(stream, strict=True))
+
+    tasks = read("tracking/tasks.csv")
+    refs = {r["task"]: [] for r in tasks}
+    for filename in PLANS:
+        for r in read(f"tracking/{filename}.csv"):
+            refs[r["task"]].append(r["id"])
+    for t in read("templates/acceptance.csv"):
+        if int(t["試験ID"][3:]) <= 16:
+            refs["SOLO"].append(t["試験ID"])
+        refs["CREW"].append(t["試験ID"])
+    pilot = read("tracking/pilot-links.csv")
+    expected = read("templates/pilot.csv")
+    if [r["id"] for r in pilot] != [r["ID"] for r in expected]:
+        raise ValueError("pilot-links.csv のIDと順序が試行用紙に一致しません")
+    for n, r in enumerate(pilot, start=1):
+        fixture = "pytest" if n <= 8 else "fixes" if n <= 14 else "notices"
+        if (
+            r
+            != {
+                "id": f"P-{n:02}",
+                "primary": "GC-04" if n <= 14 else "GC-05",
+                "first": "SOLO",
+                "repeat": "CREW",
+                "fixture": f"tools/pilot_{fixture}.py",
+            }
+            or not (root / r["fixture"]).is_file()
+        ):
+            raise ValueError(f"{r['id']} の試行先・課題・準備手順が不正です")
+        for key in ("first", "repeat"):
+            refs[r[key]].append(r["id"])
+    lines = [
+        "# 開発タスクと受入条件",
+        "",
+        (
+            "[現在の Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · "
+            "[マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones) · "
+            "[リリース計画](roadmap.md) · [README](../README.md)"
+        ),
+        "",
+        (
+            "次の作業と検証結果は各 Issue で更新します。下表はこの版での判定です。担当は作業分野を示します。"
+            "「確認済み」はその行の条件を満たした範囲に限ります。原典の全機能やスマホ実機での合格を意味しません。"
+        ),
+        "",
+        "| Issue | 作業 | 担当 | 目標 | 状態 | 確認すること | 根拠 |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for r in tasks:
+        n = r["issue"]
+        file = "../" + r["evidence"]
+        lines.append(
+            f"| [#{n}]({ISSUES}{n}) | {r['task']} | {r['owner']} | {r['target']} | "
+            f"{r['state']} | {r['acceptance']} | [資料]({file}) |"
+        )
+    lines.extend(
+        [
+            "",
+            "## 比較元からたどる",
+            "",
+            "Ghost Company v0.1.6 を基準にした静的な比較です。以降の変化は[版ごとの差](coverage.md)を参照してください。",
+            "",
+            (
+                "- [Ghost Bot 65項目](tracking/ghost-plan.csv) と [M3 Code 74項目](tracking/m3-plan.csv) の行番号は"
+                "[Ghost Bot の原典](ghost-bot-audit.md)・[M3 Code の原典](m3-code-audit.md)に対応します。"
+            ),
+            (
+                "- [画面24件](tracking/screens.csv) は[原典の画面と遷移](ghost-pages.md)をもとに機能とは別に整理しました。"
+                "操作の入口と移動先をひとつずつ確認します。"
+            ),
+            (
+                "- [元キットの10課題](tracking/kit-plan.csv) に対する[受入試験24件](templates/acceptance.csv)には"
+                "元の課題 ID があります。AT-18 は本人 DM だけを受け付ける既定構成で確認し、許可した部屋の拡張は別に試験します。"
+            ),
+            (
+                "- [スマホ試行20件](templates/pilot.csv)には課題 ID がないため[対応表](tracking/pilot-links.csv)を作成しました。"
+                "実行と修正は GC-04、通知の照会は GC-05 を主な検証先にした開発側の分類です。SOLO と CREW の双方で試します。"
+                "課題の準備は[本人による試行](acceptance.md)の成功数に含めません。"
+            ),
+            "",
+            "## 作業ごとの確認範囲",
+            "",
+            "| 作業 | 比較項目・画面・試験の ID |",
+            "| --- | --- |",
+        ]
+    )
+    for key, ids in refs.items():
+        if ids:
+            lines.append(f"| {key} | {', '.join(ids)} |")
+    lines.extend(
+        [
+            "",
+            "## 更新手順",
+            "",
+            (
+                "1. [Issue を作成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/new/choose)し、"
+                "Mattermost の入口、対象者、操作後の状態、検証条件を書きます。"
+            ),
+            "2. [作業一覧](tracking/tasks.csv)に担当分野と Issue を登録します。比較項目の割り当てや根拠が変わるときは該当 CSV も更新します。",
+            (
+                "3. `python -m tools.plan_table` でこのページを再生成し、`python -m tools.check_plan` と "
+                "`python -m tools.plan_table --check` で照合します。"
+            ),
+            "4. 実際に試した環境、公開版、残った差を Issue に残します。確認条件を満たしたものだけを閉じます。",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    root = Path(__file__).resolve().parents[1]
+    path = root / "docs/tasks.md"
+    rendered = table(root)
+    if parser.parse_args().check:
+        if path.read_text(encoding="utf-8") != rendered:
+            raise SystemExit("docs/tasks.md を python -m tools.plan_table で更新してください")
+    else:
+        path.write_text(rendered, encoding="utf-8", newline="\n")

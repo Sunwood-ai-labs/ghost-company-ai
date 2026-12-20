@@ -1,0 +1,25 @@
+id,task,status,observation,evidence
+UI-01,DM,一部,New Conversation はリンとの新しい DM の親投稿から始める。プロジェクトの選択は管理者の設定で行う。,docs/office.md
+UI-02,CAL,未実装,Calendar の日・週・月・年表示はない。,docs/ghost-pages.md
+UI-03,CAL,未実装,Schedule の一覧・追加・移動・取消・復元をチャットから操作できない。,docs/ghost-pages.md
+UI-04,ROOM,一部,Commons の Rooms は登録した非公開チャンネルで進捗を共有できる。社員の自由会話はない。,docs/office.md
+UI-05,CLIENT,未実装,Commons の Showcase に相当する公開作品一覧と詳細画面はない。,docs/ghost-pages.md
+UI-06,CLIENT,未実装,Commons の Feeds に相当する購読管理はない。,docs/ghost-pages.md
+UI-07,LIBRARY,未実装,Customizations の Skills を担当ごとに選んで内容を読む画面がない。,docs/ghost-pages.md
+UI-08,TREE,未実装,Rules で行動条件を編集する画面がない。,docs/ghost-pages.md
+UI-09,MEMORY,一部,Memory の閲覧は管理用 CLI のみ。部屋や社員への同期はない。,docs/upstream.md
+UI-10,TREE,未実装,Behavior Tree のキャンバス・リスト・履歴・共有の操作がない。,docs/ghost-pages.md
+UI-11,BRIDGE,未実装,MCP & Connectors の接続管理画面がない。,docs/ghost-pages.md
+UI-12,BRIDGE,未実装,Packages の導入・削除画面がない。,docs/ghost-pages.md
+UI-13,CLIENT,一部,履歴は Mattermost の検索とスレッドで読み返せる。原典のプロジェクト一覧やアーカイブは未連携。,docs/office.md
+UI-14,IDENTITY,一部,Switch identity は管理用 CLI にある。会話中に切り替える画面はない。,docs/upstream.md
+UI-15,PORTAL,一部,Overview のうち進捗を返信と !status で参照できる。作業をまとめた画面はない。,docs/office.md
+UI-16,PORTAL,一部,Timeline は作業の返信を時系列で確認できる。社員横断の履歴はない。,docs/office.md
+UI-17,REVIEW,一部,Review と Changes は依頼者の DM で !review により検査結果と差分を確認できる。,src/ghostco/review.py
+UI-18,DEV,一部,Files は変更一覧を読める。任意ファイルを開く管理画面はない。,src/ghostco/review.py
+UI-19,SCOPE,対象外,Terminal の対話操作は許可しない。承認された Python だけを実行する。,docs/isolation.md
+UI-20,BROWSER,一部,Browser は資料の選択と照会を DM から行う。ログインと共有設定は専用 PC に限る。,docs/browser.md
+UI-21,PORTAL,一部,Settings の一部に設定ファイルと PC での操作が必要。チャットから設定全体を参照する入口はない。,docs/browser.md
+UI-22,TEAM,一部,Models & Providers は名簿に担当別モデルを設定できる。画面での選択はない。,docs/team.md
+UI-23,CORE,一部,Safety & Defaults は個々の承認で内容を確認できる。全体の安全条件を緩める画面はない。,docs/isolation.md
+UI-24,IDENTITY,一部,人格別設定は管理用 CLI の人格・カード・記憶・使用量に限定。予算・学習や同期の画面はない。,docs/upstream.md

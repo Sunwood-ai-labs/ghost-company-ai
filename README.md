@@ -8,7 +8,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 
 専用 Bot が1つあれば、本人 DM だけで使い始められます。社員ごとに Bot を用意すれば、3人がそれぞれの名前とアイコンで同じスレッドに進捗を返します。
 
-**v0.1.6**　[変更点](docs/releases/v0.1.6.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [検証記録](docs/verification.md) · [5人の使い方を検討](docs/usability.md)
+**v0.1.6**　[変更点](docs/releases/v0.1.6.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [5人の使い方を検討](docs/usability.md)
 
 ## 4人の Ghost
 
