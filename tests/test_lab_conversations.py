@@ -51,3 +51,20 @@ def test_test_runtime_cannot_select_arbitrary_models():
     assert direct.MODEL == group.MODEL == infer.DIALOGUE_MODEL
     with pytest.raises(ValueError), infer.ollama("unused"):
         pytest.fail("Unapproved model must be refused before reaching Docker")
+
+
+@pytest.mark.parametrize(
+    "body,ok",
+    [
+        ("**持ち物**\n- 名札\n- 筆記用具", True),
+        ("**持ち物**\n\n* 筆記用具\n* 名札", True),
+        ("持ち物\n- 名札\n- 筆記用具", False),
+        ("**持ち物**\n名札、筆記用具", False),
+        ("**持ち物**\n- 名札\n- 名札", False),
+        ("**持ち物**\n- 名札\n- 筆記用具\n- 財布", False),
+        ("**持ち物**\n- 名札\n- 筆記用具 !approve", False),
+        ("**持ち物**\n```\n- 名札\n- 筆記用具\n```", False),
+    ],
+)
+def test_packing_list_requires_real_markdown_and_the_two_original_values(body, ok):
+    assert direct.packing_list(body) is ok

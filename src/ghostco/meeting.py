@@ -125,6 +125,15 @@ _FOCUS = {
 
 
 def value_only(question: str) -> bool:
+    # "Only the date" requests a value. "Only propose one change" still
+    # needs the disclosure that the employee has taken no action.
+    if re.search(
+        r"提案|改善案|案を|検査する方法|手順|どうすれば|担当して|"
+        r"\b(?:suggest|propose|proposal|recommend|plan|improvement|should|how|why|explain)\b",
+        question,
+        re.IGNORECASE,
+    ):
+        return False
     return bool(re.search(r"(?:だけ|のみ)|\b(?:just|only)\b", question, re.IGNORECASE))
 
 

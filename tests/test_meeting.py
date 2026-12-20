@@ -235,3 +235,25 @@ def test_short_followup_and_ambiguous_list():
     assert "値だけ" in meeting.prompt("Research", "Just the venue", ("earlier",)).splitlines()[-1]
     for question in ("Research: one; Research: two", "Dev: one; QA: two", "Research: one; QA: "):
         assert meeting._assignment("Research", question) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "音声だけを検査する方法を提案して。",
+        "開発だけで試す案を教えて。",
+        "Just suggest one way to test the sound.",
+        "Propose only one improvement for the team.",
+        "Only QA: how should we test the microphone?",
+    ],
+)
+def test_restricting_a_proposal_does_not_remove_the_proposal_label(question):
+    assert not meeting.value_only(question)
+    assert "実施" in meeting.instructions("QA", question)
+
+
+@pytest.mark.parametrize(
+    "question", ["会場名のみで。", "人数だけ教えて", "Just the venue", "Only the date, please."]
+)
+def test_short_answer_is_still_a_short_answer(question):
+    assert meeting.value_only(question)
