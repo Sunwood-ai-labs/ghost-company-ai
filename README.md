@@ -8,7 +8,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 
 専用 Bot が1つあれば、本人 DM だけで使い始められます。社員ごとに Bot を用意すれば、3人がそれぞれの名前とアイコンで同じスレッドに進捗を返します。
 
-**v0.1.7**　[変更点](docs/releases/v0.1.7.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [5人の使い方を検討](docs/usability.md)
+**v0.1.8**　[変更点](docs/releases/v0.1.8.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [5人の使い方を検討](docs/usability.md)
 
 ## 4人の Ghost
 
@@ -26,7 +26,8 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 | やりたいこと | 最初に開く場所 | 必要なもの |
 | --- | --- | --- |
 | 承認の前後で何が変わるか試す | [ローカルデモ](#まずは手元で試す) | Python 3.11 以上、Git |
-| 検索欄で担当を選び、案件を開く | [Mattermost Web の案内](docs/guides/v0.1.7.md) | プラグインを入れられる管理者、Web ブラウザ |
+| 検索欄で担当を選び、案件を開く | [依頼と案件](docs/guides/v0.1.7.md) | プラグインを入れられる管理者、Web ブラウザ |
+| 配色を変える、図を描く | [パステルと図の表示](docs/guides/v0.1.8.md) · [Markdown・Mermaid・SysML の投稿例](docs/diagrams.md) | Web 用プラグイン。承認対象は原文表示 |
 | スマホのチャットから依頼する | [本人 DM での起動](#本人の-dm-から動かす) | Linux、Docker、専用 Bot、モデル |
 | 登録したページを質問する | [ブラウザの分離と共有設定](docs/browser.md) | Chromium、個人用ページには別の OS ユーザーも必要 |
 | 調査、修正、検査を順に頼む | [3人構成](#3人で修正案を作る) | 専用 Git リポジトリ、名簿、検査の定義 |
@@ -42,7 +43,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone --branch v0.1.7 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.8 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -56,7 +57,7 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone --branch v0.1.7 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.8 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -150,7 +151,7 @@ QA には開発時とは別の承認が必要です。検査が通ったら、�
 
 ## Mattermost の検索欄から依頼と案件を開く
 
-管理者が [Web 用プラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.7/ghost-company-v0.1.7.tar.gz) を有効にすると、同じサーバーの Web 利用者に3人の Ghost のロゴ、壁紙から選んだ配色と薄い Ghost 柄が表示されます。PC では検索欄と同じ列に「依頼」「案件」「案内」「配色」が並びます。「配色」から、すみれ・ミント・あんず・Mattermost標準を選べます。狭い画面では検索欄の横の Ghost から開きます。
+管理者が [Web 用プラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.8/ghost-company-v0.1.8.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
 
 - 「依頼」で全員か1人を選ぶと、書きかけの下書きの先頭に宛先が入ります。内容を確認して自分で送信してください。
 - 「案件」はこの部屋で読み込んだ最新30スレッドまでを表示します。通知時刻を確認し、[部屋の返信や本人の DM へ移動](docs/chat-design.md)できます。
@@ -236,7 +237,7 @@ ghostco agent about --identity shiori
 ```sh
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
-python -m tools.check_docs --tag v0.1.7
+python -m tools.check_docs --tag v0.1.8
 ruff check src tests tools
 ```
 
