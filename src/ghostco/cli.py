@@ -168,6 +168,17 @@ def parser():
     control = cmd.add_parser("panel", help="この端末でブラウザ共有設定を開く")
     control.add_argument("--port", type=int, default=8765)
     control.add_argument("--research-uid", type=int)
+    control.add_argument("--plain", action="store_true", help="背景の柄を表示しない")
+    plugin = cmd.add_parser(
+        "plugin", help="Mattermost Web 全体に背景と案内を追加するプラグインを書き出す"
+    )
+    plugin.add_argument("--output", required=True, type=Path, help="新しい .tar.gz ファイル")
+    theme = cmd.add_parser(
+        "theme", help="Mattermost Web 用の背景を Chromium 拡張機能として書き出す"
+    )
+    theme.add_argument("--site", required=True, help="対象サイトの HTTPS URL")
+    theme.add_argument("--output", required=True, type=Path, help="新しい保存先ディレクトリ")
+    theme.add_argument("--image", type=Path, help="独自の PNG。省略時は同梱の Ghost 柄")
     receipt = cmd.add_parser("export-receipts", help="停止済みのSQLiteコピーから受信IDだけを抽出")
     receipt.add_argument("source", type=Path)
     receipt.add_argument("target", type=Path)
@@ -241,7 +252,19 @@ def main():
             print(review(home, job, args.patch, require_submitted=True))
         elif args.command == "panel":
             with transport_tokens():
-                panel(home_dir(), args.port, args.research_uid)
+                panel(home_dir(), args.port, args.research_uid, plain=args.plain)
+        elif args.command == "plugin":
+            from .plugin import export
+
+            export(args.output)
+            print("プラグインを書き出しました", args.output)
+        elif args.command == "theme":
+            from .theme import create
+
+            create(args.site, args.output, args.image)
+            print(
+                "背景の拡張機能を保存しました。ブラウザの拡張機能画面でこのフォルダーを読み込んでください。"
+            )
         elif args.command == "export-receipts":
             from .receipts import export_receipts
 
