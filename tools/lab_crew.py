@@ -1,5 +1,6 @@
 """Real Japanese mention, HTTPS document, model-written patch and separate QA approval."""
 
+import ast
 import asyncio
 import json
 import os
@@ -18,13 +19,14 @@ from ghostco.host import IMAGE
 from ghostco.ledger import Ledger, Scope
 from ghostco.model import ModelConfig
 from ghostco.review import review
-from tools.acceptance import approval, require
+from tools.acceptance import require
+from tools.drive_evidence import approval_files, checked_vote, review_choice
 from tools.lab_inference import MODEL, completions, ollama, phase
 from tools.lab_mattermost import docker, lab
-from tools.lab_natural import vote_for
+from tools.lab_natural import CREW_ALLOWED
 from tools.lab_office import until
 from tools.lab_speakers import provision, ready, request_review
-from tools.lab_team import INITIAL, document, fixture, owner_reply
+from tools.lab_team import INITIAL, dm_body, document, fixture, owner_reply
 from tools.lab_touch import phone
 
 REQUEST = (
@@ -93,6 +95,53 @@ def delivery_cli(cfg, job_id, revision, *, adopted):
     require(not (cfg.workspace / "timeout.txt").exists())
 
 
+async def check_command(ui, post_id, original):
+    """Inspect only the owner's persisted reply, never the bot's instructions."""
+    require(re.fullmatch("[a-z0-9]{26}", post_id))
+    body = ui.page.locator(
+        f'#threadViewerScrollContainer [id$="{post_id}"] .post-message__text:visible'
+    )
+    mark = body.locator("strong.gc-chat-command")
+    await mark.wait_for()
+    await body.scroll_into_view_if_needed()
+    require(
+        await body.evaluate(
+            """(body, original) => {
+                const marks = body.querySelectorAll('.gc-chat-command');
+                const mark = marks[0];
+                const action = 'a,button,[role="button"],[role="link"],[onclick]';
+                if (marks.length !== 1 || !mark.matches('strong.gc-chat-command') ||
+                    mark.closest(action) || mark.querySelector(action) ||
+                    body.textContent !== original || body.innerText !== original ||
+                    mark.textContent !== original.split(' ')[0]) return false;
+                const css = getComputedStyle(mark);
+                if (!css.display.startsWith('inline') || !(Number(css.fontWeight) >= 600) ||
+                    css.backgroundColor === 'rgba(0, 0, 0, 0)' ||
+                    mark.getClientRects().length !== 1 ||
+                    document.documentElement.scrollWidth > innerWidth + 1) return false;
+                const range = document.createRange();
+                range.selectNodeContents(body);
+                const rects = [mark.getBoundingClientRect(), ...range.getClientRects()];
+                return rects.every(r => {
+                    if (r.left < 0 || r.right > innerWidth ||
+                        r.top < 0 || r.bottom > innerHeight) return false;
+                    for (let el = body; el; el = el.parentElement) {
+                        const box = el.getBoundingClientRect();
+                        const style = getComputedStyle(el);
+                        if (style.overflowX !== 'visible' &&
+                            (r.left < box.left - 1 || r.right > box.right + 1)) return false;
+                        if (style.overflowY !== 'visible' &&
+                            (r.top < box.top - 1 || r.bottom > box.bottom + 1)) return false;
+                    }
+                    return true;
+                });
+            }""",
+            original,
+        )
+    )
+    phase("390px inline command verified " + original.split()[0])
+
+
 async def exercise(mm, cfg, channel, speakers, ui):
     ledger = Ledger(cfg.ledger)
     seen = {p["id"] for p in await mm.posts()}
@@ -121,11 +170,11 @@ async def exercise(mm, cfg, channel, speakers, ui):
                     topic = post["id"]
                     continue
                 require(topic and post["root_id"] == topic)
-                text = post["message"]
-                if text.startswith("```\n" + prefix):
-                    return post
+                text = await dm_body(mm, post)
+                if text.startswith(prefix):
+                    return post, text
                 if "!approve " in text or re.match(
-                    r"^```\n(FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-", text
+                    r"^(FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-", text
                 ):
                     job = ledger.latest(scope)
                     phase(
@@ -137,8 +186,11 @@ async def exercise(mm, cfg, channel, speakers, ui):
         return await until(read, 125)
 
     phase("CEO Japanese request without code; Research and Dev")
-    dev_prompt = await receive("承認待ち　Dev ")
-    dev = vote_for(dev_prompt["message"], crew=True)
+    dev_prompt, _ = await receive("承認待ち　Dev ")
+    proposed, _ = await approval_files(mm, dev_prompt)
+    require(len(proposed) <= 240 and "#" not in proposed and "\x00" not in proposed)
+    require(ast.dump(ast.parse(proposed)) in CREW_ALLOWED)
+    dev = await checked_vote(mm, dev_prompt, proposed)
     job = ledger.latest(scope)
     require(job.state == "WAITING" and job.step == 2 and job.calls == 2)
     (work,) = (cfg.home / "cases").glob("case-*/Dev-*")
@@ -147,19 +199,26 @@ async def exercise(mm, cfg, channel, speakers, ui):
     )
     phase("generated Dev program matches isolated write allowlist")
     await ui.private(root, dev_prompt["id"])
-    await ui.vote(topic, dev_prompt, dev)
-    prompt = await receive("承認待ち　QA ")
-    qa = approval(prompt["message"], QA)
-    require(qa != dev and "読み取り専用" in prompt["message"])
+    await ui.visible(dev_prompt, "承認待ち　Dev ")
+    await ui.visible(dev_prompt, "資料を開く")
+    vote_id = await ui.vote(topic, dev_prompt, dev)
+    await check_command(ui, vote_id, "!approve " + dev)
+    prompt, _ = await receive("承認待ち　QA ")
+    qa = await checked_vote(mm, prompt, QA)
+    _, terms = await approval_files(mm, prompt)
+    require(qa != dev and "読み取り専用" in terms)
     refs = ledger.artifacts(job.job_id)
-    require(len(refs) == 2 and refs[1] in prompt["message"])
+    require(len(refs) == 2 and refs[1] in terms)
     require((work / "timeout.txt").read_bytes() == b"30")
     require(ledger.get(job.job_id).state == "WAITING")
     phase("sealed patch verified before separate QA vote")
-    await ui.vote(topic, prompt, qa)
-    outcome = await receive("DONE　J-" + job.job_id)
-    result = outcome["message"]
-    await ui.visible(outcome, "DONE")
+    await ui.visible(prompt, "承認待ち　QA ")
+    await ui.visible(prompt, "資料を開く")
+    vote_id = await ui.vote(topic, prompt, qa)
+    await check_command(ui, vote_id, "!approve " + qa)
+    outcome, result = await receive("DONE　J-" + job.job_id)
+    await ui.visible(outcome, "作業が完了しました。")
+    await ui.visible(outcome, "資料を開く")
     refs = ledger.artifacts(job.job_id)
     require(len(refs) == 3 and all(x in result for x in (*refs, "TIMEOUT　DONE", "本人の判断")))
     final = ledger.get(job.job_id)
@@ -202,9 +261,9 @@ async def exercise(mm, cfg, channel, speakers, ui):
             )
         )
     reply = await request_review(mm, channel, root, topic, refs, "+30", ui=ui)
-    rendered = await ui.visible(reply, "変更と検査")
-    require("+30" in rendered and "QA 合格" in rendered)
-    phase("touch review visible with +30 and independent QA")
+    await ui.visible(reply, "変更と検査")
+    await ui.visible(reply, "資料を開く")
+    phase("touch review link visible, Drive diff +30 and independent QA verified")
     await ui.capture("review")
     # The room opens the most recent eligible DM reply. Verify the diff first,
     # then send !usage and verify that the same case now opens the usage report.
@@ -212,9 +271,12 @@ async def exercise(mm, cfg, channel, speakers, ui):
         from tools.lab_office_screen import capture
 
         await capture(mm, channel, root, Path(dest), speakers=speakers)
-    await ui.send("!usage", topic)
-    receipt = await receive("モデル呼び出し")
-    tally = await ui.visible(receipt, "モデル呼び出し")
+    usage_id = await ui.send("!usage", topic)
+    receipt, usage = await receive("モデル呼び出し")
+    await ui.visible(receipt, "利用量と費用")
+    require(receipt["props"].get("ghostco_drive"))
+    await ui.visible(receipt, "資料を開く")
+    tally = usage
     n, rows = ledger.call_history(job.job_id)
     require(n == 3 and [r["role"] for r in rows] == ["research", "dev", "dev"])
     require("合計3回" in tally and "research 1回" in tally and "dev 2回" in tally)
@@ -227,10 +289,13 @@ async def exercise(mm, cfg, channel, speakers, ui):
             )
         )
         for key, caption in (("input_tokens", "入力"), ("output_tokens", "出力")):
-            require(f"{caption}{sum(r[key] for r in recorded)} token" in receipt["message"])
+            require(f"{caption}{sum(r[key] for r in recorded)} token" in usage)
     require(
         receipt["props"]["ghostco_root"] == root and receipt["props"]["ghostco_room"] == channel
     )
+    await check_command(ui, usage_id, "!usage")
+    await ui.capture("command-usage")
+    await ui.visible(receipt, "利用量と費用")
     await ui.capture("usage")
     phase("matched three-role usage in the original owner thread")
     await ui.page.goto(
@@ -246,15 +311,16 @@ async def exercise(mm, cfg, channel, speakers, ui):
     async with ui.page.expect_request(f"{mm.site}/labteam/pl/{receipt['id']}", timeout=10000):
         await dialog.locator('[data-private="case"]').tap()
     await ui.page.locator("#reply_textbox:visible").wait_for(timeout=12000)
-    await ui.visible(receipt, "モデル呼び出し")
+    await ui.visible(receipt, "利用量と費用")
     phase("tapped Owner tools and returned to the same private usage report")
 
     # Acceptance records are independent of both execution approvals.
     await asyncio.to_thread(delivery_cli, cfg, job.job_id, refs[1], adopted=False)
-    await ui.send("!adopt " + refs[1], topic)
-    accepted = await receive("採用を記録")
-    confirmation = await ui.visible(accepted, "採用を記録")
-    require("未反映" in confirmation and refs[1] in accepted["message"])
+    await ui.send("!adopt " + review_choice(await dm_body(mm, reply), refs[1]), topic)
+    accepted, decision = await receive("採用を記録しました。")
+    await ui.visible(accepted, "採用を記録しました。")
+    await ui.visible(accepted, "資料を開く")
+    require("未反映" in decision and refs[1] in decision)
     await ui.capture("adoption")
     await asyncio.to_thread(delivery_cli, cfg, job.job_id, refs[1], adopted=True)
     require(ledger.get(job.job_id).calls == 3)

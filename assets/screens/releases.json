@@ -116,5 +116,27 @@
       "assets/screens/v0.3.2/ld-01-desk.png": "186d02be624c60ed4e935a76256b8534b796bc66f95eb5c5b4b4545f45ddb268",
       "assets/screens/v0.3.2/ax-03-invalid.png": "1dbdaf9a65e54bb2f64ffffedb7796350d5812a886a6230f9bcab7255be32a4f"
     }
+  },
+  "v0.4.0": {
+    "runs": {
+      "assets/screens/v0.4.0/meeting.png": 50640460089,
+      "assets/screens/v0.4.0/drive-en.png": 50639056494,
+      "assets/screens/v0.4.0/drive-mobile.png": 50639056494,
+      "assets/screens/v0.4.0/dialogue.png": 50634802117,
+      "assets/screens/v0.4.0/commands.png": 50636910145,
+      "assets/screens/v0.4.0/decision.png": 50636910145,
+      "assets/screens/v0.4.0/sidebar.png": 50639056494,
+      "assets/screens/v0.4.0/sidebar-desktop.png": 50639056494
+    },
+    "images": {
+      "assets/screens/v0.4.0/meeting.png": "f4a7ccc5640f88be9b885cc7b5c440792c63d6ec2efeb9b5c2f42907598764cb",
+      "assets/screens/v0.4.0/drive-en.png": "1f83df9bc14a2418eed29822827bebd955e13cb9c25fcb25e69e6fd08b652c82",
+      "assets/screens/v0.4.0/drive-mobile.png": "a4acb97d69f5116d45e437873608da187042b164cc3c9dad91efd6ac86dc11e6",
+      "assets/screens/v0.4.0/dialogue.png": "2dac98f3e424e44684b1ad1873400113865e2c7f616b4cdc4c4e052c27218650",
+      "assets/screens/v0.4.0/commands.png": "396b51ed8ad2e3605ed80ac1dddc3f16b91bba941c8559cd78280471be9abea5",
+      "assets/screens/v0.4.0/decision.png": "85f15985dd7bb533a850b3b00046143978f6e197c802c0fbec85928e322fa01a",
+      "assets/screens/v0.4.0/sidebar.png": "ebb571c3b59e74fbc20a79a62591fed75dd74b042ac3979ad9a925d73d7dc86d",
+      "assets/screens/v0.4.0/sidebar-desktop.png": "6f78b969660c4c5911e8f1c808adaa3eeebd6a1008c3e569391f4dc7ca69cad7"
+    }
   }
 }

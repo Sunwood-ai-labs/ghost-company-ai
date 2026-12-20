@@ -6,21 +6,37 @@
 
 # Ghost Company
 
-**人間は、社長ひとり。社員は全員AI。**
+**社長はあなた。Mattermost で4人の AI 社員に仕事を頼めます。**
 
-Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、タクミが修正案を作り、ミオがその版を検査します。受付のリンが承認を取り次ぎます。グループには進捗が届き、実行する Python の全文と結果は社長の DM に届きます。変更を実行するか、検査を通った修正案を採用するかは、社長が決めます。
+調べるのはシオリ、修正案を作るのはタクミ、検査はミオ。受付のリンは、実行してよいかを本人だけの DM で確認します。部屋では案件ごとに資料を共有し、会話には要点と対象の版を残します。1対1の相談なら受付 Bot だけで始められます。
 
-専用 Bot が1つあれば、本人 DM だけで使い始められます。社員ごとに Bot を用意すれば、3人がそれぞれの名前とアイコンで同じスレッドに進捗を返します。
-
-**v0.3.2**　[変更点と実画面](docs/guides/v0.3.2.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [前回の画面レビュー](docs/usability.md) · [社員の実行先を選ぶ](docs/harnesses.md) · [5人の利用シナリオ15件と修正結果](docs/journey-results.md)
+**v0.4.0**　[変更点と実画面](docs/guides/v0.4.0.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [前回の画面レビュー](docs/usability.md) · [社員の実行先を選ぶ](docs/harnesses.md) · [5人の利用シナリオ15件と修正結果](docs/journey-results.md)
 
 <p align="center">
-  <a href="assets/screens/ja/room.png"><img src="assets/screens/ja/room.png" alt="パステルの開発室。社長のログイン待機時間の依頼と、右側に並ぶ6件の返信"></a>
+  <a href="assets/screens/v0.4.0/meeting.png"><img src="assets/screens/v0.4.0/meeting.png" alt="説明会の会場と準備を相談する開発室。シオリ、タクミ、ミオの提案と、会場名だけを尋ねる追加質問"></a>
 </p>
 
-*初期配色のパステル。中央で社長がログインの待機時間を調べるよう依頼し、右のスレッドに4人が進捗を返しています。*
+*12人が参加する説明会で、座席、投影、遠隔参加者の音声をどう確認するか。資料を読んだ3人が担当別に提案し、「会場名だけもう一度」と指名されたシオリが「若葉会議室」と返しています。* [実際の検証記録](docs/drive-results.md)
 
-画像を選ぶと原寸で開きます。[画面試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50591245797)では、使い捨ての Mattermost Team Edition 10.11.0 とテスト用の社員アカウントを用意し、Chrome で PC 幅と 390px 幅を確認しました。モデルには固定応答を使い、[実際のモデルの動作](docs/inference-lab.md)は別途検証しています。
+## 部屋の資料を見ながら相談する
+
+PC は検索欄の右の **資料**、スマホ幅では **Ghost → 資料** を開きます。案件名やファイル名で探し、確認したい版を選んで **この版を相談** を押します。宛先と版が入った下書きに質問を書き足し、内容を確認して自分で送信します。選んだ版の本文は、相談相手のモデルに渡ります。
+
+<p align="center">
+  <a href="assets/screens/v0.4.0/drive-en.png"><img src="assets/screens/v0.4.0/drive-en.png" alt="英語に切り替えた共有ストレージ。案件、資料名、作成者、版を確認できる"></a>
+</p>
+
+同じ資料を更新しても旧版を開けます。部屋に参加している人が読む資料と、本人 DM の承認原文や差分は別々に保存されます。v0.3 から更新する場合は、[サーバー機能を含む Linux amd64 版のプラグインと受信プログラム](docs/drive.ja.md)を同時に更新してください。
+
+<p align="center">
+  <a href="assets/screens/v0.4.0/sidebar.png"><img src="assets/screens/v0.4.0/sidebar.png" alt="雑談、全員、開発、告知の目印。非公開の開発室には鍵も並ぶ" width="266"></a>
+  <a href="assets/screens/v0.4.0/dialogue.png"><img src="assets/screens/v0.4.0/dialogue.png" alt="同じDMで日付だけを聞き直し、リンが4月17日と答えた画面" width="266"></a>
+  <a href="assets/screens/v0.4.0/commands.png"><img src="assets/screens/v0.4.0/commands.png" alt="番号を伏せた実行許可と、見分けやすいコマンド名。詳しい内容は資料から開く" width="266"></a>
+</p>
+
+部屋は絵柄と鍵で、操作は色の付いたコマンド名で見分けられます。強調されていても、その操作の受理や実行が決まったわけではありません。リンの返信を確認してください。
+
+どの画像も選ぶと原寸で開けます。使い捨ての Mattermost と Chrome で撮影しました。[今回の画面と使用したモデル](docs/guides/v0.4.0.md)を記録しています。以下には[以前の画面試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50591245797)で、固定の応答を使った操作例も含まれます。
 
 ## 表示言語を変える
 
@@ -45,7 +61,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 
 ## 複数の担当に相談する
 
-検索欄の横の **会社 → 本人用ツール** を開きます。リンとの DM で `!desk` と送っても操作を確認できます。新しい親投稿で `!consult ログインの待機時間を変える前に何を試す？` と送ると、2〜3人の担当が質問だけを受け取って個別に答えます。相談ではファイルを開いたり変更したりしません。
+検索欄の横の **会社 → 本人用ツール** を開きます。リンとの DM で `!desk` と送っても操作を確認できます。新しい親投稿で `!consult ログインの待機時間を変える前に何を試す？` と送ると、2〜3人の担当が質問だけを受け取って個別に答えます。この操作ではファイルを開いたり変更したりしません。回答は本人 DM から「報告.txt」を開いて読みます。
 
 <p align="center">
   <a href="assets/screens/ja/owner-tools.png"><img src="assets/screens/ja/owner-tools.png" alt="本人用ツールで利用量と費用を開き、元の案件に戻る手順を確認した画面" width="320"></a>
@@ -60,10 +76,10 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 <p align="center">
   <a href="assets/screens/ja/thread.png"><img src="assets/screens/ja/thread.png" alt="開発と検査の承認待ちが別々に並ぶスレッドと本人DMのボタン" width="266"></a>
   <a href="assets/screens/ja/cases.png"><img src="assets/screens/ja/cases.png" alt="完了した案件から部屋の返信と本人DMに移動できる" width="266"></a>
-  <a href="assets/screens/ja/review.png"><img src="assets/screens/ja/review.png" alt="本人DMの差分とQA合格の記録。待機時間の修正案は1秒から30秒" width="266"></a>
+  <a href="assets/screens/v0.4.0/decision.png"><img src="assets/screens/v0.4.0/decision.png" alt="採否を一度だけ記録し、元の作業先が未反映のままであることを確認する画面" width="266"></a>
 </p>
 
-この差分は、ログインの待機時間を1秒から30秒に変更する提案です。検査に合格したら、同じ DM の返信欄に `!review` を送って確認します。採用を記録しても元のリポジトリには自動反映されません。
+検査に合格したら、同じ DM の返信欄に `!review` を送ります。「変更と検査-1.txt」を開いて差分と検査内容を読み、続きは `!review 2` で確認します。最終ページにある短い番号付きの操作を返信すると、その版に対して採否が記録されます。
 
 ## 使い方を選ぶ
 
@@ -90,7 +106,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone --branch v0.3.2 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.4.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -104,7 +120,7 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone --branch v0.3.2 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.4.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -118,7 +134,7 @@ Get-Content -Encoding utf8 ..\ghostco-demo\hello.txt
 
 ## 本人の DM から動かす
 
-最初は、破棄できる Linux 環境で試してください。専用の Mattermost Bot、その Bot と1対1で話す本人のユーザー ID、ローカルの Docker Engine、Chat Completions 対応モデルを用意します。受信プロセスは Mattermost に外向きに接続します。インターネットから受信するためのポート開放は不要です。
+まず、[資料の保存機能が入ったプラグイン](docs/drive.ja.md)を専用の Mattermost に導入します。破棄できる Linux 環境、専用 Bot、本人のユーザー ID、ローカルの Docker Engine、Chat Completions 対応モデルを用意してください。受信プログラムから Mattermost へ接続するため、インターネットから受信するポートを開ける必要はありません。
 
 | 設定 | 指定方法 |
 | --- | --- |
@@ -150,12 +166,12 @@ ghostco serve
 
 pytest を使う依頼には、[検査用イメージ](docs/isolation.md#pytest-を使う作業環境) を作成してから `ghostco serve --runtime pytest` を使います。開始時に実行環境を固定し、承認時にも表示します。
 
-本人から専用 Bot に「hello.txt に テスト と書いて」と新規 DM を送ります。返信にある Python 全文を読み、意図どおりなら **その返信と同じスレッド** で承認します。ホストで `cat "$GHOSTCO_WORKSPACE/hello.txt"` を実行し、結果も照合してください。
+本人から専用 Bot に「hello.txt に テスト と書いて」と新規 DM を送ります。本人 DM に表示された2つの「資料を開く」から、指定された版の Python 全文と実行条件を読み、意図どおりなら **その返信と同じスレッド** で承認します。ホストで `cat "$GHOSTCO_WORKSPACE/hello.txt"` を実行し、結果も照合してください。
 
 | DM での操作 | 動作 |
 | --- | --- |
 | 新規の自然文 / 同じスレッドへの追記 | 依頼を開始 / 直前の会話を使って追加依頼 |
-| `!approve 1a2b3c4d` | そのスレッドの表示済みプログラム1件を許可。番号は例 |
+| `!approve 1a2b3c4d` | その返信欄で示された版のプログラム1件を許可。番号は例 |
 | `!reject 1a2b3c4d` | 提案を拒否。別の実行には新しい承認が必要 |
 | `!status` | 状態、経過時間、残りの承認期限、配送結果、記録済みの版を確認 |
 | `!stop` | 停止を要求。書き込み済みの変更は残る |
@@ -192,9 +208,9 @@ ghostco serve --roster /path/to/roster.json --checks /path/to/checks.json
 | Dev | 要約と Git の基準版から作った専用コピー | 変更一覧と提出版の参照 |
 | QA | 提出版の読み取り専用コピーと登録済み検査 | 検査ごとの成否と検証した版 |
 
-QA には開発時とは別の承認が必要です。検査が通ったら、本人 DM の同じ「返信」から `!review` を送ると差分がその DM に投稿されます。`!adopt`（採用）、`!decline`（見送り）、`!revise`（再修正）に、表示された提出版を付けて [判断を1度だけ記録](docs/workflow.md#採否を記録する) できます。採否の記録だけでは実行も反映も始まりません。
+QA の実行には開発時とは別の承認が必要です。`!review` で検査した版の差分を開き、最終ページに表示される `!adopt`（採用）、`!decline`（見送り）、`!revise`（再修正）を短い番号ごと返信すると、[判断を1度だけ記録](docs/workflow.md#採否を記録する)できます。採用した変更は[別の作業先で確認](docs/delivery.md)できます。元のリポジトリには自動で反映しません。
 
-差し戻しは1回、合計5工程まで。最終報告にあるジョブ番号と提出版を使い、`ghostco review "$JOB_ID" "$PATCH_REF"` で [手元の差分と検証記録](docs/workflow.md) を読めます。元の作業ツリーへの反映、マージ、公開、本番反映は自動で行いません。
+差し戻しは1回、合計5工程まで。`!status` の「進捗.txt」にあるジョブ番号と、採用後は「採否の記録.txt」にある完全な提出版を使い、`ghostco review "$JOB_ID" "$PATCH_REF"` で [手元の差分と検証記録](docs/workflow.md) を読めます。元の作業ツリーへの反映、マージ、公開、本番反映は自動で行いません。
 
 ## Mattermost で担当とスキルを選ぶ
 
@@ -214,7 +230,7 @@ PC は検索欄の隣の「会社」、スマホ幅は上部の Ghost から[組
 
 ## Mattermost の検索欄から依頼と案件を開く
 
-管理者が [Web 用プラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.3.2/ghost-company-v0.3.2.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
+管理者が [Linux amd64 用のサーバー機能付きプラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.4.0/ghost-company-v0.4.0.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
 
 - 「依頼」で全員か1人を選ぶと、書きかけの下書きの先頭に宛先が入ります。内容を確認して自分で送信してください。
 - 「案件」はこの部屋で読み込んだ最新30スレッドまでを表示します。通知時刻を確認し、[部屋の返信や本人の DM へ移動](docs/chat-design.md)できます。
@@ -318,7 +334,7 @@ ghostco agent about --identity shiori
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.3.2
+python -m tools.check_docs --tag v0.4.0
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools

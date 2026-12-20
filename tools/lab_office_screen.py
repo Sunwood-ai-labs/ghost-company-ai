@@ -13,6 +13,7 @@ from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
 from ghostco.avatars import badges
+from tools.drive_evidence import record
 from tools.lab_accessibility import exercise as check_keyboard
 
 
@@ -855,8 +856,13 @@ async def _private_link(page, mm, targets, path):
     print(f"Review layout {path.stem}: {layout}", flush=True)
     if (
         "合格" not in body
-        or "!adopt " not in body
-        or any(token in body for token in ("!approve ", "!reject ", mm.admin, mm.other, mm.token))
+        or reply["props"].get("ghostco_kind") != "review"
+        or layout[0]
+        or layout[4]
+        or any(
+            token in body
+            for token in ("!adopt ", "!approve ", "!reject ", mm.admin, mm.other, mm.token)
+        )
     ):
         raise _Failure("office_private_contents")
     if (
@@ -867,7 +873,39 @@ async def _private_link(page, mm, targets, path):
     await node.screenshot(path=path.with_stem(path.stem + "-review"), scale="device", timeout=7500)
     if not layout[2] or max(layout[1], layout[3]) > 2:
         raise _Failure("office_review_wrap")
-    print(f"PASS {path.stem} exact DM reply from room, private diff visible", flush=True)
+    source = await record(mm, reply)
+    if "!adopt " not in source or "合格" not in source:
+        raise _Failure("office_review_document")
+    ref = json.loads(reply["props"]["ghostco_drive"])[0]
+    button = page.locator(
+        f'#threadViewerScrollContainer [id$="{reply["id"]}"] button[data-gc-file]:visible'
+    ).first
+    await button.wait_for(timeout=5000)
+    box = await button.bounding_box()
+    if (
+        await button.get_attribute("data-gc-file") != ref["id"]
+        or "資料を開く" not in await button.inner_text()
+        or not box
+        or min(box["width"], box["height"]) < 44
+    ):
+        raise _Failure("office_review_button")
+    if path.stem == "office-mobile":
+        await button.tap()
+    else:
+        await button.focus()
+        await page.keyboard.press("Enter")
+    library = page.locator("section.gc-library:visible")
+    preview = library.locator('pre[data-drive="preview"]')
+    await preview.wait_for(timeout=8000)
+    if (
+        await preview.inner_text() != source
+        or await library.locator("h3").inner_text() != ref["name"]
+        or await library.locator('[data-drive="version"]').input_value() != str(ref["version"])
+    ):
+        raise _Failure("office_review_mismatch")
+    await page.keyboard.press("Escape")
+    await library.wait_for(state="hidden")
+    print(f"PASS {path.stem} room to exact DM reply and private diff revision", flush=True)
 
 
 async def _diagram_sample(mm):

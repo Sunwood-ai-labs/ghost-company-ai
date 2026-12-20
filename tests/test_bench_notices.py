@@ -28,7 +28,7 @@ class BenchNoticesTest(unittest.TestCase):
                 text = page(case, account)
                 answer = bench.summarize(case, text)
                 bench.validate(case, answer)
-                self.assertEqual(format_message(answer), "```\n" + answer + "\n```")
+                self.assertEqual(format_message(answer), answer)
                 other = page(case, "work" if number == 16 else "personal")
                 for bad in (
                     "",

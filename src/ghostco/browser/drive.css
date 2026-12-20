@@ -1,0 +1,65 @@
+.gc-command .gc-folder-icon { border: 2px solid; border-radius: 3px; height: 12px; margin-top: 3px; }
+.gc-command .gc-folder-icon::before { content: ""; position: absolute; top: -5px; left: -2px; border: 2px solid; border-radius: 3px 3px 0 0; width: 8px; }
+#gc-workspace:has(.gc-library) { width: min(670px,calc(100vw - 24px)); }
+#gc-workspace .gc-library :where(label,button,input,select,pre) { box-sizing: border-box; min-width: 0; max-width: 100%; }
+#gc-workspace .gc-drive-trail, #gc-workspace .gc-drive-title, #gc-workspace .gc-drive-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#gc-workspace .gc-drive-toolbar { align-items: flex-end; margin: 18px 0 10px; flex-wrap: wrap; }
+#gc-workspace .gc-drive-toolbar label { flex: 1 1 148px; }
+#gc-workspace .gc-drive-toolbar .gc-note { flex-basis:100%; margin:2px 0; line-height:1.5; }
+#gc-workspace .gc-drive-toolbar [data-drive=discuss] { color:var(--gc-ink); border-color:#999abc; background:#f5f3ff; }
+#gc-workspace .gc-library :is(input,select) { display: block; background: white; border: 1px solid #999abc; color: #292949; padding: 8px 10px; min-height: 44px; font-family: inherit; font-weight:400; font-size: 15px; line-height: 1.45; width: 100%; border-radius: 9px; }
+#gc-workspace .gc-library input[type=file] { padding: 5px; font-size: 14px; }
+#gc-workspace .gc-library input::file-selector-button { border: 0; border-radius: 6px; padding: 7px 11px; color: #383771; background: #eae8fa; cursor: pointer; margin-right: 8px; }
+#gc-workspace .gc-library input::placeholder { color: #636480; opacity: 1; }
+#gc-workspace .gc-drive-upload { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.35fr); align-items: center; gap: 12px; padding: 15px; margin: 16px 0; border: 1px solid var(--gc-border); border-radius: 13px; background: var(--gc-paper); }
+#gc-workspace .gc-drive-upload button { margin-left: auto; min-width: 120px; }
+#gc-workspace .gc-library button:disabled { background: #e3e2ef; color: #565472; cursor: not-allowed; }
+#gc-workspace .gc-drive-field { display: grid; gap: 5px; margin: 0; font-weight: 600; font-size: 14px; }
+#gc-workspace .gc-drive-trail { background: #f5f3ff; color: #444479; border-radius: 10px; padding-right: 14px; margin-bottom: 10px; }
+#gc-workspace .gc-drive-trail span { text-align: right; }
+#gc-workspace .gc-drive-results section { margin-top: 15px; }
+#gc-workspace .gc-drive-results h4 { margin: 0; font-size: 15px; line-height: 1.5; display: flex; align-items: center; gap: 9px; padding: 8px 0; color: var(--gc-ink); }
+#gc-workspace .gc-drive-results h4::before { content:""; width:16px; height:12px; border-radius:3px; border-top:3px solid #cf8c30; background:#ffe19a; flex-shrink:0; }
+#gc-workspace .gc-drive-item { display: grid; width: 100%; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; text-align: left; align-items: center; padding: 11px 13px; border: 1px solid var(--gc-border); margin: 5px 0; }
+#gc-workspace .gc-drive-item:hover { background: #f5f3ff; border-color:var(--gc-ink); }
+#gc-workspace .gc-drive-item span { background:#dcf5e7; color:#22563f; font-size: 13px; padding: 2px 8px; border-radius: 8px; }
+#gc-workspace .gc-drive-by, #gc-workspace .gc-library small { color: #535373; font-size: 13px; line-height: 1.55; font-weight:400; }
+#gc-workspace .gc-drive-item small { grid-column: 1/-1; }
+#gc-workspace .gc-drive-sheet { background: #fffefb; border: 1px solid #ddd9e4; padding: 20px; margin: 14px 0; border-radius: 9px; box-shadow: 0 3px 9px #31255b0b; }
+#gc-workspace .gc-drive-sheet pre { display:block; margin:0; padding:0; border:0; background:transparent; color: #242242; font: 400 16px/1.85 "Noto Sans JP",sans-serif; max-height: 40vh; white-space:pre-wrap; overflow:auto; overflow-wrap:anywhere; tab-size:4; }
+#gc-workspace .gc-drive-warning { color: #8c2f31; }
+#gc-workspace .gc-drive-saved { color: #20543d; background: #e2f9ec; padding: 6px 10px; border-radius:8px; }
+#gc-workspace .gc-library :focus-visible { outline:3px solid var(--gc-ink); outline-offset:2px; }
+@media (max-width: 1160px) {
+    #global-header .gc-bar .gc-command { padding-inline: 6px; gap:3px; }
+    #global-header .gc-bar .gc-glyph { display:none; }
+}
+@media (min-width:769px) and (max-width:980px) {
+    #global-header .gc-bar .gc-help { display:none; }
+}
+@media (max-width: 560px) {
+    #gc-workspace .gc-drive-upload {grid-template-columns:1fr; gap:10px; padding:12px; }
+    #gc-workspace .gc-drive-upload button {width:100%;}
+    #gc-workspace .gc-drive-sheet { padding:14px; }
+    #gc-workspace .gc-drive-toolbar { gap: 6px; }
+    #gc-workspace .gc-drive-toolbar [data-drive=discuss] { flex:1 0 100%; }
+    #gc-workspace .gc-tabs, #gc-workspace[lang=en] .gc-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; padding:4px 8px; }
+    #gc-workspace .gc-tab, #gc-workspace[lang=en] .gc-tab { padding-inline:1px; font-size:14px; }
+    #gc-workspace {scroll-padding-top:176px;}
+}
+@media (forced-colors:active) {
+    #gc-workspace .gc-drive-item, #gc-workspace .gc-drive-trail, #gc-workspace .gc-drive-sheet { border:1px solid CanvasText; }
+    #gc-workspace .gc-library :focus-visible { outline-color: Highlight; }
+}
+
+/* The short post and file actions are both visible. Keep source text inside the drive. */
+.gc-file-links { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 4px; max-width:100%; }
+.gc-file-links button { display:flex; align-items:center; justify-content:flex-start; gap:6px; flex-wrap:wrap;
+    border:1px solid rgba(var(--center-channel-color-rgb),.28); border-radius:10px;
+    color:var(--center-channel-color); background:var(--center-channel-bg); padding:7px 10px;
+    font:inherit; line-height:1.4; text-align:start; min-height:44px; max-width:100%; overflow-wrap:anywhere; }
+.gc-file-links button span { font-weight:600; color:var(--link-color); }
+.gc-file-links button small { font-size:.9em; }
+.gc-file-links button:hover { border-color:currentColor; }
+.gc-file-links button:focus-visible { outline:3px solid currentColor; outline-offset:2px; }
+@media(max-width:540px){ .gc-file-links button {font-size:14px;width:100%;} }

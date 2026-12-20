@@ -1,4 +1,4 @@
-"""Build the Ghost Company Mattermost Web App plugin without server code."""
+"""Package the Mattermost Web App with an optional versioned drive service."""
 
 import base64
 import gzip
@@ -108,7 +108,7 @@ def brand_assets(folder: Path | None) -> dict[str, str]:
     return pair
 
 
-def bundle(*, brand_dir: Path | None = None) -> bytes:
+def bundle(*, brand_dir: Path | None = None, server: Path | None = None) -> bytes:
     """Make a reproducible Mattermost plugin from the installed distribution."""
     root = files("ghostco.browser")
     css = root.joinpath("theme.css").read_text("utf-8")
@@ -126,6 +126,10 @@ def bundle(*, brand_dir: Path | None = None) -> bytes:
             "periods.js",
             "plan-fields.js",
             "calendar.js",
+            "drive-api.js",
+            "drive.js",
+            "commands.js",
+            "sidebar.js",
             "vendor/ghost-client.js",
         )
     )
@@ -133,11 +137,13 @@ def bundle(*, brand_dir: Path | None = None) -> bytes:
     skin = root.joinpath("workspace.css").read_text("utf-8")
     skin += "\n" + root.joinpath("portal.css").read_text("utf-8")
     skin += "\n" + root.joinpath("calendar.css").read_text("utf-8")
+    skin += "\n" + root.joinpath("drive.css").read_text("utf-8")
     rich = "\n".join(
         root.joinpath(name).read_text("utf-8") for name in ("rich.js", "sysml.js", "diagrams.js")
     )
     skin += "\n" + root.joinpath("diagrams.css").read_text("utf-8")
     skin += "\n" + root.joinpath("brand.css").read_text("utf-8")
+    skin += "\n" + root.joinpath("sidebar.css").read_text("utf-8")
     logo = base64.b64encode(root.joinpath("ghost-company.svg").read_bytes()).decode("ascii")
     frame = diagram_frame()
     frame_name = "diagram-" + hashlib.sha256(frame).hexdigest()[:24] + ".html"
@@ -164,6 +170,24 @@ def bundle(*, brand_dir: Path | None = None) -> bytes:
         "min_server_version": "10.11.0",
         "webapp": {"bundle_path": "webapp/dist/main.js"},
     }
+    binaries = []
+    if server is not None:
+        if (
+            server.is_symlink()
+            or not server.is_file()
+            or not 64 <= server.stat().st_size <= 64 * 1024 * 1024
+        ):
+            raise ValueError("Check the Linux server binary")
+        binary = server.read_bytes()
+        if (
+            binary[:7] != b"\x7fELF\x02\x01\x01"
+            or binary[18:20] != b"\x3e\x00"
+            or binary[16:18] not in {b"\x02\x00", b"\x03\x00"}
+        ):
+            raise ValueError("Expected a Linux amd64 executable")
+        name = "server/dist/ghost-drive"
+        manifest["server"] = {"executables": {"linux-amd64": name}}
+        binaries.append((name, binary))
     result = io.BytesIO()
     with (
         gzip.GzipFile(mode="wb", fileobj=result, mtime=0) as packed,
@@ -173,15 +197,16 @@ def bundle(*, brand_dir: Path | None = None) -> bytes:
             ("plugin.json", json.dumps(manifest).encode()),
             (manifest["webapp"]["bundle_path"], source.encode()),
             ("webapp/dist/" + frame_name, frame),
+            *binaries,
         ):
             entry = tarfile.TarInfo(f"{ID}/{name}")
             entry.size = len(data)
-            entry.mode = 0o644
+            entry.mode = 0o755 if name.startswith("server/") else 0o644
             archive.addfile(entry, io.BytesIO(data))
     return result.getvalue()
 
 
-def export(path: Path, *, brand_dir: Path | None = None) -> None:
-    data = bundle(brand_dir=brand_dir)
+def export(path: Path, *, brand_dir: Path | None = None, server: Path | None = None) -> None:
+    data = bundle(brand_dir=brand_dir, server=server)
     with path.open("xb") as output:
         output.write(data)

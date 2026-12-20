@@ -2,7 +2,7 @@
 
 Start with a local file you can inspect. Then connect one Mattermost bot and try rejecting a proposal before you approve one. Add a private room only after the owner DM works.
 
-This guide targets `v0.3.2`. To check out the source, run `git clone --branch v0.3.2 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git` and enter `ghost-company-ai`. Some CLI messages and bot replies are in Japanese. The [disposable lab guide](self-checks.md) shows what has been verified before connecting any account.
+This guide covers v0.4.0. Start in the root of your [Ghost Company source checkout](https://github.com/Sunwood-ai-labs/ghost-company-ai). Use the same revision for the receiver and plugin. Some CLI messages and bot replies are in Japanese. The [disposable lab guide](self-checks.md) shows what has been verified before connecting any account.
 
 ## 1. Try the offline demo
 
@@ -29,13 +29,30 @@ Get-Content -Encoding utf8 ..\ghostco-demo\hello.txt
 
 The demo simulates the DM, model and approval. It runs a fixed program locally and checks for an empty directory before approval, one file containing `テスト` (“test”) afterward, and zero extra runs when the request arrives again. The output directory must be new. Use `ghostco demo` without `--output` to repeat the test in temporary storage.
 
-## 2. Connect the owner’s DM
+## 2. Install the required Mattermost plugin
 
-For the remaining steps, use a disposable Linux host with the package installed, a local Docker Engine, the ACL tools and a dedicated Mattermost bot. The receiver connects outbound. You can use the built-in chat commands without a web plugin.
+The offline demo is the only step here that can simulate approval. For the connected walkthrough, use Mattermost 10.11.0 or later on Linux amd64. Back up the installation. Download `ghost-company-v0.4.0.tar.gz` from the [release](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.4.0) and compare its SHA-256 with `SHA256SUMS.txt`. To build the archive yourself, use the activated Python environment, Go 1.24.3 or newer and a POSIX shell. Choose an unused archive name.
+
+```sh
+python -m pip install .
+mkdir -p dist
+(
+  cd server || exit 1
+  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o ../dist/ghost-drive .
+) && ghostco plugin --server dist/ghost-drive --output dist/ghost-company-drive.tar.gz
+```
+
+As a system administrator, upload the archive under **System Console → Plugins → Plugin Management**. Upgrade any existing installation under the same ID, `ai.sunwood.ghost-company`. A web-only bundle lacks the server required for private records and shared files. Enable the plugin, check the server logs and reload Mattermost Web over HTTPS.
+
+In a disposable private channel, select **Drive** beside search or **Ghost → Drive** on a narrow screen. Save a small text file in a project folder, reload and compare the contents. Save a second version under the same name and open both versions. Follow the [drive guide](drive.md) to test member access and revocation. Members with read access can see earlier versions too. Folder names do not restrict access.
+
+### Connect the owner’s DM
+
+Use a disposable Linux host with the package installed, a local Docker Engine, the ACL tools and a dedicated Mattermost bot. The receiver connects outbound.
 
 Use a fresh private home for settings, records and source copies. Keep the workspace separate. An approved program can read its contents, so leave out credentials, sockets, browser profiles and unrelated projects. Requests, output and authorized page text can reach the model. Mattermost can retain DMs.
 
-The example assumes Ollama already serves `qwen2.5:3b` locally. Check the image source and digest before use. Replace both Mattermost values with your HTTPS site root without `/api/v4` and the human owner’s 26-character user ID (lowercase letters and digits).
+The example assumes Ollama already serves `qwen2.5:3b` locally. Check the image source and digest before use. Replace both Mattermost values with your HTTPS site root without a trailing slash or `/api/v4` and the human owner’s 26-character user ID (lowercase letters and digits).
 
 ```sh
 umask 077
@@ -53,12 +70,16 @@ ghostco serve
 
 Enter the dedicated bot token at the hidden prompt. For unattended use, supply `MM_BOT_TOKEN` through a secret manager. For a remote Chat Completions endpoint, use HTTPS and pass an environment variable name such as `--key-env MY_MODEL_API_KEY` to `setup`. Keep the key value out of commands and files. Setup saves the configuration. The first model request tests connectivity.
 
+### Try a conversation
+
+In a new one-to-one DM with the bot, ask “Answer in one sentence. What is a smoke test?” Reply in the same thread to ask for an example. Start a new top-level message to change topics. Ordinary questions need no command. A text answer does not establish that anything ran.
+
 ### Check the approval boundary
 
 1. As the owner, send `!help` in a one-to-one DM with the bot. Look for the command list. Start a new top-level message saying “Write the UTF-8 text テスト to hello.txt in the working directory.”
-2. Read the entire proposed Python program and the runtime. In a second terminal, set `GHOSTCO_WORKSPACE` to the same absolute path and check that `test ! -e "$GHOSTCO_WORKSPACE/hello.txt"` succeeds.
+2. Open the source and execution conditions for the proposed version in the owner DM’s drive. Read the entire Python program, check the runtime and confirm which files it can change. Keep these records private and leave bot-generated versions untouched. In a second terminal, set `GHOSTCO_WORKSPACE` to the same absolute path and check that `test ! -e "$GHOSTCO_WORKSPACE/hello.txt"` succeeds.
 3. Reply **in the proposal’s DM thread** with `!reject 1a2b3c4d`, replacing the example with the displayed code. Check `!status` and confirm the file is still absent.
-4. Send a fresh request. If the program does exactly what you intend, reply there with `!approve` followed by a space and the new eight-digit hexadecimal code. Compare the bot’s report with `cat "$GHOSTCO_WORKSPACE/hello.txt"` on the host. Reject unexpected code, including unrelated reads.
+4. Send a fresh request. If the program does exactly what you intend, reply there with `!approve` followed by a space and the new eight-character hexadecimal code. If the source or conditions have changed, stop and review a fresh proposal. Compare the bot’s report with `cat "$GHOSTCO_WORKSPACE/hello.txt"` on the host. Reject unexpected code, including unrelated reads.
 
 Each approval covers one program. It expires after 300 seconds or at the job deadline, whichever comes first. One job can run at a time, with 900 seconds including approvals and up to 24 primary model calls. Busy requests do not queue. Send `!stop` in the original thread to request cancellation. Writes may survive.
 
@@ -115,7 +136,19 @@ ghostco serve --roster "$config/roster.json" \
   --checks "$config/checks.json" --office "$config/office.json"
 ```
 
-As the owner, post `!members` and check the roles. Then send `!qa Run the baseline checks` to test the committed version. Open the coordinator’s new DM thread and inspect the check before approving it. Compare the reported result with the committed input. A failing baseline can be the expected result.
+As the owner, post `!members` and check the roles.
+
+### Discuss a question in the room
+
+For discussion, invite all three employee bots before generating the membership file. If membership has changed, stop the idle receiver and generate a fresh file. Include every member and add the three `speakers` entries as in the [employee bot example](../examples/office-speakers.example.json). Supply their tokens privately as described in [room setup](office.md), then restart with the reviewed file.
+
+Ordinary room conversation does not start a discussion. As the owner, begin a post with one target and `discuss` or `相談`. Try `@qa discuss Which timeout cases should we test?` or `@team discuss What risks should we check first?` for all three roles. Repeat the target and keyword in a thread reply for a follow-up. Answers are visible in the room. Discussion does not run tools, edit files or approve work.
+
+To discuss a document, select a specific version in the room’s shared drive and append your question. For example, use `@dev discuss 〔Login／plan.md／v2〕 Which setting needs to change?` if that version exists. Keep the full-width separators. Choose one UTF-8 .txt, .md or .csv file up to 12 KiB. Share only material suitable for the room and the model. Keep private DM content, execution records and codes out of the room.
+
+### Request work
+
+Send `!qa Run the baseline checks` to test the committed version. Open the coordinator’s new DM thread and inspect the check before approving it. Compare the reported result with the committed input. A failing baseline can be the expected result.
 
 | Start a new room post with | What happens |
 | --- | --- |
@@ -125,11 +158,17 @@ As the owner, post `!members` and check the roles. Then send `!qa Run the baseli
 
 For a relevant registered source, try `!team Investigate the login timeout, update settings.json to match the documented value and run the checks.` The room sees your request and progress. Keep sensitive details out of it. Only `MM_OWNER_ID` can direct work, stop it or approve execution. Use the matching coordinator DM for code, approval codes and results. Approve each Dev program and each QA check separately. QA uses a separate read-only copy. One rework cycle is allowed.
 
-After QA passes, send `!review` in that DM thread to post the diff there. To keep the diff local, copy the full job and patch references from `!status` into `JOB_ID` and `PATCH_REF` and run `ghostco review "$JOB_ID" "$PATCH_REF"` under the same account and home. Compare the tested version and the changes. Record one decision with `!adopt`, `!decline` or `!revise` followed by the full `P…` reference. Adoption leaves the original repository untouched. Apply reviewed changes manually. A revision needs a fresh request.
+## 5. Review a proposal and record a decision
 
-## 5. Add the Web App interface
+After QA passes, reply `!review` in the original coordinator DM thread. Open the review in that DM’s drive. Check the submitted files, diff and QA result. Follow the page commands, such as `!review 2`, through the last page.
 
-Download the [v0.3.2 plugin and checksums](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.3.2). Check the archive against the published digest before enabling it in the Mattermost System Console. Reload Mattermost Web and open **Company** beside search, or **Ghost** at the top of a narrow screen. In Japanese, the first shortcut after search is the Company button. The control beside Close switches languages. The [screenshots](../README.md) show each step, including the separate language setting in the local browser panel.
+Copy one complete command from the final page into the same DM thread. The short reference identifies the reviewed version in that conversation. For example, `!adopt R-1A2B-3C4D` records acceptance. Use the actual reference shown with `!adopt`, `!decline` or `!revise`. If the version is stale, request `!review` again. A recorded decision cannot be overwritten. Adoption does not authorize execution, apply changes or publish them. Apply reviewed changes manually. A revision needs a fresh request.
+
+For local inspection, copy the full job and patch references from `!status` into `JOB_ID` and `PATCH_REF`. Run `ghostco review "$JOB_ID" "$PATCH_REF"` under the same account and home. The CLI takes the full patch reference beginning with `P`.
+
+### Optional interface settings
+
+Open **Company** beside search, or **Ghost** at the top of a narrow screen. In Japanese, the first shortcut after search is the Company button. The control beside Close switches languages. The local browser panel has its own language setting.
 
 Use `ghostco avatars ./ghost-avatars` to export the coordinator, Research, Dev, QA and crowned CEO avatars into a new directory. Each PNG is 256 pixels square. The command only writes files. Apply a profile picture to its intended account in Mattermost if you want to use it.
 

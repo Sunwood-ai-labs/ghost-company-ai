@@ -14,6 +14,7 @@ import traceback
 from collections.abc import AsyncIterator, Iterator
 from contextlib import ExitStack, asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import httpx
 
@@ -111,9 +112,9 @@ def containers() -> Iterator[str]:
             "-e",
             "MM_LOGSETTINGS_ENABLEDIAGNOSTICS=false",
             "-e",
-            f"MM_PLUGINSETTINGS_ENABLE={str(bool(os.getenv('GHOSTCO_SCREEN_DIR'))).lower()}",
+            f"MM_PLUGINSETTINGS_ENABLE={str(bool(os.getenv('GHOSTCO_SCREEN_DIR') or os.getenv('GHOSTCO_LAB_DRIVE'))).lower()}",
             "-e",
-            f"MM_PLUGINSETTINGS_ENABLEUPLOADS={str(bool(os.getenv('GHOSTCO_SCREEN_DIR'))).lower()}",
+            f"MM_PLUGINSETTINGS_ENABLEUPLOADS={str(bool(os.getenv('GHOSTCO_SCREEN_DIR') or os.getenv('GHOSTCO_LAB_DRIVE'))).lower()}",
             "-e",
             "MM_PLUGINSETTINGS_ENABLEMARKETPLACE=false",
             "-e",
@@ -257,10 +258,12 @@ async def install_webapp(instance: Lab) -> None:
         and instance.admin,
         "lab plugin destination",
     )
+    server = os.getenv("GHOSTCO_LAB_DRIVE")
+    package = bundle(server=Path(server) if server else None)
     response = await instance.client.post(
         "/api/v4/plugins",
         headers={"Authorization": "Bearer " + instance.admin},
-        files={"plugin": ("ghost-company.tar.gz", bundle(), "application/gzip")},
+        files={"plugin": ("ghost-company.tar.gz", package, "application/gzip")},
         timeout=25,
     )
     if not response.is_success:
@@ -279,7 +282,7 @@ async def lab() -> AsyncIterator[Lab]:
         async with httpx.AsyncClient(base_url=site, trust_env=False, timeout=8) as client:
             instance = Lab(site, client)
             await instance.setup()
-            if os.getenv("GHOSTCO_SCREEN_DIR"):
+            if os.getenv("GHOSTCO_SCREEN_DIR") or os.getenv("GHOSTCO_LAB_DRIVE"):
                 await install_webapp(instance)
             yield instance
 

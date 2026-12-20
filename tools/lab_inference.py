@@ -18,12 +18,13 @@ from pathlib import Path
 import httpx
 
 from ghostco.host import IMAGE
-from ghostco.mattermost import format_message
 from tools.acceptance import exercise
+from tools.drive_evidence import record
 from tools.lab_mattermost import Lab, docker, lab, local_site
 from tools.lab_observe import observe_conversation, observe_directory
 
 MODEL = "qwen2.5:3b"
+DIALOGUE_MODEL = "qwen3:4b-instruct-2507-q4_K_M"
 
 
 class Failure(Exception):
@@ -48,7 +49,9 @@ def completions(cid: str) -> int:
 
 
 @contextmanager
-def ollama():
+def ollama(model: str = MODEL):
+    if model not in (MODEL, DIALOGUE_MODEL):
+        raise ValueError("unknown lab model")
     phase("create Ollama")
     cid = docker(
         "create",
@@ -73,8 +76,8 @@ def ollama():
                 time.sleep(1)
             else:
                 raise Failure("Ollama did not become ready")
-        phase("download " + MODEL)
-        docker("exec", cid, "ollama", "pull", MODEL, timeout=420)
+        phase("download " + model)
+        docker("exec", cid, "ollama", "pull", model, timeout=420)
         yield cid, site + "/v1"
     finally:
         docker("rm", "-fv", cid)
@@ -88,8 +91,12 @@ async def ready(mm: Lab, proc: asyncio.subprocess.Process) -> None:
         for _ in range(40):
             if proc.returncode is not None:
                 raise Failure(f"serve exited {proc.returncode}")
-            if any(p["user_id"] == mm.bot and p["root_id"] == root for p in await mm.posts()):
-                return
+            for post in await mm.posts():
+                if post["user_id"] == mm.bot and post["root_id"] == root:
+                    if "```" in post["message"]:
+                        raise Failure("fenced readiness response")
+                    await record(mm, post)
+                    return
             await asyncio.sleep(0.5)
     raise Failure("no bot reply to readiness command")
 
@@ -118,16 +125,27 @@ async def consult_and_meter(mm: Lab, ledger: Path) -> None:
                 for post in await mm.posts():
                     if post["user_id"] != mm.bot or post["root_id"] != root:
                         continue
-                    body = post["message"]
+                    message = post["message"]
+                    if "```" in message or "!approve " in message:
+                        raise Failure("unexpected consultation message")
+                    body = await record(mm, post)
                     if any(m in body for m in ("!approve ", "FAILED　", "EXPIRED　")):
                         raise Failure("unexpected approval or failed consultation")
                     if contains in body:
+                        if not post["props"].get("ghostco_drive") or body == message:
+                            raise Failure("missing stored report")
+                        if contains == "DONE　" and (
+                            post["props"].get("ghostco_kind") != "result"
+                            or message != "作業が完了しました。"
+                            or not body.startswith("DONE　J-")
+                        ):
+                            raise Failure("unexpected consultation delivery")
                         return body
                 await asyncio.sleep(0.5)
         raise Failure("missing owner DM report")
 
     result = await reply("DONE　", 105)
-    label = format_message("モデル=" + MODEL).splitlines()[1]
+    label = "モデル=" + MODEL
     if result.count("出力参照=") != 3 or result.count(label) != 3:
         raise Failure("missing role opinions")
     await mm.post("!usage", root=root)
@@ -164,7 +182,11 @@ async def consult_and_meter(mm: Lab, ledger: Path) -> None:
     )
 
 
-async def run_cli(mm: Lab, folder: Path, cli: str, base: str, *, exercise_dm=None) -> None:
+async def run_cli(
+    mm: Lab, folder: Path, cli: str, base: str, *, exercise_dm=None, model: str = MODEL
+) -> None:
+    if model not in (MODEL, DIALOGUE_MODEL) or (exercise_dm is None and model != MODEL):
+        raise ValueError("unknown model for this lab")
     workspace = folder / "work"
     workspace.mkdir()
     # The Docker host runs Python as uid 65534. The parent remains mode 0700.
@@ -179,7 +201,7 @@ async def run_cli(mm: Lab, folder: Path, cli: str, base: str, *, exercise_dm=Non
     phase("ghostco setup")
     result = await asyncio.to_thread(
         subprocess.run,
-        [cli, "setup", "--base-url", base, "--model", MODEL],
+        [cli, "setup", "--base-url", base, "--model", model],
         env=env,
         cwd=folder,
         stdin=subprocess.DEVNULL,

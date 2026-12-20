@@ -2,7 +2,6 @@
 
 import ast
 import asyncio
-import json
 import re
 import shutil
 import sys
@@ -11,7 +10,8 @@ import traceback
 from pathlib import Path
 
 from ghostco.host import IMAGE
-from tools.acceptance import approval, require
+from tools.acceptance import require
+from tools.drive_evidence import approval_files, checked_vote, record
 from tools.lab_inference import MODEL, completions, ollama, phase, run_cli, verify_receipt
 from tools.lab_mattermost import docker, lab
 from tools.lab_observe import observe_directory
@@ -39,11 +39,9 @@ ALLOWED = _allowed("hello.txt", "テスト")
 CREW_ALLOWED = _allowed("timeout.txt", "30")
 
 
-def vote_for(message: str, *, crew: bool = False) -> str:
-    encoded = re.findall(r'"(?:[^"\\\n]|\\.)*"', message)
-    require(len(encoded) == 1)
-    proposed = json.loads(encoded[0])
-    ticket = approval(message, proposed)
+async def vote_for(mm, post, *, crew: bool = False) -> str:
+    proposed, _ = await approval_files(mm, post)
+    ticket = await checked_vote(mm, post, proposed)
     require(len(proposed) <= 240 and "#" not in proposed and "\x00" not in proposed)
     # Reject encoding directives, extra effects, changed literals and unexpected syntax.
     require(ast.dump(ast.parse(proposed)) in (CREW_ALLOWED if crew else ALLOWED))
@@ -60,7 +58,7 @@ async def _send(mm, work, report, ui):
     observed = {p["id"] for p in await mm.posts()}
     with observe_directory(work) as confirm_empty:
         root = await ui.send(REQUEST)
-        approved = False
+        approved = progressed = False
         async with asyncio.timeout(220):
             for _ in range(420):
                 for post in reversed(await mm.posts()):
@@ -75,21 +73,39 @@ async def _send(mm, work, report, ui):
                     )
                     observed.add(post["id"])
                     message = post["message"]
-                    if "!approve" in message:
+                    require("```" not in message and not message.startswith("受付　"))
+                    kind = post["props"].get("ghostco_kind")
+                    if kind == "approval":
+                        require(message.startswith("承認待ち　Dev "))
                         require(not approved and not list(work.iterdir()))
-                        ticket = vote_for(message)
+                        ticket = await vote_for(mm, post)
                         confirm_empty()
                         report["exact_code"] = approved = True
                         phase("allowlisted model program and zero preapproval file events")
                         await ui.thread(root)
                         confirm_empty()
                         await ui.vote(root, post, ticket)
-                    elif state := re.match(
-                        r"^```\n(FAILED|CANCELLED|UNKNOWN|EXPIRED|DONE)　J-", message
-                    ):
+                    elif kind == "progress":
+                        require(approved and not progressed and post["props"].get("ghostco_drive"))
+                        body = await record(mm, post)
+                        require(body != message and body.startswith("Dev　プログラムの結果 DONE"))
+                        progressed = True
+                    else:
+                        require(kind == "result" and post["props"].get("ghostco_drive"))
+                        body = await record(mm, post)
+                        state = re.match(r"^(FAILED|CANCELLED|UNKNOWN|EXPIRED|DONE)　J-", body)
+                        require(state)
                         report["terminal"] = state[1]
-                        require(approved and state[1] == "DONE")
-                        await ui.visible(post, "DONE")
+                        require(
+                            message
+                            == (
+                                "作業が完了しました。"
+                                if state[1] == "DONE"
+                                else "作業を終了しました。"
+                            )
+                        )
+                        require(approved and progressed and state[1] == "DONE")
+                        await ui.visible(post, message)
                         target = work / "hello.txt"
                         require(
                             list(work.iterdir()) == [target]

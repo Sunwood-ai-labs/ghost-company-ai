@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **54 / 63**　`████████▌· 85.7%`
+確認済み **61 / 65**　`█████████▍ 93.8%`
 
-登録64件のうち対象外1件を除き、46件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録66件のうち対象外1件を除き、48件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 2 ・ 進行中 3 ・ 計画 2 ・ 保留 2
+一部 2 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -27,7 +27,7 @@
 | v0.3.0 | 2 / 2 | `██████████ 100%` |
 | v0.3.1 | 1 / 2 | `█████····· 50%` |
 | v0.3.2 | 16 / 16 | `██████████ 100%` |
-| v0.4.0 | 1 / 6 | `█▋········ 16.7%` |
+| v0.4.0 | 8 / 8 | `██████████ 100%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -92,12 +92,14 @@
 | [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX02 | キーボード利用者 | v0.3.2 | 確認済み | AX-02　拡大状態で言語と配色を切り替えて元に戻す | [資料](../docs/journey-results.md) |
 | [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX03 | キーボード利用者 | v0.3.2 | 確認済み | AX-03　図と原文をキーだけで往復し描画できない図の原文も読む | [資料](../docs/journey-results.md) |
 | [#46](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/46) | UXFIX | Web | v0.3.2 | 確認済み | 使いづらい箇所を修正し同じ条件で15件を再試験して画面と結果を公開する | [資料](../docs/journey-results.md) |
-| [#50](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50) | DRIVE | ストレージ | v0.4.0 | 確認済み | 同じ部屋の別人が資料を改訂する。再起動後の旧版と退室後の拒否を確認する | [資料](../docs/journey-results.md) |
-| [#50](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50) | DRIVEUI | Web | v0.4.0 | 進行中 | PCとスマホ幅のMattermostから案件別に探し、開き、保存し、版をたどる | [資料](../docs/roadmap.md) |
-| [#51](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/51) | PROPOSAL | 実行基盤 | v0.4.0 | 進行中 | 本人用の提出版から実行前の原文を開き、確認時と同じ版だけを実行する | [資料](../docs/roadmap.md) |
-| [#51](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/51) | REPORTS | 開発担当 | v0.4.0 | 計画 | 長い報告、差分、検査記録を会話に貼らず、案件ごとの履歴から確認する | [資料](../docs/roadmap.md) |
-| [#52](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52) | TALK | 会話 | v0.4.0 | 進行中 | 実モデルが同じスレッドの文脈で追加質問に答え、別の会話に持ち込まない | [資料](../docs/roadmap.md) |
-| [#52](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52) | MEETING | 会話 | v0.4.0 | 計画 | 社員が共有範囲だけを使って自分の名前で会議に参加する。本人DMとは分離する | [資料](../docs/roadmap.md) |
+| [#50](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50) | DRIVE | ストレージ | v0.4.0 | 確認済み | 同じ部屋の別人が資料を改訂する。再起動後の旧版と退室後の拒否を確認する | [資料](../docs/drive-results.md) |
+| [#50](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50) | DRIVEUI | Web | v0.4.0 | 確認済み | PCとスマホ幅のMattermostから案件別に探し、開き、保存し、版をたどる | [資料](../docs/drive-results.md) |
+| [#51](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/51) | PROPOSAL | 実行基盤 | v0.4.0 | 確認済み | 本人用の提出版から実行前の原文を開き、確認時と同じ版だけを実行する | [資料](../docs/drive-results.md) |
+| [#51](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/51) | REPORTS | 開発担当 | v0.4.0 | 確認済み | 長い報告、差分、検査記録を会話に貼らず、案件ごとの履歴から確認する | [資料](../docs/drive-results.md) |
+| [#52](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52) | TALK | 会話 | v0.4.0 | 確認済み | 実モデルが同じスレッドの文脈で追加質問に答え、別の会話に持ち込まない | [資料](../docs/drive-results.md) |
+| [#52](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52) | MEETING | 会話 | v0.4.0 | 確認済み | 社員が共有範囲だけを使って自分の名前で会議に参加する。本人DMとは分離する | [資料](../docs/drive-results.md) |
+| [#58](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/58) | COMMAND | Web | v0.4.0 | 確認済み | 投稿のコマンド名だけを強調し、本文のコピーと実際の投票が変わらないことをPCとスマホ幅で確認する | [資料](../docs/drive-results.md) |
+| [#60](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/60) | SIDEBAR | Web | v0.4.0 | 確認済み | 部屋の用途と非公開の鍵を見分ける。未読・移動・配色と標準表示への復帰を確認する | [資料](../docs/drive-results.md) |
 
 ## 比較元からたどる
 

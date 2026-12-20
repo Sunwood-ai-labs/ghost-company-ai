@@ -57,9 +57,11 @@ AX01,45,キーボード利用者,v0.3.2,確認済み,AX-01　キーボードで�
 AX02,45,キーボード利用者,v0.3.2,確認済み,AX-02　拡大状態で言語と配色を切り替えて元に戻す,docs/journey-results.md
 AX03,45,キーボード利用者,v0.3.2,確認済み,AX-03　図と原文をキーだけで往復し描画できない図の原文も読む,docs/journey-results.md
 UXFIX,46,Web,v0.3.2,確認済み,使いづらい箇所を修正し同じ条件で15件を再試験して画面と結果を公開する,docs/journey-results.md
-DRIVE,50,ストレージ,v0.4.0,確認済み,同じ部屋の別人が資料を改訂する。再起動後の旧版と退室後の拒否を確認する,docs/journey-results.md
-DRIVEUI,50,Web,v0.4.0,進行中,PCとスマホ幅のMattermostから案件別に探し、開き、保存し、版をたどる,docs/roadmap.md
-PROPOSAL,51,実行基盤,v0.4.0,進行中,本人用の提出版から実行前の原文を開き、確認時と同じ版だけを実行する,docs/roadmap.md
-REPORTS,51,開発担当,v0.4.0,計画,長い報告、差分、検査記録を会話に貼らず、案件ごとの履歴から確認する,docs/roadmap.md
-TALK,52,会話,v0.4.0,進行中,実モデルが同じスレッドの文脈で追加質問に答え、別の会話に持ち込まない,docs/roadmap.md
-MEETING,52,会話,v0.4.0,計画,社員が共有範囲だけを使って自分の名前で会議に参加する。本人DMとは分離する,docs/roadmap.md
+DRIVE,50,ストレージ,v0.4.0,確認済み,同じ部屋の別人が資料を改訂する。再起動後の旧版と退室後の拒否を確認する,docs/drive-results.md
+DRIVEUI,50,Web,v0.4.0,確認済み,PCとスマホ幅のMattermostから案件別に探し、開き、保存し、版をたどる,docs/drive-results.md
+PROPOSAL,51,実行基盤,v0.4.0,確認済み,本人用の提出版から実行前の原文を開き、確認時と同じ版だけを実行する,docs/drive-results.md
+REPORTS,51,開発担当,v0.4.0,確認済み,長い報告、差分、検査記録を会話に貼らず、案件ごとの履歴から確認する,docs/drive-results.md
+TALK,52,会話,v0.4.0,確認済み,実モデルが同じスレッドの文脈で追加質問に答え、別の会話に持ち込まない,docs/drive-results.md
+MEETING,52,会話,v0.4.0,確認済み,社員が共有範囲だけを使って自分の名前で会議に参加する。本人DMとは分離する,docs/drive-results.md
+COMMAND,58,Web,v0.4.0,確認済み,投稿のコマンド名だけを強調し、本文のコピーと実際の投票が変わらないことをPCとスマホ幅で確認する,docs/drive-results.md
+SIDEBAR,60,Web,v0.4.0,確認済み,部屋の用途と非公開の鍵を見分ける。未読・移動・配色と標準表示への復帰を確認する,docs/drive-results.md

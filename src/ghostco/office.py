@@ -34,7 +34,7 @@ LABEL = {
 
 def help_text(names: Names) -> str:
     return f"""**{names.label("Coordinator")}　依頼の書き方**
-**@all** 調査・修正・検査を依頼
+**@all** 調査・修正・検査を依頼\n**@みんな 相談** 社員3人に意見を聞く（実行なし・社員Bot設定時）
 **@{names.Research}** 登録資料を調査
 **@{names.Dev}** 3人で修正と検証
 **@{names.QA}** 現在の Git 基準版を検査

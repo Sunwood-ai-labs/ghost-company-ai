@@ -4,10 +4,12 @@ import json
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import AsyncMock, patch
 
 from tools import bench_fixes, bench_pytest, pilot
-from tools.lab_scenarios import FixedProposals, cases, check_delivery, server_reply
+from tools.lab_scenarios import FixedProposals, cases, check_delivery, result_body, server_reply
 
 
 def record(stdout, state="DONE"):
@@ -113,7 +115,7 @@ class Cases(IsolatedAsyncioTestCase):
             await model.read(prompt[5:], correct)
 
     def test_terminal_reply_includes_the_exact_delivered_answer_and_id(self):
-        sent = "```\nDONE　J-123\nDev　file：a\n変更なし\n```"
+        sent = "DONE　J-123\nDev　file:a\n変更なし"
         check_delivery(sent, "123", "Dev　file:a", "変更なし")
         for altered in (
             sent.replace("123", "456"),
@@ -133,22 +135,85 @@ class Cases(IsolatedAsyncioTestCase):
             "type": "",
             "edit_at": 0,
             "delete_at": 0,
-            "props": {},
-            "message": "```\n承認待ち　Dev 旧\n```",
+            "props": {"ghostco_kind": "approval", "ghostco_reader": "owner"},
+            "message": "承認待ち　Dev 実行確認",
         }
 
         def receive(rows):
-            return server_reply(rows, "bot", "dm", "task", "承認待ち")
+            return server_reply(rows, "bot", "dm", "task", "承認待ち", owner="owner")
 
         self.assertIsNone(receive([dict(post, root_id="another")]))
         self.assertIsNone(receive([dict(post, user_id="owner")]))
         self.assertEqual(receive([post]), post)
         for bad in (
             dict(post, edit_at=1),
-            dict(post, message="```\nFAILED　J-0\n```"),
+            dict(
+                post,
+                message="作業に失敗しました。",
+                props={"ghostco_kind": "result", "ghostco_reader": "owner"},
+            ),
+            dict(post, message="```承認待ち```"),
             dict(post, channel_id="other"),
         ):
             with self.assertRaises(ValueError):
                 receive([bad])
         with self.assertRaises(ValueError):
             receive([post, dict(post, id="duplicate")])
+
+    async def test_only_ask_accepts_an_owner_answer(self):
+        mm = SimpleNamespace(bot="bot", owner="owner", dm="dm")
+        props = {"ghostco_kind": "answer", "ghostco_reader": mm.owner}
+        post = {
+            "user_id": mm.bot,
+            "channel_id": mm.dm,
+            "root_id": "task",
+            "type": "",
+            "delete_at": 0,
+            "edit_at": 0,
+            "props": props,
+            "message": "要返信1件",
+        }
+
+        def receive(row):
+            return server_reply(
+                [row], mm.bot, mm.dm, "task", None, owner=mm.owner, plain="要返信1件"
+            )
+
+        self.assertEqual(receive(post), post)
+        self.assertEqual(await result_body(mm, post, "!ask 通知", "123"), "要返信1件")
+        for bad in (
+            {},
+            dict(props, ghostco_reader="other"),
+            dict(props, ghostco_drive="[]"),
+            dict(props, ghostco_kind="result"),
+        ):
+            with self.assertRaises(ValueError):
+                receive(dict(post, props=bad))
+        with self.assertRaises(ValueError):
+            await result_body(mm, post, "!check", "123")
+
+    async def test_check_reads_exact_private_result(self):
+        mm = SimpleNamespace(bot="bot", owner="owner", dm="dm")
+        post = {
+            "user_id": mm.bot,
+            "channel_id": mm.dm,
+            "root_id": "task",
+            "type": "",
+            "delete_at": 0,
+            "edit_at": 0,
+            "message": "作業が完了しました。",
+            "props": {
+                "ghostco_kind": "result",
+                "ghostco_reader": mm.owner,
+                "ghostco_drive": "refs",
+            },
+        }
+        raw = "DONE　J-123\n登録ページを確認しました。"
+        with patch("tools.lab_scenarios.record", new_callable=AsyncMock) as read:
+            read.return_value = raw
+            self.assertEqual(await result_body(mm, post, "!check", "123"), raw)
+            read.assert_awaited_once_with(mm, post)
+            for altered in (raw.replace("123", "456"), raw + "x", post["message"]):
+                read.return_value = altered
+                with self.assertRaises(ValueError):
+                    await result_body(mm, post, "!check", "123")

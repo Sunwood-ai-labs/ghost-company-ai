@@ -22,11 +22,12 @@ from ghostco.browser.engine import URLS, Engine
 from ghostco.config import Settings
 from ghostco.host import PYTEST_IMAGE, Host
 from ghostco.ledger import Ledger, Scope
-from ghostco.mattermost import Mattermost, format_message
+from ghostco.mattermost import Mattermost
 from ghostco.model import Proposal
 from ghostco.router import Router
 from tools import bench_fixes, bench_notices, bench_pytest, pilot
-from tools.acceptance import approval, require
+from tools.acceptance import require
+from tools.drive_evidence import checked_vote, record
 from tools.lab_mattermost import lab
 from tools.lab_observe import observe_directory
 from tools.lab_office import until
@@ -74,7 +75,7 @@ class FixedProposals:
         return answer
 
 
-def server_reply(posts, bot, dm, root, prefix):
+def server_reply(posts, bot, dm, root, prefix, *, owner=None, plain=None):
     found = None
     for row in posts:
         if row["root_id"] != root or row["user_id"] != bot:
@@ -87,15 +88,25 @@ def server_reply(posts, bot, dm, root, prefix):
             and not row["props"].get("from_webhook")
         )
         message = row["message"]
-        if message.startswith("```\n" + prefix):
+        require("```" not in message and not message.startswith("受付　"))
+        kind = row["props"].get("ghostco_kind")
+        if kind in {"answer", "result", "approval", "progress"}:
+            require(owner and row["props"].get("ghostco_reader") == owner)
+        if kind == "answer":
+            require(prefix is None and plain and message == plain)
+            require("ghostco_drive" not in row["props"])
+            matches = True
+        elif prefix is None:
+            matches = kind == "result" and plain is None
+            require(not plain or message != plain)
+        else:
+            matches = message.startswith(prefix)
+            if matches and prefix.startswith("承認待ち"):
+                require(kind == "approval")
+        if matches:
             require(found is None)
             found = row
-        elif message.startswith(
-            tuple(
-                "```\n" + state + "　J-"
-                for state in ("FAILED", "UNKNOWN", "CANCELLED", "EXPIRED", "DONE")
-            )
-        ):
+        elif kind == "result":
             raise ValueError("unexpected terminal result")
     return found
 
@@ -104,7 +115,7 @@ def check_delivery(message, job_id, answer, changes):
     expected = f"DONE　J-{job_id}\n{answer}"
     if changes and changes not in answer:
         expected += "\n" + changes
-    require(message == format_message(expected))
+    require(message == expected)
 
 
 class FixtureEngine(Engine):
@@ -173,10 +184,31 @@ def check_receipts(home, expected_id):
     require(actual == ([(expected_id, "DONE")] if expected_id else []))
 
 
+async def result_body(mm, post, prompt, job_id):
+    props = post["props"]
+    require(props.get("ghostco_reader") == mm.owner)
+    if prompt.startswith("!ask "):
+        require(props.get("ghostco_kind") == "answer" and "ghostco_drive" not in props)
+    else:
+        require(props.get("ghostco_kind") == "result" and props.get("ghostco_drive"))
+    body = await record(mm, post)
+    if prompt == "!check":
+        check_delivery(body, job_id, "登録ページを確認しました。", "")
+    return body
+
+
 async def exercise(mm, ui, cfg, router, model):
     async def response(root, prefix):
         async def read():
-            return server_reply(await mm.posts(), mm.bot, mm.dm, root, prefix)
+            return server_reply(
+                await mm.posts(),
+                mm.bot,
+                mm.dm,
+                root,
+                prefix,
+                owner=mm.owner,
+                plain=model.summary if model.prompt.startswith("!ask ") else None,
+            )
 
         return await until(read, 45)
 
@@ -192,7 +224,7 @@ async def exercise(mm, ui, cfg, router, model):
             ]
             root = await ui.send(model.prompt)
             prompt = await response(root, "承認待ち　Dev ")
-            ticket = approval(prompt["message"], model.source)
+            ticket = await checked_vote(mm, prompt, model.source)
             await ui.thread(root)
             current = router.ledger.latest(Scope(mm.site, mm.owner, mm.dm, root))
             require(current.state == "WAITING" and current.calls == 1 and current.run_id)
@@ -205,29 +237,45 @@ async def exercise(mm, ui, cfg, router, model):
         root = await ui.send("!profile " + key)
         selected = await response(root, key + " を選択しました")
         await ui.thread(root)
-        await ui.visible(selected, key)
+        await ui.visible(selected, selected["message"])
         await ui.send(model.prompt, root)
 
-    outcome = await response(root, "DONE　J-")
-    rendered = await ui.visible(outcome, "DONE")
+    outcome = await response(root, None)
+    message = outcome["message"]
+    rendered = await ui.visible(outcome, message)
+    require(message in rendered)
     job = router.ledger.latest(Scope(mm.site, mm.owner, mm.dm, root))
     require(
         job.state == "DONE" and job.delivery_ok and job.delivery_kind == "result" and model.summary
     )
+    body = await result_body(mm, outcome, model.prompt, job.job_id)
     if model.source:
         require(job.calls == 2 and job.run_id == current.run_id)
         check_receipts(cfg.home, job.run_id)
         receipt = router.host.lookup(job.run_id)
         require(receipt and receipt.state == "DONE")
         model.module.validate(model.case, cfg.workspace, model.summary)
-        check_delivery(outcome["message"], job.job_id, "Dev　" + model.summary, receipt.changes)
+        require(message == "作業が完了しました。" and outcome["props"].get("ghostco_drive"))
+        progress = [
+            p
+            for p in await mm.posts()
+            if p["user_id"] == mm.bot
+            and p["root_id"] == root
+            and p["props"].get("ghostco_kind") == "progress"
+        ]
+        require(len(progress) == 1 and progress[0]["props"].get("ghostco_drive"))
+        detail = await record(mm, progress[0])
+        require(
+            detail != progress[0]["message"]
+            and detail == f"Dev　プログラムの結果 DONE\n{receipt.changes}"
+        )
+        check_delivery(body, job.job_id, "Dev　" + model.summary, receipt.changes)
     else:
         require(job.calls == 1 and not job.run_id and router.browser.engine.reads == [key])
         require(not list(cfg.workspace.iterdir()))
         check_receipts(cfg.home, None)
         bench_notices.validate(model.case, model.summary)
-        check_delivery(outcome["message"], job.job_id, model.summary, "")
-    require(outcome["message"][4:-4] in rendered)
+        require(message == body == model.summary and not outcome["props"].get("ghostco_drive"))
 
 
 async def run_case(mm, ui, folder, case, prompt):

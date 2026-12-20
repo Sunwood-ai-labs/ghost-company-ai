@@ -125,6 +125,8 @@
         function Attachment({postId}) {
             const e = store.getState().entities;
             const p = e.posts.posts[postId];
+            const token = postCommand(p, store);
+            if (token) return h(GhostCommandMarker, {postId, token});
             if (p?.props?.ghostco_root && e.channels.channels[p.channel_id]?.type === "D" &&
                 e.users.profiles[p.user_id]?.is_bot) {
                 return h("span", {hidden: true, className: "gc-private-marker"});
@@ -184,8 +186,8 @@
     window.registerPlugin(pluginId, {
         initialize(registry, store) {
             initializeLanguage(store);
+            registry.registerMessageWillFormatHook((post, message) => formatGhostCommand(post, message, store));
             registerPrivate(registry, store);
-            registerRich(registry, store, localFrame);
             const background = put(document.head, "style", wallpaper);
             background.id = "ghostco-wallpaper";
             const css = put(document.head, "style", sheet);
@@ -241,6 +243,7 @@
             };
             const logo = __GHOST_LOGO__;
             const removeWorkspace = mountWorkspace(registry, store, open, logo);
+            const removeSidebar = ghostSidebar(store);
             const removeIdentity = mountIdentity(store, logo, __GHOST_IDENTITY__);
             // Mattermost's global Escape handler can consume the dialog's native cancel.
             const onKey = (event) => {
@@ -280,6 +283,7 @@
             registry.registerChannelHeaderButtonAction(icon, open, label, label);
             registry.registerMainMenuAction(label, open, icon);
             this.cleanup = () => {
+                removeSidebar();
                 removeIdentity();
                 window.removeEventListener("ghostco-language", translateGuide);
                 removeWorkspace();

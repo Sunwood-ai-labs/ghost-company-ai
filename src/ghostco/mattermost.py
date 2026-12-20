@@ -13,6 +13,7 @@ import httpx
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
+from .drive import Drive, Revision
 from .names import Names
 from .office import LABEL
 
@@ -55,12 +56,28 @@ def approval_code(code: str) -> str:
 
 
 def format_message(text: str, *, approval: bool = False) -> str:
-    """Fence plain text. Check the entire assembled approval before queuing it."""
+    """Send prose without a code wrapper. Never start a mention or embed a link."""
     if len(text) > _LIMIT:
         if approval:
             raise ValueError("承認依頼が表示上限を超えています")
         text = text[:_LIMIT] + "\n（以降省略）"
-    return "```\n" + re.sub(r"(?i)\bwww\.", "www．", text.translate(_DISPLAY)) + "\n```"
+    return _prose(text)
+
+
+def _prose(text: str, *, examples=False) -> str:
+    # Only a closed, explicitly labelled code example can start a fence.
+    value = re.sub(r"(?i)\bwww\.", "www．", text.translate(_DISPLAY))
+    value = re.sub(r"\](?=\s*[\[(：])", "］", value)
+    value = value.replace("<", "＜").replace("~~~", "～～～")
+    if examples:
+
+        def block(match):
+            return "```" + match[1] + "\n" + match[2].replace("：", ":") + "\n```"
+
+        value = re.sub(
+            r"(?m)^｀｀｀([A-Za-z][\w+-]{0,18})\r?\n([^｀]+?)\r?\n｀｀｀[ \t]*$", block, value
+        )
+    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -367,6 +384,33 @@ class Mattermost:
             props.update(ghostco_state=state, ghostco_people="|".join(names.mapping.values()))
         await self._deliver(channel, root, message, props)
 
+    async def _private_target(self, channel: str, root: str) -> None:
+        await self._login()
+        if not await self._dm(channel) or not await self._root(
+            channel, root, bot=(channel, root) in self._topics
+        ):
+            raise RuntimeError("返信先の DM または親投稿を確認できません")
+
+    async def room_drive(self, channel: str, root: str) -> Drive:
+        if not await self.validate_room(channel, root):
+            raise RuntimeError("相談する部屋を確認できません")
+        assert self._bot
+        return Drive(self._client, self._api.removesuffix("/api/v4"), self._token, self._bot)
+
+    async def contribute(self, channel: str, root: str, role: str, text: str) -> None:
+        """Post read-only discussion text with no private reply metadata."""
+        from .meeting import response
+
+        if role not in ("Research", "Dev", "QA") or not await self.validate_room(channel, root):
+            raise RuntimeError("担当または相談先を確認できません")
+        await self._deliver(channel, root, format_message(response(text)), {"ghostco_role": role})
+
+    async def private_drive(self, channel: str, root: str) -> Drive:
+        # Recheck membership and the parent before any document is written or read.
+        await self._private_target(channel, root)
+        assert self._bot
+        return Drive(self._client, self._api.removesuffix("/api/v4"), self._token, self._bot)
+
     async def send(
         self,
         channel: str,
@@ -376,10 +420,12 @@ class Mattermost:
         approval: bool = False,
         origin: tuple[str, str] | None = None,
         report: str | None = None,
+        kind: str = "",
+        files: tuple[Revision, ...] = (),
     ) -> None:
         props = {}
         if report is not None:
-            header = re.match(r"^DONE　J-[a-f0-9]{32}\nDev　", text)
+            header = re.match(r"^DONE　J-[a-f0-9]{32}\n(?:Dev　)?", text)
             if (
                 approval
                 or origin is not None
@@ -390,19 +436,57 @@ class Mattermost:
                 or re.search(r"!(?:approve|reject)\b", report, re.IGNORECASE)
             ):
                 raise ValueError("通常の回答だけを整形できます。")
-            props = {"ghostco_reader": self._owner, "ghostco_report": report}
+            props = {"ghostco_reader": self._owner, "ghostco_kind": "answer"}
         if origin is not None:
             room, parent = origin
             if room not in self._rooms or not _id(parent) or (channel, root) not in self._topics:
                 raise ValueError("専用DMと依頼元を確認してください。")
             # Only the owner's private replies carry the exact public origin.
             props = {"ghostco_room": room, "ghostco_root": parent}
-        message = format_message(text, approval=approval)
-        await self._login()
-        if not await self._dm(channel) or not await self._root(
-            channel, root, bot=(channel, root) in self._topics
-        ):
-            raise RuntimeError("返信先の DM または親投稿を確認できません")
+        message = (
+            _prose(report, examples=True)
+            if report is not None
+            else format_message(text, approval=approval)
+        )
+        await self._private_target(channel, root)
+        if files or kind:
+            if (
+                report is not None
+                or kind
+                not in {
+                    "approval",
+                    "result",
+                    "progress",
+                    "status",
+                    "review",
+                    "decision",
+                    "usage",
+                    "details",
+                }
+                or approval != (kind == "approval")
+                or not 1 <= len(files) <= 4
+                or any(
+                    f.channel != channel or f.author != self._bot or f.case != files[0].case
+                    for f in files
+                )
+                or len({f.id for f in files}) != len(files)
+            ):
+                raise ValueError("資料の宛先、作成者または版を確認できません。")
+            if approval and (
+                len(files) != 2
+                or not files[0].name.endswith(".py")
+                or files[1].name != files[0].name[:-3] + "-実行条件.txt"
+            ):
+                raise ValueError("実行原文と実行条件が必要です。")
+            props.update(
+                ghostco_reader=self._owner,
+                ghostco_kind=kind,
+                ghostco_drive=json.dumps(
+                    [{"id": f.id, "name": f.name, "version": f.version} for f in files],
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ),
+            )
         await self._deliver(channel, root, message, props)
 
     async def _deliver(

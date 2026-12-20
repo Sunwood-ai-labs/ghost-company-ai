@@ -262,7 +262,8 @@ function mountWorkspace(registry, store, openGuide, logo) {
     });
     work.addEventListener("close", () => { if (!work.open) forget(); });
     let section = "home";
-    function show(which, refreshed) {
+    function show(which, selection) {
+        const refreshed = which === "desk" ? selection : undefined;
         section = which;
         content.removeAttribute("aria-busy");
         const c = channel();
@@ -329,7 +330,8 @@ function mountWorkspace(registry, store, openGuide, logo) {
             if (lookup && refreshed === undefined) {
                 const busy = put(content, "p", tr("この部屋の案件を確認しています…","Checking recent cases in this room…"), "gc-note");
                 busy.setAttribute("role", "status");
-            } else if (which === "calendar" || which === "schedule") openPlanner(options, which);
+            } else if (which === "drive") openDrive(options,selection);
+            else if (which === "calendar" || which === "schedule") openPlanner(options, which);
             else {
                 const pages = companyPages(options);
                 if (Object.hasOwn(pages,which)) pages[which]();
@@ -341,6 +343,12 @@ function mountWorkspace(registry, store, openGuide, logo) {
         }
         work.scrollTop = 0;
     }
+    registerRich(registry, store, localFrame, (postId, file) => {
+        if (work.open || !work.isConnected) return;
+        const state=entities();
+        const fresh=fileLinks(state,state.posts.posts[postId]);
+        if (linkedRow(fresh,file)) show("drive",file);
+    });
     function showGuide() {
         if (work.open) work.close();
         openGuide();
@@ -351,6 +359,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
         [tr("案件", "Cases"), "cases", () => show("cases"), "inbox"],
         [tr("案内", "Guide"), "help", showGuide, "help"],
         [tr("配色", "Colors"), "palette", () => show("palette"), "palette"],
+        [tr("資料", "Drive"), "drive", () => show("drive"), "folder"],
     ];
     registry.registerChannelIntroButtonAction(
         window.React.createElement("img", {src: logo, width: 26, height: 20, alt: "", className: "gc-intro-link"}),
@@ -360,6 +369,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
     globalNav.setAttribute("aria-label", "Ghost Company");
     for (const [name, tab, action, icon] of buttons()) {
         const item = make(globalNav, "", action, "gc-command gc-" + tab);
+        if (tab === "drive") item.dataset.gcDriveOpen = "";
         item.setAttribute("aria-haspopup", "dialog");
         item.setAttribute("aria-label", name);
         put(item, "i", "", "gc-glyph gc-" + icon + "-icon").setAttribute("aria-hidden", "true");

@@ -60,16 +60,20 @@ def check_note(tag, body, entry):
             errors.append("no_ui requires an English reason and no screenshots")
         return errors
 
-    run = entry.get("run")
     images = entry.get("images")
-    if (
-        entry.keys() != {"run", "images"}
-        or type(run) is not int
-        or run <= 0
-        or not isinstance(images, dict)
-        or not images
-    ):
-        return errors + ["expected a positive integer run and non-empty images object"]
+    if not isinstance(images, dict) or not images:
+        return errors + ["expected a non-empty images object"]
+    if entry.keys() == {"run", "images"}:
+        runs = [entry["run"]]
+    elif entry.keys() == {"runs", "images"}:
+        by_path = entry["runs"]
+        if not isinstance(by_path, dict) or by_path.keys() != images.keys():
+            return errors + ["runs must map every image path to its capture run"]
+        runs = by_path.values()
+    else:
+        return errors + ["expected images and exactly one of run or runs"]
+    if any(type(run) is not int or run <= 0 for run in runs):
+        return errors + ["expected positive integer capture runs"]
 
     sections = list(re.finditer(r"^## On screen[ \t]*$", body, re.MULTILINE))
     if len(sections) != 1:
@@ -77,9 +81,10 @@ def check_note(tag, body, entry):
     start = sections[0].end()
     end = re.compile(r"^ {0,3}#{1,2}(?:\s|$)", re.MULTILINE).search(body, start)
     stop = end.start() if end else len(body)
-    url = re.escape(f"{RUNS}{run}")
-    if not re.search(rf"(?:^|[\s(<]){url}(?=$|[\s)>])", body[start:stop]):
-        errors.append(f"missing On screen capture URL for run {run}")
+    for run in sorted(set(runs)):
+        url = re.escape(f"{RUNS}{run}")
+        if not re.search(rf"(?:^|[\s(<]){url}(?=$|[\s)>])", body[start:stop]):
+            errors.append(f"missing On screen capture URL for run {run}")
 
     seen = set()
     for match in links:
