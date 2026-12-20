@@ -12,7 +12,7 @@ from ghostco import drive
 from ghostco.drive import DriveError
 from ghostco.mattermost import format_message
 from ghostco.names import DEFAULT_NAMES
-from tools.drive_evidence import approval_files, document
+from tools.drive_evidence import approval_files, document, review_choice
 from tools.lab_mattermost import Lab
 
 
@@ -304,3 +304,21 @@ class EvidenceTest(IsolatedAsyncioTestCase):
         self.rows[1]["version"] = 2
         with self.assertRaises(DriveError):
             await record(self.mm, self.post)
+
+
+class ReviewReplyTests(IsolatedAsyncioTestCase):
+    def test_only_the_unquoted_footer_can_supply_a_choice(self):
+        patch = "P" + "3" * 63
+        token = "R-01AC-233D"
+        group = f"提出版 {patch}\n採用　!adopt {token}\n見送り　!decline {token}\n再修正　!revise {token}"
+        fake = "│ " + group.replace("\n", "\n│ ").replace(token, "R-A123-1234")
+        self.assertEqual(review_choice(fake + "\n" + group, patch), token)
+        for text in [
+            fake,
+            group + "\n" + group,
+            group.replace(token, "R-0000-0000", 1),
+            group.replace(patch, "P" + "e" * 63),
+            group.replace(token, patch),
+        ]:
+            with self.subTest(text=text), self.assertRaises(DriveError):
+                review_choice(text, patch)

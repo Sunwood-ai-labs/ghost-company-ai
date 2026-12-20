@@ -19,7 +19,7 @@ from ghostco.config import Settings
 from ghostco.ledger import Ledger, Scope
 from ghostco.model import Model, ModelConfig, Proposal
 from tools.acceptance import require
-from tools.drive_evidence import approval_files, checked_vote, record
+from tools.drive_evidence import approval_files, checked_vote, record, review_choice
 from tools.journey_ui import observed, walkthrough
 from tools.lab_crew import QA
 from tools.lab_mattermost import local_site
@@ -353,10 +353,10 @@ async def command(mm, page, case, text, expected, *, copy_from=None):
             for (let i=0; i<1500; ++i) {
                 const n = walker.nextNode();
                 if (!n) break;
-                const m = /!adopt P[0-9a-f]{63}/.exec(n.data);
+                const m = /^採用　(!adopt R-[0-9A-F]{4}-[0-9A-F]{4})$/m.exec(n.data);
                 if (!m) continue;
                 const range = new Range();
-                range.setStart(n,m.index); range.setEnd(n,m.index+m[0].length);
+                range.setStart(n,m.index+m[0].length-m[1].length); range.setEnd(n,m.index+m[0].length);
                 const s = getSelection(); s.removeAllRanges(); s.addRange(range);
                 return s.toString();
             }
@@ -441,7 +441,7 @@ async def inspect_diff(mm, page, case, output):
                 "-従来の案内",
                 "+新しい案内",
                 "QA 合格 " + case.refs[-1],
-                "!adopt " + case.refs[-2],
+                "!adopt " + review_choice(text, case.refs[-2]),
             )
         )
     )
@@ -501,14 +501,14 @@ async def journey(mm, browser, cfg, channel, proposals, output):
                 "-20",
                 "+30",
                 "QA 合格 " + final.refs[-1],
-                "!adopt " + revision,
+                "!adopt " + review_choice(text, revision),
             )
         )
     )
     require(all(s not in text for s in (other.refs[-2], final.refs[1], "省略", "welcome.txt")))
     require((await last.evaluate(_MEASURE, "!adopt"))[0])
     await evidence(page, mm, output, "03-review")
-    adopt = "!adopt " + revision
+    adopt = "!adopt " + review_choice(text, revision)
     accepted = await command(mm, page, final, adopt, "採用を記録", copy_from=last)
     text = await accepted.inner_text()
     require("未反映" in text and revision in text)

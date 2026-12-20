@@ -163,3 +163,76 @@ class DecisionTests(unittest.TestCase):
         ref = self.patch()
         self.ledger.finish(self.job, "DONE")
         self.reject(ref)
+
+    def ready(self):
+        ref = self.patch()
+        qa = self.qa(True)
+        self.ledger.finish(self.job, "DONE")
+        return ref, qa
+
+    def test_ticket_reopen_and_full_reference(self):
+        ref, _ = self.ready()
+        issued = decisions.review_ticket(*self.args)
+        self.assertEqual(issued[:2], decisions.inspect_patch(*self.args))
+        ticket = issued[2]
+        self.assertRegex(ticket, r"^R-[0-9A-F]{4}-[0-9A-F]{4}$")
+        args = Ledger(self.ledger.path), self.home, self.scope
+        self.assertEqual(decisions.review_ticket(*args), issued)
+        self.assertEqual(decisions.record_choice(*args, ticket, "adopt"), ("adopt", ref))
+        self.assertEqual(decisions.record_choice(*args, ref, "adopt"), ("adopt", ref))
+        self.assertRaises(ValueError, decisions.record_choice, *args, ticket, "revise")
+        self.assertEqual(decisions.decision(self.ledger, self.scope), "adopt")
+
+    def test_ticket_wrong_target(self):
+        ref, _ = self.ready()
+        ticket = decisions.review_ticket(*self.args)[2]
+        other = "R-FFFF-FFFF" if ticket != "R-FFFF-FFFF" else "R-0000-0000"
+        for candidate in (ticket[:-1], ticket.lower(), other, ref[:8], ref[:-1], ticket + " "):
+            with self.assertRaisesRegex(ValueError, "^最新の提出版を指定してください。$"):
+                decisions.record_choice(*self.args, candidate, "decline")
+        for key in ("site", "owner", "channel", "root"):
+            scope = replace(self.scope, **{key: "other"})
+            with self.assertRaisesRegex(ValueError, "^最新の提出版を指定してください。$"):
+                decisions.record_choice(self.ledger, self.home, scope, ticket, "decline")
+        self.assertEqual(decisions.decision(self.ledger, self.scope), "")
+        self.start("two")
+        self.ready()
+        with self.assertRaisesRegex(ValueError, "^最新の提出版を指定してください。$"):
+            decisions.record_choice(*self.args, ticket, "decline")
+        self.assertEqual(decisions.decision(self.ledger, self.scope), "")
+
+    def test_ticket_rechecks_qa_evidence(self):
+        _, qa = self.ready()
+        ticket = decisions.review_ticket(*self.args)[2]
+        path = self.case.directory / (qa + ".json")
+        path.write_bytes(path.read_bytes() + b" ")
+        self.assertRaises(ValueError, decisions.record_choice, *self.args, ticket, "adopt")
+        self.assertRaises(ValueError, decisions.review_ticket, *self.args)
+        self.assertEqual(decisions.decision(self.ledger, self.scope), "")
+
+    def test_ticket_collision_never_reassigns(self):
+        self.ready()
+        with patch.object(decisions.secrets, "token_hex", return_value="abcd1234"):
+            ticket = decisions.review_ticket(*self.args)[2]
+        self.assertEqual(ticket, "R-ABCD-1234")
+        self.start("two")
+        ref, _ = self.ready()
+        with patch.object(decisions.secrets, "token_hex", return_value="abcd1234") as generate:
+            self.assertRaises(ValueError, decisions.review_ticket, *self.args)
+            self.assertEqual(generate.call_count, 8)
+        with patch.object(decisions.secrets, "token_hex", side_effect=["abcd1234", "1234abcd"]):
+            new = decisions.review_ticket(*self.args)[2]
+        self.assertNotEqual(new, ticket)
+        self.assertRaises(ValueError, decisions.record_choice, *self.args, ticket, "adopt")
+        self.assertEqual(decisions.record_choice(*self.args, new, "revise"), ("revise", ref))
+
+    def test_ticket_requires_matching_qa_reference(self):
+        self.ready()
+        ticket = decisions.review_ticket(*self.args)[2]
+        with self.ledger._tx() as (db, _):
+            db.execute(
+                "UPDATE review_tickets SET qa_ref=? WHERE ticket=?", ("T" + "0" * 63, ticket)
+            )
+        with self.assertRaisesRegex(ValueError, "^最新の提出版を指定してください。$"):
+            decisions.record_choice(*self.args, ticket, "decline")
+        self.assertEqual(decisions.decision(self.ledger, self.scope), "")

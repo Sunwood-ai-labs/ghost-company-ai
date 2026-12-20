@@ -52,7 +52,7 @@ _VOTE = re.compile(r"!(approve|reject) ([0-9a-fA-F]{8})")
 
 
 _REVIEW = re.compile(r"!review(?: ([1-9][0-9]?))?")
-_DECIDE = re.compile(r"!(adopt|decline|revise) (P[0-9a-f]{63})")
+_DECIDE = re.compile(r"!(adopt|decline|revise) (P[0-9a-f]{63}|R-[0-9A-F]{4}-[0-9A-F]{4})")
 _CHOICES = {"adopt": "採用", "decline": "見送り", "revise": "再修正"}
 
 
@@ -87,7 +87,7 @@ def _ticket(scope: Scope) -> str:
     return f"G-{digest[:4]}-{digest[4:8]}"
 
 
-def _review_page(patch: str, text: str, page: int, choice: str) -> str:
+def _review_page(patch: str, text: str, page: int, choice: str, ticket: str) -> str:
     # Quote every line, including injected chat commands in the proposed patch.
     # The CLI prints case, job and base hashes first. They remain in !status.
     # On a phone, show the file and change before the long verification references.
@@ -107,7 +107,8 @@ def _review_page(patch: str, text: str, page: int, choice: str) -> str:
     else:
         action = (
             "判断は1つだけ記録できます。確定後の上書きはできません。\n"
-            f"採用　!adopt {patch}\n見送り　!decline {patch}\n再修正　!revise {patch}"
+            f"提出版 {patch}\n"
+            f"採用　!adopt {ticket}\n見送り　!decline {ticket}\n再修正　!revise {ticket}"
         )
     return (
         f"変更と検査　{page}/{pages}　QA 合格・未反映\n"
@@ -973,13 +974,15 @@ class Router:
         kind = ""
         try:
             if match := _REVIEW.fullmatch(text):
-                patch, report = await asyncio.to_thread(decisions.inspect_patch, *args)
+                patch, report, ticket = await asyncio.to_thread(decisions.review_ticket, *args)
                 choice = decisions.decision(self.ledger, scope)
-                message = _review_page(patch, report, int(match[1] or 1), choice)
+                message = _review_page(patch, report, int(match[1] or 1), choice, ticket)
                 if message.startswith("変更と検査　"):
                     kind = "review"
             elif match := _DECIDE.fullmatch(text):
-                choice = await asyncio.to_thread(decisions.decide, *args, match[2], match[1])
+                choice, patch = await asyncio.to_thread(
+                    decisions.record_choice, *args, match[2], match[1]
+                )
                 kind = "decision"
                 next_step = {
                     "adopt": "担当者が提出版の差分を確認して、手動で反映してください。",
@@ -988,7 +991,7 @@ class Router:
                 }
                 message = (
                     f"{_CHOICES[choice]}を記録しました。元の作業先には未反映です。\n"
-                    f"提出版 {match[2]}\n{next_step[choice]}"
+                    f"提出版 {patch}\n{next_step[choice]}"
                 )
             else:
                 message = (
