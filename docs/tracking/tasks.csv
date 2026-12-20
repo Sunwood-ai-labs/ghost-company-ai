@@ -1,8 +1,10 @@
 task,issue,owner,target,state,acceptance,evidence
 TRACE,1,運用,v0.1.7,確認済み,機能・画面・受入課題から Issue をたどれる。欠番や切れた参照を CI が拒否する,tools/check_plan.py
-HANDOFF,20,実行基盤,v0.1.7,検証待ち,報告だけの推論にプログラムや出力を再送しない。要約の拒否と QA 承認を確認する,tests/test_workflow.py
+HANDOFF,20,実行基盤,v0.1.7,確認済み,報告だけの推論にプログラムや出力を再送しない。要約の拒否と QA 承認を確認する,tests/test_workflow.py
 PALETTE,2,Web,v0.1.7,確認済み,検索と下書きを保ちつつ担当・案件・配色を選べる,docs/chat-design.md
-DIAGRAM,3,Web,v0.1.8,進行中,会話で表と図を読み原文に戻せる。承認本文は変えない,docs/roadmap.md
+DIAGRAM,3,Web,v0.1.8,確認済み,会話で表と図を読み原文に戻せる。承認本文は変えない,docs/diagrams.md
+BRAND,21,Web,v0.1.8,確認済み,専用のシステムアイコンと透過イラストが表示され通知が残る,docs/chat-design.md
+PASTEL,22,Web,v0.1.8,確認済み,初回はパステルを表示し5つの配色を選べる。前の選択を守る,docs/chat-design.md
 LIBRARY,4,Web,v0.1.9,進行中,担当別に手順と出典を確認し空の下書きにだけ反映する,docs/ghost-pages.md
 CAL,5,Web,v0.1.10,進行中,日付と一覧から本人の予定を作成・編集・移動・取消・復元できる,docs/ghost-pages.md
 SOLO,6,受入担当,v0.2.0,検証待ち,AT-01〜16 全件合格かつ本人のスマホで20件中17件以上成功,docs/acceptance.md

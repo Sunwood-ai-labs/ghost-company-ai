@@ -2,6 +2,12 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.1.8 の配色とチャット内の図
+
+[配色の検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50580834007) では、使い捨ての Mattermost Team Edition 10.11.0 にプラグインを入れ、PC 幅と 390px 幅で5つの配色、再読み込み、システムアイコン、透明なチャンネル画像、DM への移動を確認しました。[図の検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50581231865) では長い投稿を展開し、表、フロー図、部品図、原文への切り替えと復帰を確認しました。どちらもチャットのモデル応答は固定です。
+
+横長の図の全体表示・拡大・復帰は、[配布物から取り出したページを使うテスト](../tests/test_diagram_frame.py) でも検査します。外部通信のない Chromium で描画し、不正な図が前の結果を引き継がないことも確認します。
+
 ## v0.1.7 の引き継ぎ
 
 [最初の通し試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50575439481/job/156056674328) で、本人指定の修正プログラムの承認後、工程2・推論3回で失敗し、QA の承認依頼に進みませんでした。ログに会話本文を残していないため、このときの直接の原因は特定できていません。

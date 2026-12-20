@@ -7,9 +7,11 @@
 | Issue | 作業 | 担当 | 目標 | 状態 | 確認すること | 根拠 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [#1](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/1) | TRACE | 運用 | v0.1.7 | 確認済み | 機能・画面・受入課題から Issue をたどれる。欠番や切れた参照を CI が拒否する | [資料](../tools/check_plan.py) |
-| [#20](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/20) | HANDOFF | 実行基盤 | v0.1.7 | 検証待ち | 報告だけの推論にプログラムや出力を再送しない。要約の拒否と QA 承認を確認する | [資料](../tests/test_workflow.py) |
+| [#20](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/20) | HANDOFF | 実行基盤 | v0.1.7 | 確認済み | 報告だけの推論にプログラムや出力を再送しない。要約の拒否と QA 承認を確認する | [資料](../tests/test_workflow.py) |
 | [#2](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/2) | PALETTE | Web | v0.1.7 | 確認済み | 検索と下書きを保ちつつ担当・案件・配色を選べる | [資料](../docs/chat-design.md) |
-| [#3](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/3) | DIAGRAM | Web | v0.1.8 | 進行中 | 会話で表と図を読み原文に戻せる。承認本文は変えない | [資料](../docs/roadmap.md) |
+| [#3](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/3) | DIAGRAM | Web | v0.1.8 | 確認済み | 会話で表と図を読み原文に戻せる。承認本文は変えない | [資料](../docs/diagrams.md) |
+| [#21](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/21) | BRAND | Web | v0.1.8 | 確認済み | 専用のシステムアイコンと透過イラストが表示され通知が残る | [資料](../docs/chat-design.md) |
+| [#22](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/22) | PASTEL | Web | v0.1.8 | 確認済み | 初回はパステルを表示し5つの配色を選べる。前の選択を守る | [資料](../docs/chat-design.md) |
 | [#4](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/4) | LIBRARY | Web | v0.1.9 | 進行中 | 担当別に手順と出典を確認し空の下書きにだけ反映する | [資料](../docs/ghost-pages.md) |
 | [#5](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/5) | CAL | Web | v0.1.10 | 進行中 | 日付と一覧から本人の予定を作成・編集・移動・取消・復元できる | [資料](../docs/ghost-pages.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | SOLO | 受入担当 | v0.2.0 | 検証待ち | AT-01〜16 全件合格かつ本人のスマホで20件中17件以上成功 | [資料](../docs/acceptance.md) |

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ghost-company-ai"
-version = "0.1.7"
+version = "0.1.8"
 description = "Owner-approved AI work for Mattermost DMs and private groups"
 requires-python = ">=3.11"
 readme = "README.md"
