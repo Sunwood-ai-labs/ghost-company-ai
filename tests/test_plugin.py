@@ -37,7 +37,10 @@ def test_manifest_and_site_scoped_script():
         )
         assert "__GHOST_" not in script
         assert filename in script and "srcDoc" not in script
-        assert "registerMessageWillFormatHook(formatGhostCommand)" in script
+        assert "registerMessageWillFormatHook(" in script
+        assert "formatGhostCommand(post, message, store)" in script
+        assert "ghostSidebar(store)" in script
+        assert "gc-channel-icon" in script
         assert "gc-chat-command" in script
         assert "registerPostEditorActionComponent" in script
         assert "searchFormContainer" in script

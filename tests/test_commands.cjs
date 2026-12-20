@@ -71,3 +71,27 @@ test('ignore webhooks, edits, bot instructions, custom posts, and already format
         assert.equal(format(message),message);
     }
 });
+
+test('registered room forms keep original casing and Japanese spaces', () => {
+    const hook = vm.runInNewContext(source + "\nformatGhostCommand");
+    const formatFor = (text, type) => {
+        const post = {channel_id:'c', message:text};
+        const store = {getState:() => ({entities:{channels:{channels:{c:{type}}}}})};
+        return hook(post, text, store);
+    };
+    for (const type of ['P','G']) {
+        for (const token of ['!STATUS','!stop','!HELP','!Resume','!Members','!PAUSE']) {
+            assert.equal(formatFor(token,type),'**'+token+'**');
+        }
+        for (const token of ['!team', '!deV', '!Research','!QA']) {
+            assert.equal(formatFor(token+'　修正',type),'**'+token+'**　修正');
+        }
+        for (const text of ['!APPROVE abcdef12','!DEBUG','!STOP extra','!HELP\n!stop','!USAGE']) {
+            assert.equal(formatFor(text,type),text);
+        }
+    }
+    for (const type of ['D','O',undefined]) {
+        assert.equal(formatFor('!Dev テスト',type),'!Dev テスト');
+        assert.equal(formatFor('!STATUS',type),'!STATUS');
+    }
+});

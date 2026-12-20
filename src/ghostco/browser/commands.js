@@ -1,5 +1,11 @@
-function ghostCommand(text) {
+function ghostCommand(text, inRoom = false) {
     if (typeof text !== 'string' || /[\r\n\v\f\u0085\u2028\u2029]/.test(text)) return '';
+    // In private rooms and group DMs, the assignment parser accepts mixed
+    // case and the full-width space produced by Japanese input methods.
+    if (inRoom) {
+        const room = /^!(?:(?:status|stop|pause|resume|members|help)(?=[ \t　]*$)|(?:team|dev|research|qa)(?=[ \t　]|$))/i.exec(text);
+        if (room) return room[0];
+    }
     const token = /^![a-z]+(?=[ \t]|$)/.exec(text);
     if (!token) return '';
     const known = [
@@ -14,14 +20,15 @@ function ghostCommand(text) {
 
 // Format the view only. Mattermost retains the original text for editing,
 // copying and the receiver. No part of a message becomes an action.
-function postCommand(post) {
+function postCommand(post, store) {
     if (!post || post.type || post.edit_at || post.delete_at ||
         post.props?.from_webhook || post.props?.ghostco_root) return "";
-    return ghostCommand(post.message);
+    const kind = store?.getState().entities.channels.channels[post.channel_id]?.type;
+    return ghostCommand(post.message, kind === "P" || kind === "G");
 }
 
-function formatGhostCommand(post,message) {
-    const prefix=postCommand(post);
+function formatGhostCommand(post, message, store) {
+    const prefix = postCommand(post, store);
     if (!prefix || message !== post.message) return message;
     return "**"+prefix+"**"+message.slice(prefix.length);
 }

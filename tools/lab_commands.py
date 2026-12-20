@@ -14,6 +14,7 @@ _THREAD = "#threadViewerScrollContainer"
 _CASES = (
     ("!usage", "!usage", "!usage"),
     ("!review 2", "!review 2", "!review"),
+    ("!Dev　修正を相談", "!Dev　修正を相談", "!Dev"),
     ("一覧は !members で確認", "一覧は !members で確認", None),
     ("!membersExtra", "!membersExtra", None),
     ("!unknown", "!unknown", None),
