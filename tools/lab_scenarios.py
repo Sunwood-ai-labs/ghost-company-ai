@@ -270,13 +270,15 @@ def summary(rows):
             "Fixed proposals and synthetic pages. No inference or participant scores."
         ),
         "",
-        "| Task | Check | Docker executions | Seconds |",
-        "| --- | --- | ---: | ---: |",
+        "P-01 through P-14 each ran once in Docker after approval. P-15 through P-20 had no host executions.",
+        "",
+        "| Task and check | Time |",
+        "| --- | ---: |",
     ]
     for name, elapsed in rows:
         require(math.isfinite(elapsed) and elapsed > 0)
         check = "pytest" if name < "P-09" else "Repair" if name < "P-15" else "Notification summary"
-        lines.append(f"| {name} | {check} | {int(name < 'P-15')} | {elapsed:.2f} |")
+        lines.append(f"| {name} · {check} | {elapsed:.2f}\u00a0s |")
     lines.extend(
         [
             "",

@@ -8,7 +8,7 @@ Start with the **Disposable integration lab** workflow in Actions. The runs belo
 | --- | --- | --- |
 | `natural` | A Japanese DM asks for a file without supplying code. Qwen proposes Python. The client compares the full visible proposal with a small set of allowed operations, then replies to that thread. | [One execution, exact file bytes and no preapproval file events](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50597360842) |
 | `crew` | The CEO addresses `@all`, confirms the channel notification, opens the private conversation, approves Dev and QA separately and requests `!review`. | [Four browser posts, three model calls and an unchanged checkout](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50597553733) |
-| `scenarios` | The client runs one isolated task per row of the kit. It uses fixed Python proposals and an offline notification reader to make errors reproducible. | [Twenty measured outcomes](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50598492665) |
+| `scenarios` | The client runs one isolated task per row of the kit. It uses fixed Python proposals and an offline notification reader to make errors reproducible. | [Twenty measured outcomes](controlled-results.md) |
 
 Chrome runs the Mattermost Web App at **390 × 844 CSS pixels with touch input**. The harness uses the API to provision the site, establish a session, send a readiness probe and read back the actual posts. Task requests, profile selections and votes go through the page's composer and send button. A wrong channel, thread, author, edited prompt or changed proposal fails the check. The tests do not send a second vote after a timeout.
 
