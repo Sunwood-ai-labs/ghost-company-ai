@@ -232,7 +232,12 @@ async def exercise(mm, transport, repo, qa):
     require("未完了" not in messages[-1])
     require(not any(re.search(r"[a-z0-9]{26}|[a-f0-9]{8}", msg) for msg in messages))
     progress = iter(messages[:-1])
-    require(all(any(role in msg for msg in progress) for role in ("Research", "Dev", "QA")))
+    require(
+        all(
+            any(role in msg for msg in progress)
+            for role in ("シオリ（調査）", "タクミ（開発）", "ミオ（QA）")
+        )
+    )
     private = await bot_posts(mm.dm)
     require(all(p["root_id"] == dm_root or p["id"] == dm_root for p in private))
     require(sum("!approve " in p["message"] for p in private) == 2)

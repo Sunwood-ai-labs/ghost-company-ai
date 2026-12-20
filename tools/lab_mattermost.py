@@ -181,9 +181,7 @@ class Lab:
         team = (await self.api("/teams", {"name": "labteam", "display_name": "Lab", "type": "O"}))[
             "id"
         ]
-        self.bot = (await self.api("/bots", {"username": "labrobot", "display_name": "Lab Robot"}))[
-            "user_id"
-        ]
+        self.bot = (await self.api("/bots", {"username": "rin", "display_name": "リン"}))["user_id"]
         self.token = (await self.api(f"/users/{self.bot}/tokens", {"description": "lab only"}))[
             "token"
         ]
@@ -276,7 +274,7 @@ async def exercise(mm: Lab) -> None:
             group = await mm.post(request, channel=mm.group)
             public = await mm.post(request, channel=mm.public)
             result = await mm.client.post(
-                "/hooks/" + hook["id"], json={"channel": "@labrobot", "text": request}
+                "/hooks/" + hook["id"], json={"channel": "@rin", "text": request}
             )
             check(result.is_success and result.text.strip() == "ok", "incoming hook failed")
             hooks = [

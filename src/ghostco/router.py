@@ -18,9 +18,9 @@ from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
 from .model import Model, ModelError, NextStep, Proposal, exact_source
-from .office import HELP as OFFICE_HELP
-from .office import LABEL, MEMBERS, Office, command
-from .speakers import STAGES, Speakers
+from .names import DEFAULT_NAMES, Names
+from .office import LABEL, Office, command, help_text
+from .speakers import Speakers
 from .team import RosterError, progress
 
 HELP = """新規 DM に依頼を書き、返信で追記できます。
@@ -46,6 +46,7 @@ class Conversation:
     changes: str = ""
     paths: tuple[str, ...] = ()
     messages: list[dict[str, str]] = field(default_factory=list)
+    role: str = ""
 
 
 @dataclass
@@ -84,7 +85,7 @@ class Run:
             )
 
     async def stage(self, role: str, detail: str):
-        await self.say(detail)
+        await self.say(f"{detail}　担当 {self.router.names.label(role)}")
         if self.assignment:
             await self.guard_room()
             # The room transport receives exclusively fixed text indexed by role.
@@ -96,7 +97,7 @@ class Run:
                         "FAILED", f"{role} の投稿先または Bot を確認できないため中止しました。"
                     ) from None
             else:
-                await self.router.notice(self.scope, STAGES[role])
+                await self.router.notice(self.scope, self.router.names.stage(role))
 
     async def say(self, text: str, kind="progress"):
         ok = await self.router.reply(self.scope, text, approval=kind == "approval")
@@ -107,7 +108,9 @@ class Run:
             if kind in ("stop", "result"):
                 state = self.router.ledger.get(self.job_id).state
                 suffix = (
-                    "詳細はCEOのDMで確認できます。" if ok else "CEOのDMへの配信を確認できません。"
+                    f"詳細は{self.router.names.Coordinator}とのDMへ。"
+                    if ok
+                    else "CEOのDMへの配信を確認できません。"
                 )
                 await self.router.notice(self.scope, f"**{LABEL[state]}**　{suffix}")
         if not ok and kind == "approval":
@@ -200,7 +203,12 @@ class Run:
             if expiry is None:
                 raise Halt("EXPIRED", "承認の期限に達しました。")
             summary = " ".join(proposal.summary.split()).replace("!", "！").replace('"', "＂")
-            mode = "読み取り専用" if readonly else "変更可能"
+            role = "QA" if readonly else "Dev"
+            mode = (
+                ("読み取り専用" if readonly else "変更可能")
+                + "・担当 "
+                + self.router.names.name(role)
+            )
             if self.assignment == "team" and not readonly:
                 mode += "・変更後はこの版をQAへ提出"
             await self.say(
@@ -210,8 +218,7 @@ class Run:
                 "approval",
             )
             if self.assignment:
-                role = "QA" if readonly else "Dev"
-                await self.router.notice(self.scope, f"**{role} の承認待ち**　CEOのDMへ")
+                await self.router.notice(self.scope, self.router.names.approval(role))
             try:
                 allowed = await asyncio.wait_for(wait.choice, max(0, expiry - db.clock()))
             except TimeoutError:
@@ -318,8 +325,9 @@ class Run:
         if self.router.team:
             from .workflow import run_special, run_team
 
-            if self.assignment in {"research", "qa"}:
-                return await run_special(self, text, *self.router.team, self.assignment)
+            target = self.assignment or conversation.role
+            if target in {"research", "qa"}:
+                return await run_special(self, text, *self.router.team, target)
 
             return await run_team(
                 self, text, *self.router.team, submit_on_change=self.assignment == "team"
@@ -335,7 +343,7 @@ class Run:
                     await self.guard_room()
                     await self.router.connect_topic(self.scope)
                 await self.say(
-                    f"受付　{self.case_id} / J-{self.job_id}\n!status で経過を確認できます。",
+                    f"受付　{self.case_id} / J-{self.job_id}　{self.router.names.label('Coordinator')}\n!status で経過を確認できます。",
                     "received",
                 )
                 state, report = await self.work(conversation, text)
@@ -390,12 +398,14 @@ class Router:
         team: tuple[Path, Path] | None = None,
         office: Office | None = None,
         speakers: Speakers | None = None,
+        names: Names = DEFAULT_NAMES,
     ):
         self.settings, self.ledger, self.host = settings, ledger, host
         self.model, self.transport = model, transport
         self.browser = browser or Browser(settings.home)
         self.team, self.office = team, office
         self.speakers = speakers
+        self.names = names
         if bool(office and office.speaker_ids) != (speakers is not None):
             raise ValueError("設定した社員 Bot が不足しています。")
         if office:
@@ -516,7 +526,7 @@ class Router:
         if not self.office or scope.channel not in self.office.rooms:
             return
         aliases = self.speakers.aliases if self.speakers else {}
-        parsed = command(post.text, self.transport.bot_name, aliases)
+        parsed = command(post.text, self.transport.bot_name, {**self.names.aliases, **aliases})
         if not parsed:
             return
         action, text = parsed
@@ -532,12 +542,9 @@ class Router:
         if not self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
             return
         if action == "help":
-            message = OFFICE_HELP
+            message = help_text(self.names)
         elif action == "members":
-            message = MEMBERS
-            for name, role in aliases.items():
-                label = next(label for label in STAGES if label.lower() == role)
-                message = message.replace(f"**{label}**", f"**{label}**　＠{name}")
+            message = self.names.members(aliases)
         elif action in ("pause", "resume"):
             self.office.pause(scope.channel, action == "pause")
             message = (
@@ -629,7 +636,9 @@ class Router:
                 return await self.reply(
                     scope, f"{key} を選択しました。閲覧専用です。!check で照合できます。"
                 )
-            return await self.reply(scope, HELP)
+            if text == "!members":
+                return await self.reply(scope, self.names.members(single=not self.team))
+            return await self.reply(scope, HELP + "\n!members　担当の呼び名を確認")
         if self.active:
             if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                 await self.reply(scope, "処理中です。完了後に再送してください。")
@@ -642,10 +651,34 @@ class Router:
             if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                 await self.reply(scope, "閲覧専用です。!check または !ask を使用してください。")
             return
-        return await self.accept(scope, post, text, conversation or Conversation())
+        direct_role = ""
+        if not browser_job and text.startswith(("@", "＠")):
+            handles = self.speakers.aliases if self.speakers else {}
+            request = command(
+                text, getattr(self.transport, "bot_name", ""), {**self.names.aliases, **handles}
+            )
+            if (
+                not request
+                or request[0] not in {"team", "research", "qa"}
+                or (not self.team and request[0] != "team")
+            ):
+                if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                    await self.reply(scope, self.names.members(single=not self.team))
+                return
+            direct_role, text = request
+        return await self.accept(
+            scope, post, text, conversation or Conversation(), direct_role=direct_role
+        )
 
     async def accept(
-        self, scope: Scope, post: Post, text: str, conversation: Conversation, *, assignment=""
+        self,
+        scope: Scope,
+        post: Post,
+        text: str,
+        conversation: Conversation,
+        *,
+        assignment="",
+        direct_role="",
     ):
         try:
             job = self.ledger.receive(scope, post.post_id, str(self.settings.workspace))
@@ -658,6 +691,8 @@ class Router:
         if not job:
             return
         if not assignment:
+            if direct_role:
+                conversation.role = direct_role
             self._remember(scope, conversation)
         run = Run(self, scope, job, assignment)
         self.active = run

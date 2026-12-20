@@ -4,12 +4,9 @@ import asyncio
 import re
 
 from .mattermost import Mattermost, _id
+from .names import DEFAULT_NAMES, Names
 
-STAGES = {
-    "Research": "**Research**　登録資料を調べています。",
-    "Dev": "**Dev**　作業コピーで修正案を作ります。",
-    "QA": "**QA**　読み取り専用コピーで検査します。",
-}
+STAGES = ("Research", "Dev", "QA")
 _RESERVED = {"team", "all", "here", "everyone", "channel", "全員", "みんな"}
 
 
@@ -21,11 +18,13 @@ class Speakers:
         rooms: dict[str, tuple[str, frozenset[str]]],
         identities: dict[str, str],
         tokens: dict[str, str],
+        *,
+        names: Names = DEFAULT_NAMES,
     ):
         if (
             not rooms
-            or identities.keys() != STAGES.keys()
-            or tokens.keys() != STAGES.keys()
+            or identities.keys() != set(STAGES)
+            or tokens.keys() != set(STAGES)
             or not all(map(_id, identities.values()))
             or not all(isinstance(t, str) and re.fullmatch(r"[!-~]+", t) for t in tokens.values())
             or len(set(tokens.values())) != len(STAGES)
@@ -36,6 +35,7 @@ class Speakers:
             not isinstance(users, frozenset) or not actors <= users for _, users in rooms.values()
         ):
             raise ValueError("各部屋に CEO と異なる3人の発言用 Bot が必要です")
+        self.names = names
         self._owner = owner
         self._rooms = dict(rooms)
         self._ids = dict(identities)
@@ -85,7 +85,7 @@ class Speakers:
         if role not in STAGES:
             raise ValueError("担当が不正です")
         # Mattermost rechecks the pinned login, exact room membership and owner root.
-        await self._clients[role].announce(channel, root, STAGES[role])
+        await self._clients[role].announce(channel, root, self.names.stage(role))
 
     async def close(self) -> None:
         self._closed = True

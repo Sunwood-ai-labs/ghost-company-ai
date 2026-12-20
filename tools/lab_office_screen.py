@@ -61,12 +61,20 @@ async def _posts(mm, channel, root, speakers):
         key=lambda p: p["create_at"],
     )
     targets = [(root, "待機時間")]
-    for word in ("Research", "Dev", "Dev の承認待ち", "QA", "QA の承認待ち", "完了"):
+    actors = {"シオリ（調査）": "Research", "タクミ（開発）": "Dev", "ミオ（QA）": "QA"}
+    for word in (
+        "シオリ（調査）",
+        "タクミ（開発）",
+        "タクミの承認待ち",
+        "ミオ（QA）",
+        "ミオの承認待ち",
+        "完了",
+    ):
         match = next(
             (
                 p
                 for p in (replies[-1:] if word == "完了" else replies)
-                if p["user_id"] == speakers.get(word, mm.bot)
+                if p["user_id"] == speakers.get(actors.get(word), mm.bot)
                 and word in p["message"]
                 and not (word == "完了" and "未完了" in p["message"])
             ),

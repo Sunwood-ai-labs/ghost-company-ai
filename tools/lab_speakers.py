@@ -19,6 +19,7 @@ from ghostco.config import Settings
 from ghostco.host import IMAGE
 from ghostco.ledger import Ledger, Scope
 from ghostco.model import Model, ModelConfig, Proposal
+from ghostco.names import Names
 from ghostco.review import review
 from tools.acceptance import approval, require
 from tools.lab_mattermost import docker, lab
@@ -26,7 +27,8 @@ from tools.lab_office import until
 from tools.lab_team import DEV, INITIAL, fixture
 
 REQUEST = "@all ログインの待機時間が短くて失敗することがあります。原因を調べて、修正と検査までお願いします。"
-INDIVIDUAL = "@research_lab ログイン時の再現条件だけ、もう一度調べてください。"
+HANDLES = {"Research": "shiori", "Dev": "takumi", "QA": "mio"}
+INDIVIDUAL = "@shiori ログイン時の再現条件だけ、もう一度調べてください。"
 FINDING = "登録資料では待機1秒で失敗し、30秒で成功しました。"
 SUMMARY = "設定の待機時間を30秒に変更しました。"
 
@@ -55,7 +57,7 @@ async def set_lab_avatars(mm, speakers):
     saved = set()
     for role, uid in {"coordinator": mm.bot, **speakers}.items():
         profile = await mm.api("/users/" + uid)
-        name = "labrobot" if uid == mm.bot else role.lower() + "_lab"
+        name = "rin" if uid == mm.bot else HANDLES[role]
         require(profile["username"] == name and profile["is_bot"])
         path = f"/api/v4/users/{uid}/image"
         response = await mm.client.post(
@@ -75,10 +77,10 @@ async def provision(mm):
     team = (await mm.api(f"/channels/{mm.public}"))["team_id"]
     speakers, tokens = {}, {}
     for role in ("Research", "Dev", "QA"):
-        name = role.lower() + "_lab"
-        bot = await mm.api("/bots", {"username": name, "display_name": role})
+        name = HANDLES[role]
+        bot = await mm.api("/bots", {"username": name, "display_name": Names().name(role)})
         uid = bot["user_id"]
-        require(bot["display_name"] == role)
+        require(bot["display_name"] == Names().name(role))
         token = (await mm.api(f"/users/{uid}/tokens", {"description": "lab only"}))["token"]
         me = await mm.api("/users/me", token=token)
         require(me["id"] == uid and me["username"] == name and me["is_bot"])
@@ -254,13 +256,23 @@ async def exercise(mm, settings, channel, speakers, qa, browser):
     require(second.job_id != job.job_id and second.state == "DONE")
     individual = await private("DONE　J-" + second.job_id)
     require(individual["root_id"] == topic and FINDING in individual["message"])
+    before.update(p["id"] for p in more)
+    await mm.post("@しおり、待機時間を再確認して", root, channel)
+    kana = await completion(before)
+    check_room(kana)
+    require([p["user_id"] for p in kana if p["user_id"] != mm.bot] == [speakers["Research"]])
+    require(len(browser.questions) == 3 and "再確認" in browser.questions[-1])
+    third = ledger.latest(scope)
+    require(third.job_id not in (job.job_id, second.job_id) and third.state == "DONE")
+    kana_result = await private("DONE　J-" + third.job_id)
+    require(kana_result["root_id"] == topic and FINDING in kana_result["message"])
     private_posts = [
         p for p in await mm.posts() if p["user_id"] == mm.bot and p["id"] not in baseline
     ]
     require(sum("!approve " in p["message"] for p in private_posts) == 2)
     require(all(p["id"] == topic or p["root_id"] == topic for p in private_posts))
     with closing(sqlite3.connect(settings.ledger.as_uri() + "?mode=ro", uri=True)) as db:
-        require(db.execute("SELECT count(*) FROM jobs").fetchone() == (2,))
+        require(db.execute("SELECT count(*) FROM jobs").fetchone() == (3,))
         rows = db.execute(
             "SELECT job_id,run_id,step,decision FROM approvals ORDER BY step"
         ).fetchall()
@@ -327,7 +339,7 @@ async def main():
         async with lab() as mm, asyncio.timeout(420):
             await run(mm, Path(folder).resolve())
     print(
-        "PASS speakers scripted_model=true role_bots=3 private_votes=2 research_only=true guest_ignored=true original_unchanged=true"
+        "PASS speakers scripted_model=true role_bots=3 private_votes=2 research_only=true kana_mention=true guest_ignored=true original_unchanged=true"
     )
 
 

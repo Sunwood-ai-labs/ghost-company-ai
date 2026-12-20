@@ -27,6 +27,20 @@ ghostco ghost doctor
 
 専用環境を activate せず、通常の Ghost Company 側から実行します。次のセッションでも `GHOSTCO_HARNESS_VENV` に同じ絶対パスを指定すると、同じ人格を使えます。Linux/macOS では専用環境の `bin/python` を使い、同じ配置にします。実機確認は Windows で行いました。
 
+### 4人の表示名を確認する
+
+The Harness 0.93.0 と agent 0.7.0 を入れた新しい専用環境を `GHOSTCO_HARNESS_VENV` に指定し、次のコマンドを実行します。
+
+```powershell
+ghostco ghost new rin --name リン --style friendly --json
+ghostco ghost new shiori --name シオリ --style friendly --json
+ghostco ghost new takumi --name タクミ --style friendly --json
+ghostco ghost new mio --name ミオ --style friendly --json
+ghostco ghost list --json
+```
+
+一覧の `id` と `name` がそれぞれ `rin`（リン）、`shiori`（シオリ）、`takumi`（タクミ）、`mio`（ミオ）になっていることを確認します。ここで作成するのは専用環境内のローカル人格です。Mattermost のアカウントは作成されず、既存アカウントにも紐づきません。
+
 ## 対応範囲
 
 すべてのコマンドで末尾に `--json` を付けられます。`about` 以降の5項目は `--identity ID` で対象を指定できます。省略すると選択中の人格か、唯一の人格を使います。複数あって未選択なら `use` で選びます。
