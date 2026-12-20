@@ -2,6 +2,10 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.1.7 の検索欄と案件
+
+[最初の画面検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50572294152)で、検索列の上にロゴ、依頼、案件、案内が並ぶことを確認しました。製品のメニューが開いたまま Esc 後の検査が止まり、スマホ幅の検索欄は白く表示されました。[調整後](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50573752635)は、ロゴによるメニューの開閉、検索入力、部屋の下書きへの指名、二重指名の拒否、意図しない送信がないことを検査。1440px と 390px の本人の画面、1220px の同席者の画面で、案件から見える操作を分けて確認しました。
+
 ## v0.1.6 の専用 DM と差分
 
 [最初の検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50569944062) で同じ案件へのボタンが重複し、差分の長い版番号が見切れていました。同席者側の検査は投稿の特定に失敗しました。[修正後の検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50570409731) では元の投稿と6返信、該当 DM への Enter・タップ、同席者にボタンが表示されないこと、検査済みの版に対する採否、元ファイルの不変性を確認しました。PC・スマホ幅ともに差分の横はみ出しは 0px でした。推論は固定した応答です。[利用者ごとの問題と検査の範囲](usability.md) を参照してください。
