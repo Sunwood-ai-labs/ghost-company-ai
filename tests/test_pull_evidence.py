@@ -327,3 +327,29 @@ def test_explicitly_closed_or_missing_pr_link(repo):
     data[1]["workflow_runs"][0]["pull_requests"] = []
     with pytest.raises(ValueError, match="マージ前"):
         verify(repo, data)
+
+
+@pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+def test_ignored_modifications_block_pr_evidence(tmp_path, flag):
+    git(tmp_path, "init", "-b", "feature/test")
+    git(tmp_path, "remote", "add", "origin", WEB + ".git")
+    tracked = tmp_path / "app.py"
+    tracked.write_bytes(b"original")
+    git(tmp_path, "add", "app.py")
+    git(
+        tmp_path,
+        "-c",
+        "user.name=Unit",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-m",
+        "first",
+    )
+    git(tmp_path, "update-index", flag, "app.py")
+    tracked.write_bytes(b"changed")
+    assert not git(tmp_path, "status", "--porcelain")
+    with pytest.raises(ValueError, match="インデックス"):
+        pull_evidence.verify(
+            tmp_path, PR, transport=httpx.MockTransport(lambda _: pytest.fail("unexpected request"))
+        )

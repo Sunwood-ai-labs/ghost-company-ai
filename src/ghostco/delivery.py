@@ -119,6 +119,13 @@ def _baseline(repo: Path, head: str, base: dict, changes: dict) -> None:
             raise ValueError("追加先が元の作業ツリーのファイルと競合します。")
 
 
+def _ordinary_index(repo: Path) -> bool:
+    """Git status alone can skip trusted or sparse index entries."""
+    return all(
+        not entry or entry[:1] == b"H" for entry in _git(repo, "ls-files", "-v", "-z").split(b"\0")
+    )
+
+
 def _preflight(repo: Path, base: dict, changes: dict) -> str:
     keys = _git(repo, "config", "--name-only", "--list", "-z").lower().split(b"\0")
     if any(
@@ -143,9 +150,7 @@ def _preflight(repo: Path, base: dict, changes: dict) -> str:
         raise ValueError("元の作業ツリーに未解決の競合があります。")
     if _git(
         repo, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=all"
-    ) or any(
-        entry and entry[:1] != b"H" for entry in _git(repo, "ls-files", "-v", "-z").split(b"\0")
-    ):
+    ) or not _ordinary_index(repo):
         raise ValueError("元の作業ツリーに未確定の変更または検査対象外のファイルがあります。")
     if head != base.get("commit"):
         raise ValueError("基準版に記録したコミットと現在の HEAD が一致しません。")

@@ -13,7 +13,7 @@ from ghostco.pull_evidence import verify
 print(verify(Path.cwd(), "https://github.com/owner/repo/pull/7"))
 ```
 
-例の URL を対象の PR に置き換えてください。作業先には信頼できる Git 作業ツリーのルートを使います。未追跡ファイルを含めて Git の状態がクリーンで、ブランチ上にあり、origin が `https://github.com/owner/repo.git` と完全に一致する必要があります。確認の前後にローカルの状態を読みます。
+例の URL を対象の PR に置き換えてください。作業先には信頼できる Git 作業ツリーのルートを使います。未追跡ファイルを含めて Git の状態がクリーンで、ブランチ上にあり、origin が `https://github.com/owner/repo.git` と完全に一致する必要があります。確認の前後にローカルの状態を読みます。`assume-unchanged` や `skip-worktree` のある作業先は、差分を見落とすおそれがあるため照合を止めます。
 
 統合後に GitHub の検査結果から PR 番号が外れる場合があります。マージ後や対応が欠けた状態で合格とは判定しません。
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import httpx
 
-from .delivery import _git
+from .delivery import _git, _ordinary_index
 
 _PR = re.compile(
     r"https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100})"
@@ -36,6 +36,10 @@ def _local(root: Path, repo: str) -> tuple[str, str]:
         branch = _git(root, "symbolic-ref", "--short", "HEAD").decode().rstrip("\r\n")
         sha = _git(root, "rev-parse", "--verify", "HEAD^{commit}").decode().strip()
         _require(branch and re.fullmatch("[0-9a-f]{40}", sha))
+        _require(
+            _ordinary_index(root),
+            "検査対象外のファイルがあります。インデックス設定を確認してください。",
+        )
         _require(
             not _git(root, "status", "--porcelain=v1", "-uall", "--ignore-submodules=none"),
             "作業ツリーに未確定の変更があります。",
