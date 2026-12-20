@@ -657,6 +657,10 @@ async def _render_figures(page, mm, target, path):
         svg = figure.frame_locator("iframe").locator("svg").first
         print("Diagram checking", lang, flush=True)
         await svg.wait_for(timeout=11500)
+        if not await svg.evaluate(
+            "s=>s.getBoundingClientRect().right <= document.documentElement.clientWidth+1"
+        ):
+            raise _Failure("office_figure_clipped_in_frame")
         if expected not in await svg.text_content():
             raise _Failure("office_figure_label")
         if not await figure.evaluate("""el => {
@@ -689,6 +693,11 @@ async def _render_figures(page, mm, target, path):
         if not coverage[3]:
             raise _Failure("office_figure_obscured")
         await _shot(page, mm, path.with_stem(path.stem + "-" + lang))
+        if path.stem == "office-mobile" and lang == "sysml":
+            child = figure.frame_locator("iframe")
+            await child.get_by_role("button", name="拡大").click()
+            await child.get_by_role("button", name="全体表示").click()
+            print("PASS narrow SysML fit, zoom and return", flush=True)
         await figure.get_by_role("button", name="原文を表示").click()
         source = await figure.locator("pre").inner_text()
         if ("connect sensor" if lang == "sysml" else "flowchart TD") not in source:
