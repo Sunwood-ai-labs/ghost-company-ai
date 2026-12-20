@@ -110,6 +110,9 @@ def check(root: Path) -> list[str]:
 
     inspect("README.md", _page, "assets/readme-header.svg", None)
     inspect("assets/readme-header.svg", _art, None)
+    if (root / "README.ja.md").exists():
+        inspect("README.ja.md", _page, "assets/readme-header-ja.svg", None)
+        inspect("assets/readme-header-ja.svg", _art, None)
     folders = ("docs/releases", "docs/guides")
     versions = {
         page.stem

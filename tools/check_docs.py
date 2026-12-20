@@ -52,7 +52,11 @@ def check(root: Path, tag: str | None = None) -> list[str]:
     errors = []
     readme = root / "README.md"
     docs = root / "docs"
-    pages = [readme, root / "CONTRIBUTING.md"]
+    readmes = [readme]
+    japanese = root / "README.ja.md"
+    if japanese.exists():
+        readmes.append(japanese)
+    pages = [*readmes, root / "CONTRIBUTING.md"]
     if docs.resolve().is_relative_to(root):
         pages.extend(sorted(docs.rglob("*.md")))
     headings = {}
@@ -89,12 +93,14 @@ def check(root: Path, tag: str | None = None) -> list[str]:
             errors.append("missing pyproject.toml")
         elif tomllib.loads(project.read_text("utf-8")).get("project", {}).get("version") != tag[1:]:
             errors.append(f"pyproject.toml version must match {tag}")
-        if (
-            readme.resolve().is_relative_to(root)
-            and readme.is_file()
-            and not re.search(rf"(?<!\w){re.escape(tag)}(?![\w-]|\.\d)", readme.read_text("utf-8"))
-        ):
-            errors.append(f"README.md must mention {tag}")
+        pattern = re.compile(rf"(?<!\w){re.escape(tag)}(?![\w-]|\.\d)")
+        for page in readmes:
+            if (
+                page.resolve().is_relative_to(root)
+                and page.is_file()
+                and not pattern.search(page.read_text("utf-8"))
+            ):
+                errors.append(f"{page.name} must mention {tag}")
         if not release.resolve().is_relative_to(root) or not release.is_file():
             errors.append(f"missing docs/releases/{tag}.md")
     return errors

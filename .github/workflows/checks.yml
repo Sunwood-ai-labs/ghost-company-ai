@@ -37,6 +37,7 @@ jobs:
           python -m tools.check_plan
           python -m tools.plan_table --check
           python -m tools.check_docs
+          python -m tools.check_gallery
           python -m tools.check_release_art
           python -m tools.check_release_screens
       - name: Exercise the installed package and Web App
