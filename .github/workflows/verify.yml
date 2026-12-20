@@ -57,6 +57,7 @@ jobs:
           ghostco demo
           nekoshift --version
           python -B -m tools.lab_upgrade
+          timeout -k 3s 90s python -B -m tools.lab_upgrade_cli
           GHOSTCO_BROWSER_CHANNEL=chrome GHOSTCO_TEST_DOCKER=1 GHOSTCO_TEST_PYTEST=1 GHOSTCO_TEST_CHROMIUM=1 python -m pytest -q tests --junitxml="$RUNNER_TEMP/acceptance.xml"
           python -B -m tools.acceptance_map --junit "$RUNNER_TEMP/acceptance.xml" --output "$RUNNER_TEMP/development.json" --commit "$GITHUB_SHA"
           python - "$RUNNER_TEMP/development.json" <<'PY'
@@ -75,7 +76,9 @@ jobs:
           python -B -m tools.lab_scenarios
       - if: matrix.suite == 'transport'
         run: |
+          docker pull python:3.12-slim
           python -m tools.lab_mattermost
+          timeout -k 10s 330s python -B -m tools.lab_dm_only
           GHOSTCO_BROWSER_CHANNEL=chrome timeout -k 5s 180s python -B -m tools.lab_accounts
       - if: matrix.suite == 'inference'
         run: python -m tools.lab_inference

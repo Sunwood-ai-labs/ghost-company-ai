@@ -42,6 +42,7 @@
 - [#23 日英切り替え](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/23) と [#24 READMEの実画面](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/24) を v0.1.11 で確認しました。UI を変更した版には [#30](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/30) の手順で、実際の画面、変更内容、原寸リンク、検証環境を記載します。
 - [#31 タッチ操作](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/31) と [#32 固定20課題](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/32) は、使い捨て環境で完結し、開発側で再現できます。
 - [#33 検査環境と結果の公開](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/33) で GitHub Actions の実行環境を更新し、[課題別の結果と所要時間](controlled-results.md)を掲載しました。
+- [#37 単独構成の自動検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/37) と [#38 担当の指名と引き継ぎ](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/38) は同じ版の検査結果と Git のコミットを照合します。
 - [#6 単独構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) と [#7 3担当の構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/7) は任意の利用者調査です。通常版の公開条件から分けて管理します。
 
 ## 確認できた操作と残る範囲

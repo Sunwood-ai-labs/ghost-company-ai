@@ -28,6 +28,14 @@ def ledger(method):
     return node("ledger", "LedgerTests", method)
 
 
+def lifecycle(method):
+    return node("approval_lifecycle", "ApprovalLifecycleTests", method)
+
+
+def changes(method):
+    return node("change_visibility", "ChangeVisibility", method)
+
+
 def router(method):
     return node("router", "RouterTests", method)
 
@@ -70,7 +78,7 @@ CHECKS = {
     "AT-02": Check(
         (transport("rejected_events"), transport("rest_mismatch")),
         "不許可イベントとREST照合不一致を拒否し、不許可イベントに返信しない",
-        "実サーバーの5種類の投稿ごとにジョブ・実行・返信件数を照合",
+        "実サーバーの5経路で全件0の確認はtransportのDM限定試験で別に判定",
         ("runtime", "transport"),
     ),
     "AT-03": Check(
@@ -80,21 +88,41 @@ CHECKS = {
             ledger("crash_after_append"),
         ),
         "旧IDと重複受理の拒否、再接続、再起動後の追記1回を個別に検査",
-        "実接続で同一投稿を全段階に再配送して開始総数を計測",
+        "実際の受信フレームを使った再配送と追記件数はtransportで別に照合",
         ("runtime", "transport"),
     ),
     "AT-04": Check(
-        (ledger("race"), host("receipt_and_replay")),
-        "同時投票の成立は1件、同一要求の再実行を拒否",
-        "両方の先着順を固定しホストへの判定到達数と実行数を計測",
+        (
+            ledger("race"),
+            host("receipt_and_replay"),
+            lifecycle("approve_first"),
+            lifecycle("reject_first"),
+            node(
+                "runtime_recovery",
+                "RuntimeRecoveryTests",
+                "approved_append_racing_votes_and_restart",
+            ),
+        ),
+        "先着順を両通り試し、承認時は1回、拒否時は0回。競合後の再起動も検査",
+        "実DMで両方の先着順と判定件数を照合",
     ),
     "AT-05": Check(
-        (ledger("binding_and_storage"), host("tamper")),
+        (
+            ledger("binding_and_storage"),
+            host("tamper"),
+            lifecycle("wrong_scope_and_binding_leave_original_pending"),
+            lifecycle("host_rechecks_code_after_vote"),
+        ),
         "承認の識別情報・コードの差し替えを拒否し、改変時に対象を書き込まない",
         "実DMからホストまで各不一致条件で実行件数を照合",
     ),
     "AT-06": Check(
-        (ledger("deadlines"),),
+        (
+            ledger("deadlines"),
+            lifecycle("approve_at_299"),
+            lifecycle("expired_at_300"),
+            lifecycle("expired_at_job_deadline"),
+        ),
         "模擬時計で299秒は許可、300秒と残り120秒の境界で失効",
         "実時計とホストで失効後の実行0件を確認",
     ),
@@ -104,6 +132,7 @@ CHECKS = {
             router("stop_after_write"),
             router("stop_during_result_delivery_preserves_success"),
             host("disconnect_preserves_unknown"),
+            node("runtime_recovery", "RuntimeRecoveryTests", "stop_running_append_and_restart"),
         ),
         "停止再送、書込保持、完了維持、切断時のUNKNOWNを個別に検査",
         "実環境の各時点で停止受付と確認の返信・再送後の状態を照合",
@@ -111,11 +140,14 @@ CHECKS = {
     "AT-08": Check(
         (
             host("changes_and_failure"),
+            changes("stop_after_21_writes"),
+            changes("stop_without_changes"),
+            changes("stop_with_failed_snapshot"),
             host("bounded_output_environment_timeout"),
             router("unknown_rechecks_the_same_thread_only_and_cancels_the_unfinished_job"),
         ),
         "差分の残り1件・変更0件・未確認と照会範囲を個別に検査",
-        "停止返信の各表示と別スレッドへのパス開示0件を実測",
+        "実サーバーでも停止時の3種の表示と別スレッドの非開示を確認",
     ),
     "AT-09": Check(
         (node("crash_recovery", "CrashRecoveryTests", "at09"),),
@@ -123,9 +155,13 @@ CHECKS = {
         "本番相当の通信と実行ホストを含む強制終了試験",
     ),
     "AT-10": Check(
-        (router("delivery_failure_and_restart"), ledger("recovery")),
+        (
+            router("delivery_failure_and_restart"),
+            ledger("recovery"),
+            changes("failed_result_after_restart"),
+        ),
         "再起動後もDONEと送信失敗が残り、照会後も追記1回",
-        "実DMで完了返信のみ失敗させて再起動後に照会",
+        "実DMの完了返信拒否と再起動後の照会はtransportで別に照合",
         ("runtime", "transport"),
     ),
     "AT-11": Check(
@@ -141,7 +177,8 @@ CHECKS = {
     "AT-12": Check(
         (browser("real_chromium_synthetic_profiles"),),
         "Chromiumの合成プロファイルで永続領域の分離と一時領域の破棄を検査",
-        "実機で別アカウントのログイン維持と再起動後の混在有無を確認",
+        "使い捨て2アカウントはtransportで別に確認。常用サイトの挙動は未評価",
+        ("runtime", "transport"),
     ),
     "AT-13": Check(
         (
@@ -150,14 +187,20 @@ CHECKS = {
             browser("real_chromium_registered_read"),
         ),
         "別アカウント・遷移・撤回の拒否とChromiumの登録先読取を検査",
-        "実サイトの失効・再許可後の旧スレッドを含め本文送信数を計測",
+        "実サーバーでの許可の失効と旧スレッドはtransportで別に照合",
+        ("runtime", "transport"),
     ),
     "AT-14": Check(
         (
             browser("unisolated_even_with_prior_grant"),
+            node(
+                "unisolated_flow",
+                "UnisolatedFlowTests",
+                "denied_profiles_leave_public_and_normal_dm_usable",
+            ),
             browser("panel_describes_capability_without_claiming_saved_credentials"),
         ),
-        "分離不能時の共有不可表示と既存許可の無効化を検査",
+        "分離不能時に既存許可も拒否し、公開資料と通常依頼だけを受理",
         "OS権限の実測、認証状態の非移送、通常依頼の受理を同一環境で確認",
     ),
     "AT-15": Check(
@@ -165,18 +208,21 @@ CHECKS = {
             config("aliases_and_conflicts"),
             config("scoped_migration"),
             config("both_entry_points_and_export"),
+            node("lab_upgrade", "UpgradeTests", "release_upgrade"),
+            node("lab_upgrade_cli", "UpgradeCliTests", "real_upgrade"),
         ),
-        "現行の両入口と模擬旧データで設定競合・移行・既読ID・旧承認拒否を検査",
-        "旧リリース固有のCLIと実際の保存形式で移行前後を比較",
+        "v0.1.0と現行版のCLI、設定競合、模擬プロファイル、既読IDと旧承認失効を検査",
+        "非公開の試作版と実利用データの互換性は未評価",
     ),
     "AT-16": Check(
         (
             config("interrupted_transfer_and_restore"),
             config("lock_between_processes"),
+            node("lab_upgrade_cli", "UpgradeCliTests", "real_upgrade"),
             config("scoped_migration"),
         ),
         "転送中断後の復元、プロセス間排他、再取込0件を検査",
-        "旧版と新版の実バイナリ同時起動で二重実行・自動再開の有無を計測",
+        "稼働中の旧デーモンと試作版固有の形式は未評価",
     ),
     "AT-17": Check(
         (runtime("independent_readonly_qa"), ledger("duplicate_busy_and_legacy")),

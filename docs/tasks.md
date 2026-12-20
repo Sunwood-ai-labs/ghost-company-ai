@@ -6,26 +6,26 @@
 
 ## タスクの進捗
 
-確認済み **34 / 37**　`■■■■■■■■■·`
+確認済み **34 / 39**　`████████▋· 87.2%`
 
-登録38件のうち対象外1件を除き、33件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録40件のうち対象外1件を除き、35件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 1 ・ 保留 2
+一部 1 ・ 進行中 1 ・ 検証待ち 1 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
 | 目標 | 確認済み / 対象 | 進捗 |
 | --- | ---: | --- |
-| v0.1.7 | 3 / 3 | `■■■■■■■■■■` |
-| v0.1.8 | 3 / 3 | `■■■■■■■■■■` |
-| v0.1.9 | 5 / 5 | `■■■■■■■■■■` |
-| v0.1.10 | 3 / 3 | `■■■■■■■■■■` |
-| v0.1.11 | 3 / 3 | `■■■■■■■■■■` |
-| v0.1.12 | 3 / 3 | `■■■■■■■■■■` |
-| v0.1.13 | 10 / 10 | `■■■■■■■■■■` |
-| v0.2.0 | 3 / 3 | `■■■■■■■■■■` |
-| v0.3.0 | 1 / 1 | `■■■■■■■■■■` |
-| 未定 | 0 / 3 | `··········` |
+| v0.1.7 | 3 / 3 | `██████████ 100%` |
+| v0.1.8 | 3 / 3 | `██████████ 100%` |
+| v0.1.9 | 5 / 5 | `██████████ 100%` |
+| v0.1.10 | 3 / 3 | `██████████ 100%` |
+| v0.1.11 | 3 / 3 | `██████████ 100%` |
+| v0.1.12 | 3 / 3 | `██████████ 100%` |
+| v0.1.13 | 10 / 10 | `██████████ 100%` |
+| v0.2.0 | 3 / 4 | `███████▌·· 75%` |
+| v0.3.0 | 1 / 2 | `█████····· 50%` |
+| 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
 
@@ -50,6 +50,8 @@
 | [#31](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/31) | TOUCH | 検証担当 | v0.1.12 | 確認済み | 使い捨て環境で依頼と2回の承認を画面から送りDMで差分とQA結果を確認する | [資料](../docs/guides/v0.1.12.md) |
 | [#32](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/32) | SCENARIOS | 検証担当 | v0.1.12 | 確認済み | 固定20課題で結果・宛先と実行回数を照合する。利用者調査には加算しない | [資料](../docs/self-checks.md) |
 | [#33](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/33) | RUNNERS | 運用 | v0.1.12 | 確認済み | Node 24対応のActionsで検査しサインイン不要の課題別結果を幅320・390・1280pxで確認する | [資料](../docs/controlled-results.md) |
+| [#37](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/37) | SOLOLAB | 実行基盤 | v0.2.0 | 検証待ち | 同一版で単独構成の承認・再配送・停止・移行とアカウント分離を検査する | [資料](../docs/solo-lab.md) |
+| [#38](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/38) | CREWLAB | 実行基盤 | v0.3.0 | 進行中 | 単独構成を再検査し誤配送・担当間の情報混入・予算超過・未承認実行を拒否する | [資料](../docs/acceptance-map.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | SOLO | 任意調査 | 未定 | 保留 | 原資料の単独担当の評価条件はAT-01〜16 全件と本人試行20件中17件以上の成功 | [資料](../docs/acceptance.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | CORE | 実行基盤 | v0.2.0 | 確認済み | 停止・再起動・承認競合を実運用条件で再現し二重実行を防ぐ | [資料](../docs/runtime-recovery.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | DM | 通信 | v0.2.0 | 確認済み | 本人アカウントの元スレッドで依頼と承認を完結できる | [資料](../docs/verification.md) |
@@ -86,6 +88,8 @@ Ghost Company v0.1.6 を基準にした静的な比較です。以降の変化�
 | LIBRARY | UI-07 |
 | CAL | GB-53, GB-55, UI-02, UI-03 |
 | SCENARIOS | P-01, P-02, P-03, P-04, P-05, P-06, P-07, P-08, P-09, P-10, P-11, P-12, P-13, P-14, P-15, P-16, P-17, P-18, P-19, P-20 |
+| SOLOLAB | AT-01, AT-02, AT-03, AT-04, AT-05, AT-06, AT-07, AT-08, AT-09, AT-10, AT-11, AT-12, AT-13, AT-14, AT-15, AT-16 |
+| CREWLAB | AT-01, AT-02, AT-03, AT-04, AT-05, AT-06, AT-07, AT-08, AT-09, AT-10, AT-11, AT-12, AT-13, AT-14, AT-15, AT-16, AT-17, AT-18, AT-19, AT-20, AT-21, AT-22, AT-23, AT-24 |
 | SOLO | AT-01, AT-02, AT-03, AT-04, AT-05, AT-06, AT-07, AT-08, AT-09, AT-10, AT-11, AT-12, AT-13, AT-14, AT-15, AT-16, P-01, P-02, P-03, P-04, P-05, P-06, P-07, P-08, P-09, P-10, P-11, P-12, P-13, P-14, P-15, P-16, P-17, P-18, P-19, P-20 |
 | CORE | GB-19, GB-23, GB-24, GB-25, GB-26, GB-28, GB-30, GB-31, GB-36, GB-37, GB-47, M3-07, M3-18, M3-20, M3-24, M3-43, M3-44, M3-45, M3-54, M3-58, GC-01, GC-02, UI-23 |
 | DM | GB-05, GB-06, GB-07, GB-20, GB-21, GB-22, GB-35, M3-01, M3-02, M3-05, M3-06, M3-08, M3-12, M3-17, M3-21, M3-46, GC-03, GC-04, UI-01 |
@@ -112,3 +116,4 @@ Ghost Company v0.1.6 を基準にした静的な比較です。以降の変化�
 2. [作業一覧](tracking/tasks.csv)に担当分野と Issue を登録します。比較項目の割り当てや根拠が変わるときは該当 CSV も更新します。
 3. `python -m tools.plan_table` でこのページを再生成し、`python -m tools.check_plan` と `python -m tools.plan_table --check` で照合します。
 4. 実際に試した環境、公開版、残った差を Issue に残します。確認条件を満たしたものだけを閉じます。
+5. `python -m tools.check_milestones` で GitHub の公開マイルストーンと所属する Issue・PR の件数を照合します。読み取り専用です。差があれば終了コード1、取得・形式エラーは2を返します。
