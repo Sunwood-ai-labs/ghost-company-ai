@@ -1,0 +1,92 @@
+name: Checks
+on:
+  push:
+    branches: [main, develop, 'feature/**', 'release/**', 'hotfix/**']
+  pull_request:
+    branches: [main, develop, 'release/**']
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: python -m pip install '.[test,browser]'
+      - name: Check source, docs and issue coverage
+        run: |
+          ruff check src tests tools
+          ruff format --check src tests tools
+          python -m tools.check_plan
+          python -m tools.plan_table --check
+          python -m tools.check_docs
+          python -m tools.check_release_art
+      - name: Exercise the installed package and Web App
+        env:
+          GHOSTCO_TEST_CHROMIUM: '1'
+          GHOSTCO_BROWSER_CHANNEL: chrome
+        run: |
+          ghostco --version
+          nekoshift --version
+          ghostco demo --output "$RUNNER_TEMP/demo"
+          ghostco plugin --output "$RUNNER_TEMP/ghost-company.tar.gz"
+          node --test tests/test_*.cjs
+          python -m pytest -q tests
+
+  published:
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download the three release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release download "$TAG" --pattern SHA256SUMS.txt \
+            --pattern "ghost_company_ai-${TAG#v}-py3-none-any.whl" \
+            --pattern "ghost-company-$TAG.tar.gz"
+      - name: Verify checksums and install the actual download
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          wheel="ghost_company_ai-${TAG#v}-py3-none-any.whl"
+          plugin="ghost-company-$TAG.tar.gz"
+          sha256sum "$wheel" "$plugin" | diff -u - <(tr -d '\r' < SHA256SUMS.txt)
+          python -m venv clean
+          clean/bin/python -m pip install "$wheel"
+          clean/bin/python -m pip check
+          test "$(clean/bin/ghostco --version)" = "Ghost Company ${TAG#v}"
+          clean/bin/ghostco demo --output demo
+          clean/bin/ghostco plugin --output generated.tar.gz
+          python - "$plugin" "$TAG" <<'PY'
+          import json, sys, tarfile
+          def contents(path):
+              with tarfile.open(path, "r:gz") as archive:
+                  names = archive.getnames()
+                  assert len(set(names)) == len(names) == 3
+                  return {name: archive.extractfile(name).read() for name in names}
+          product = contents(sys.argv[1])
+          assert product == contents("generated.tar.gz")
+          assert json.loads(product["ai.sunwood.ghost-company/plugin.json"])["version"] == sys.argv[2][1:]
+          PY
