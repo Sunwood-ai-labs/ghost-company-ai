@@ -28,6 +28,16 @@ def test_manifest_and_site_scoped_script():
             in script
         )
         assert "__GHOST_" not in script
+        assert "registerPostEditorActionComponent" in script
+        assert "searchFormContainer" in script
+        assert "sbrSearchFormContainer" in script
+        assert (
+            "data:image/svg+xml;base64,"
+            + base64.b64encode(
+                files("ghostco.browser").joinpath("ghost-company.svg").read_bytes()
+            ).decode("ascii")
+            in script
+        )
         for forbidden in (
             "document.cookie",
             "localStorage",

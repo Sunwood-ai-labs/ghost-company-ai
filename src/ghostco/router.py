@@ -142,7 +142,7 @@ class Run:
                         "FAILED", f"{role} の投稿先または Bot を確認できないため中止しました。"
                     ) from None
             else:
-                await self.router.notice(self.scope, self.router.names.stage(role))
+                await self.router.notice(self.scope, self.router.names.stage(role), role=role)
 
     async def say(self, text: str, kind="progress"):
         ok = await self.router.reply(self.scope, text, approval=kind == "approval")
@@ -483,13 +483,23 @@ class Router:
             )
             self.office.bind(scope, *direct)
 
-    async def notice(self, scope: Scope, text: str, *, entry=False):
+    async def notice(self, scope: Scope, text: str, *, entry=False, role=None):
         try:
             if entry:
                 text = f"{self.names.label('Coordinator')}　{_ticket(scope)}\n{text}"
-                await self.transport.announce(scope.channel, scope.root, text, owner_entry=True)
+                job = self.ledger.latest(scope)
+                if not job:
+                    return
+                await self.transport.announce(
+                    scope.channel,
+                    scope.root,
+                    text,
+                    owner_entry=True,
+                    state=job.state,
+                    names=self.names,
+                )
             else:
-                await self.transport.announce(scope.channel, scope.root, text)
+                await self.transport.announce(scope.channel, scope.root, text, role=role)
         except (RuntimeError, OSError, ValueError):
             # Never redirect a failed group notice to another room.
             return

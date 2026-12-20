@@ -5,6 +5,7 @@ import json
 import os
 import re
 from contextlib import suppress
+from itertools import pairwise
 from pathlib import Path
 
 from playwright.async_api import Error as BrowserError
@@ -234,6 +235,119 @@ async def _theme(page, mm, path):
     print("PASS guide links=6 toggle=ok escape=ok", flush=True)
 
 
+async def _workspace(page, mm, targets, path):
+    phone = path.stem == "office-mobile"
+    guest = path.stem == "office-guest"
+    dialog = page.locator("#gc-workspace:visible")
+    nav = page.locator("#global-header .gc-bar")
+    if phone:
+        action = page.locator("#sbrSearchFormContainer button.gc-pocket:visible")
+        await action.tap(timeout=3000)
+    else:
+        geometry = await page.evaluate("""() => {
+            const els = ['.gc-wordmark', '#searchFormContainer', '.gc-bar .gc-assign',
+                '.gc-bar .gc-cases', '.gc-bar .gc-help', '#RightControlsContainer > button:last-child']
+                .map(s=>document.querySelector('#global-header ' + s));
+            return els.map(el => {
+                if (!el) return null;
+                const r=el.getBoundingClientRect();
+                return [Math.round(r.x),Math.round(r.right),Math.round(r.y+r.height/2),
+                    el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))];
+            });
+        }""")
+        print(f"Header {path.stem} {geometry}", flush=True)
+        first = geometry[:5]
+        if (
+            not all(r and r[3] and r[1] > r[0] and abs(r[2] - first[0][2]) < 5 for r in first)
+            or not all(a[1] <= b[0] + 1 for a, b in pairwise(first))
+            or not await page.locator("#global-header .gc-brand-icon").first.evaluate(
+                "img => img.naturalWidth > 0"
+            )
+            or await page.locator("#global-header").evaluate(
+                "n => getComputedStyle(n).backgroundColor"
+            )
+            != "rgb(71, 74, 151)"
+        ):
+            raise _Failure("office_header")
+        await nav.locator(".gc-cases").click()
+    await dialog.wait_for()
+    case = dialog.locator(".gc-case").filter(has_text="待機時間").first
+    await case.wait_for(timeout=3000)
+    if (
+        not await case.locator('.gc-state[data-state="DONE"]').count()
+        or not re.search(r"G-[A-F0-9]{4}-[A-F0-9]{4}", await case.inner_text())
+        or await case.locator("a").get_attribute("href") != f"{mm.site}/labteam/pl/{targets[-1][0]}"
+        or await case.locator(".gc-primary").count() != (0 if guest else 1)
+        or await dialog.evaluate("n=>n.scrollWidth>n.clientWidth+1")
+    ):
+        raise _Failure("office_cases")
+    await _shot(page, mm, path.with_stem(path.stem + "-cases"))
+    await dialog.locator('[data-tab="assign"]').click()
+    people = dialog.locator(".gc-person")
+    if (
+        await people.count() != 4
+        or await dialog.locator("button.gc-person").count() != (0 if guest else 4)
+        or await dialog.evaluate("n=>n.scrollWidth>n.clientWidth+1")
+    ):
+        raise _Failure("office_assign")
+    await _shot(page, mm, path.with_stem(path.stem + "-assign"))
+    await dialog.locator('[data-tab="help"]').click()
+    await page.locator("#ghostco-guide[open]").wait_for()
+    await page.keyboard.press("Escape")
+    await page.locator("#ghostco-guide[open]").wait_for(state="hidden")
+    print(f"PASS {path.stem} case link, requester actions, four assignments and guide", flush=True)
+    if guest or phone:
+        return
+    box = page.locator("#create_post #post_textbox")
+    draft = "待機時間を確認して"
+    channel = (await mm.api(f"/posts/{targets[0][0]}"))["channel_id"]
+    before = {p["id"] for p in await mm.posts(channel)}
+    await box.fill(draft)
+    await nav.locator(".gc-assign").click()
+    await dialog.locator('button[data-role="research"]').click()
+    if await dialog.is_visible():
+        print(
+            "Draft response", (await dialog.locator(".gc-feedback").inner_text())[:60], flush=True
+        )
+        raise _Failure("office_insert")
+    await page.wait_for_function(
+        "s=>document.getElementById('post_textbox').value===s", arg="@シオリ " + draft, timeout=2500
+    )
+    await _shot(page, mm, path.with_stem(path.stem + "-draft"))
+    await nav.locator(".gc-assign").click()
+    await dialog.locator('button[data-role="qa"]').click()
+    if (
+        not await dialog.is_visible()
+        or "すでに" not in await dialog.locator(".gc-feedback").inner_text()
+        or await box.input_value() != "@シオリ " + draft
+    ):
+        raise _Failure("office_draft_preservation")
+    await dialog.locator(".gc-dismiss").click()
+    await box.fill("")
+    await nav.locator(".gc-assign").click()
+    await dialog.locator('button[data-role="all"]').click()
+    await page.wait_for_function(
+        "document.getElementById('post_textbox').value==='@みんな '", timeout=2500
+    )
+    await box.fill("")
+    if before != {p["id"] for p in await mm.posts(channel)}:
+        raise _Failure("office_unasked_post")
+    print("PASS assignments preserve drafts, reject a second recipient, no post sent", flush=True)
+    product = page.locator('#global-header button[aria-controls="product-switcher-menu"]')
+    await product.click()
+    await page.locator("#product-switcher-menu:visible").wait_for(timeout=2500)
+    await page.keyboard.press("Escape")
+    await page.locator("#product-switcher-menu:visible").wait_for(state="hidden", timeout=2500)
+    await page.locator("#global-header #searchFormContainer").click()
+    await page.wait_for_function(
+        """() => document.activeElement.matches('input,textarea,[contenteditable="true"]') &&
+        !['post_textbox','reply_textbox'].includes(document.activeElement.id)""",
+        timeout=3200,
+    )
+    await page.keyboard.press("Escape")
+    print("PASS native product menu and search still open", flush=True)
+
+
 async def _private_link(page, mm, targets, path):
     notice = targets[-1][0]
     entry = page.locator(f'[id$="{notice}"] .gc-private-open:visible').last
@@ -378,6 +492,7 @@ async def _view(page, mm, targets, path, metrics):
             ):
                 raise _Failure("office_guest_access")
             await _shot(page, mm, path)
+            await _workspace(page, mm, targets, path)
             print("PASS guest sees progress, no private action", flush=True)
             return
         failed = False
@@ -403,6 +518,7 @@ async def _view(page, mm, targets, path, metrics):
         if failed:
             raise _Failure("office_layout")
         await _theme(page, mm, path)
+        await _workspace(page, mm, targets, path)
         private = True
         await _private_link(page, mm, targets, path)
     except (Exception, asyncio.CancelledError):
@@ -428,6 +544,19 @@ async def _view(page, mm, targets, path, metrics):
                 for pid, word in targets
             ]
             print(f"Thread elements (ID/text): {counts}", flush=True)
+            print(
+                "Header diagnostics",
+                await page.evaluate("""()=>[
+                ['#global-header','.gc-bar','.gc-wordmark','#sbrSearchFormContainer',
+                 'button.gc-pocket','#create_post #post_textbox','#post_textbox',
+                 '.gc-role-marker','.gc-case','.gc-person','#gc-workspace[open]','#ghostco-guide[open]']
+                .map(s=>document.querySelectorAll(s).length),
+                document.activeElement.tagName,
+                Array.from(document.querySelectorAll('#create_post textarea')).map(e=>e.id.slice(0,20)),
+                Array.from(document.querySelectorAll('#global-header [id]')).map(e=>e.id.slice(0,32)).slice(0,20),
+            ]"""),
+                flush=True,
+            )
         with suppress(Exception):
             await _shot(page, mm, path.with_stem(path.stem + "-failure") if path.exists() else path)
         raise
