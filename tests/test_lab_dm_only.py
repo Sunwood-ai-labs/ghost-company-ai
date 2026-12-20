@@ -5,9 +5,10 @@ import sqlite3
 from contextlib import closing
 from unittest.mock import patch
 
+import httpx
 import pytest
 
-from tools.lab_dm_only import check_records, check_replies
+from tools.lab_dm_only import Session, check_records, check_replies
 
 
 def replies():
@@ -94,3 +95,37 @@ def test_docker_mount_writable_without_exposing_ledger(tmp_path):
     assert not (work / "home").exists()
     with pytest.raises(FileExistsError):
         prepare_workspace(tmp_path)
+
+
+def test_drop_only_the_expected_terminal_delivery():
+    import asyncio
+    from types import SimpleNamespace
+
+    async def simulate():
+        lab = SimpleNamespace(
+            site="http://127.0.0.1:12000", owner="o" * 26, token="lab", dm="d" * 26
+        )
+        session = Session(lab)
+        session.dm_root = "r" * 26
+        try:
+            for root, content, sent in (
+                (session.dm_root, "```\n承認待ち　Dev", True),
+                ("s" * 26, "```\nDONE　J-a", True),
+                (session.dm_root, "```\nDONE　J-b", False),
+                ("r" * 26, "```\nDONE　J-c", True),
+            ):
+                request = httpx.Request(
+                    "POST",
+                    lab.site + "/api/v4/posts",
+                    headers={"Authorization": "Bearer lab"},
+                    json={"channel_id": lab.dm, "root_id": root, "message": content},
+                )
+                original = request.content
+                await session.drop_final_auth(request)
+                assert ("authorization" in request.headers) is sent
+                assert request.content == original
+            assert session.dm_root is None
+        finally:
+            await session.close()
+
+    asyncio.run(simulate())

@@ -80,21 +80,32 @@ class Session(ObservedTransport):
         self.barrier = asyncio.Event()
         self.dm_channel = mm.dm
         self.dm_root = None
-        self.rejections = 0
+        self.failure_statuses = []
+        self._client.event_hooks["request"].append(self.drop_final_auth)
+        self._client.event_hooks["response"].append(self.record_rejection)
 
-    async def _deliver(self, channel, root, message, props=None):
-        if self.dm_root is not None and message.startswith("```\nDONE　J-"):
-            # Retain the verified recipient and root. Only this final request is
-            # deliberately malformed so the real server rejects it before storing.
-            check(channel == self.dm_channel and root == self.dm_root, "wrong failure scope")
+    async def drop_final_auth(self, request):
+        # An empty message is not guaranteed to be rejected. Remove credentials
+        # from exactly one result POST without changing its contents or address.
+        if (
+            self.dm_root is None
+            or request.method != "POST"
+            or str(request.url) != self._api + "/posts"
+        ):
+            return
+        payload = json.loads(request.content)
+        if (
+            payload.get("channel_id") == self.dm_channel
+            and payload.get("root_id") == self.dm_root
+            and payload.get("message", "").startswith("```\nDONE　J-")
+        ):
             self.dm_root = None
-            try:
-                return await super()._deliver(channel, root, "")
-            except RuntimeError as error:
-                if "(400)" in str(error):
-                    self.rejections += 1
-                raise
-        return await super()._deliver(channel, root, message, props)
+            request.extensions["ghostco_lost_result"] = True
+            del request.headers["Authorization"]
+
+    async def record_rejection(self, response):
+        if response.request.extensions.get("ghostco_lost_result"):
+            self.failure_statuses.append(response.status_code)
 
     async def _posted(self, event):
         post = await super()._posted(event)
@@ -267,7 +278,15 @@ async def lost_result(mm, folder):
         transport.dm_root = root
         await mm.post("!approve " + ticket, root=root)
         await asyncio.wait_for(asyncio.shield(task), 75)
-        check(transport.rejections == 1 and len(await thread()) == 3, "no delivery failure")
+        messages = await thread()
+        print(
+            "Scoped delivery",
+            transport.failure_statuses,
+            "stored messages",
+            len(messages),
+            flush=True,
+        )
+        check(transport.failure_statuses == [401] and len(messages) == 3, "no delivery failure")
         event = transport.received[root]
         job = router.ledger.latest(scope)
         check(
@@ -288,7 +307,7 @@ async def lost_result(mm, folder):
         )
         check(len(await thread()) == 4 and result.read_bytes() == b"once", "unexpected repeat")
         check_records(cfg.ledger, host, finished=True)
-    print("PASS DM result HTTP=400 restart=1 status=DONE delivery=failed append=1", flush=True)
+    print("PASS DM result HTTP=401 restart=1 status=DONE delivery=failed append=1", flush=True)
 
 
 async def main():
