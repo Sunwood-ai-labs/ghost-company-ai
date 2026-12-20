@@ -23,16 +23,19 @@ class LabProfilesTest(IsolatedAsyncioTestCase):
     def setUp(self):
         self.users = {}
         self.images = {}
-        bots, humans = {}, {}
+        portraits = {}
         for uid, (role, name, bot) in PROFILES.items():
             self.users[f"/users/{uid}"] = {"id": uid, "username": name, "is_bot": bot}
             image = PNG + role.encode()
-            (bots if bot else humans)[role] = image
+            portraits[role] = image
             self.images[f"/api/v4/users/{uid}/image"] = image
         self.users["/users/me"] = self.users["/users/o"].copy()
-        self.render = self.enterContext(patch.object(lab_speakers, "render", return_value=bots))
+        observer = portraits.pop("observer")
+        self.render = self.enterContext(
+            patch.object(lab_speakers, "render", return_value=portraits)
+        )
         self.badges = self.enterContext(
-            patch.object(lab_speakers, "human_badges", return_value=humans)
+            patch.object(lab_speakers, "observer_badge", return_value=observer)
         )
         self.client = SimpleNamespace(
             base_url=SITE + "/",

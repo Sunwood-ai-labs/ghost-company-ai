@@ -67,7 +67,7 @@
 #gc-workspace .gc-org li > div > span {font-size:14px;}
 @media(max-width:520px) {
     #gc-workspace .gc-org li {padding:8px 10px; gap:9px;}
-    #gc-workspace .gc-org :is(.gc-portrait,.gc-crown) {width:36px;height:36px;}
+    #gc-workspace .gc-org .gc-portrait {width:36px;height:36px;}
 }
 #gc-workspace .gc-org li:first-child {background:#fff2cd;}
 #gc-workspace .gc-org li:nth-child(2) {background:#f6f6fb;}
