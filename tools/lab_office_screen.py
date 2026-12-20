@@ -181,9 +181,14 @@ async def _theme(page, mm, path):
         f"Theme {path.stem} dpr={await page.evaluate('devicePixelRatio')} surfaces={surfaces}",
         flush=True,
     )
-    if not surfaces or any(row[2:] != [1254, 1254] for row in surfaces if row[1]):
+    if {item[0] for item in surfaces if item[1]} != {
+        "threadViewerScrollContainer",
+        "postListScrollContainer",
+    } or any(row[2:] != [1254, 1254] for row in surfaces if row[1]):
         raise _Failure("office_wallpaper")
-    icon = page.locator("#ghostco-guide-icon:visible, .gc-thread-help:visible").first
+    icon = page.locator(
+        ".gc-thread-help:visible" if path.stem == "office-mobile" else "#ghostco-guide-icon:visible"
+    ).first
     if not await icon.is_visible():
         print(
             "Theme controls",
@@ -214,6 +219,9 @@ async def _theme(page, mm, path):
     await _shot(page, mm, path.with_stem(path.stem + "-toggle"))
     await box.check()
     await page.keyboard.press("Escape")
+    await menu.wait_for(state="hidden")
+    await icon.click()
+    await menu.get_by_role("button", name="閉じる").click()
     await menu.wait_for(state="hidden")
     if await page.evaluate("document.getElementById('ghostco-wallpaper').disabled"):
         raise _Failure("office_guide_on")

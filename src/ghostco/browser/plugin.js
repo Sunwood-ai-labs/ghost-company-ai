@@ -38,12 +38,12 @@
             close.addEventListener("click", () => dialog.close());
             const main = put(dialog, "div", "", "gc-main");
             put(main, "h3", "仕事を頼むには");
-            put(main, "p", "登録した依頼主が「@all」と依頼を送ります。参加者は依頼の下の「返信」を開くと、進み具合を確認できます。");
+            put(main, "p", "依頼主が「@all」と依頼を送ります。進み具合は依頼の下の「返信」から確認できます。");
             const roles = put(main, "ul");
             for (const name of ["リン　受付", "シオリ　調査", "タクミ　開発", "ミオ　検査（QA）"]) {
                 put(roles, "li", name);
             }
-            put(main, "p", "実行の承認と詳しい結果は、依頼主とリンのDMに届きます。呼び名を変更した部屋では、依頼主が !members で確認できます。");
+            put(main, "p", "承認と結果は依頼主とリンのDMへ。依頼主は !members で今の担当名を確認できます。");
             put(main, "h3", "使い方と設定");
             const links = put(main, "nav");
             links.setAttribute("aria-label", "GitHubの公開資料を別タブで開く");
@@ -70,13 +70,42 @@
                     close.focus();
                 }
             };
+            // Mattermost's global Escape handler can consume the dialog's native cancel.
+            const onKey = (event) => {
+                if (!dialog.open || event.key !== "Escape" || event.isComposing) return;
+                event.preventDefault();
+                event.stopPropagation();
+                dialog.close();
+            };
+            window.addEventListener("keydown", onKey, true);
             const label = "Ghost Company の使い方";
+            // The narrow thread layout omits the channel plugin rail. Keep a text
+            // entry point beside the thread controls without touching any posts.
+            const guide = document.createElement("button");
+            guide.className = "gc-thread-help";
+            guide.type = "button";
+            guide.textContent = "案内";
+            guide.setAttribute("aria-label", label);
+            guide.setAttribute("aria-haspopup", "dialog");
+            guide.addEventListener("click", open);
+            const mount = () => {
+                const controls = document.getElementById("rhsCloseButton")?.parentElement;
+                if (controls?.parentElement && guide.parentElement !== controls.parentElement) {
+                    controls.before(guide);
+                }
+            };
+            const observer = new MutationObserver(mount);
+            observer.observe(document.body, {subtree: true, childList: true});
+            mount();
             const icon = window.React ? window.React.createElement("span", {
                 "aria-label": label, id: "ghostco-guide-icon", style: {fontSize: "19px"},
             }, "👻") : "👻";
             registry.registerChannelHeaderButtonAction(icon, open, label, label);
             registry.registerMainMenuAction(label, open, icon);
             this.cleanup = () => {
+                observer.disconnect();
+                window.removeEventListener("keydown", onKey, true);
+                guide.remove();
                 if (dialog.open) dialog.close();
                 for (const node of [dialog, css, background]) node.remove();
             };

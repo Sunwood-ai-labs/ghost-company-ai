@@ -15,7 +15,7 @@ form { padding: 26px 28px; display: grid; align-items: start; grid-template-colu
 .restriction a { display: flex; align-items: center; width: fit-content; min-height: 44px; color: #4630a6; text-underline-offset: 3px }
 form + form { border-top: 1px solid #dedfeb }
 h2 { font-size: 19px; margin: 0 0 4px; display: flex; align-items: center; gap: 14px }
-small, .url { font-size: 13px; color: #60617a }
+small, .url { font-size: 13px; color: #464765 }
 .url { display: block; word-break: break-all; font-family: ui-monospace, Consolas, monospace }
 small { display: inline-block; margin-top: 4px }
 em { font: 600 12px/1.5 system-ui, sans-serif; padding: 3px 10px; border-radius: 30px; color: #4a4a68; background: #efeff6 }
@@ -39,16 +39,18 @@ code { background: #efedfc; color: #392982; padding: 2px 6px; border-radius: 4px
 footer { color: #40405b; font-size: 14px; padding-left: 12px; border-left: 3px solid #a9a0ec }
 @media(max-width:720px) {
   main { padding: 22px 0 }
-  nav { font-size: 17px; gap: 6px }
+  nav { font-size: 17px; gap: 6px; flex-wrap: wrap; padding: 9px 0 }
   nav span { font-size: 12px }
   nav svg { width: 44px }
   form { grid-template-columns: minmax(0, 1fr) }
   .actions { gap: 12px }
   .actions label { min-height: 44px; display: inline-flex; align-items: center }
-  .restriction { padding: 14px 20px }
+  .restriction { padding: 10px 14px }
   form > div:has(> input[type=hidden]:only-child) { display: none }
-  form { gap: 8px; padding: 16px 20px }
-  .commands { flex-direction: column; align-items: start }
+  form { gap: 6px; padding: 12px 14px }
+  h2 { flex-wrap: wrap; gap: 6px 10px }
+  code { white-space: normal; overflow-wrap: anywhere }
+  .commands { flex-wrap: wrap; align-items: start }
   button { min-width: 72px }
   input[type=text] { font-size: 16px }
   section { margin-top: 18px }
@@ -65,6 +67,6 @@ footer { color: #40405b; font-size: 14px; padding-left: 12px; border-left: 3px s
     z-index: -1;
     pointer-events: none;
     background: url("/ghost-office.png") center top / clamp(340px, 46vw, 548px) auto repeat;
-    opacity: .14;
+    opacity: .10;
   }
 }
