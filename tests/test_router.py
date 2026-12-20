@@ -60,6 +60,22 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.ticket = await asyncio.wait_for(self.dm.tickets.get(), 3)
         self.assertFalse(self.path.exists())
 
+    async def test_only_a_short_answer_has_no_execution_schema(self):
+        self.model.propose.side_effect = [Proposal("桜会議室")]
+        await self.send("root", "午後は桜会議室です。部屋名だけ短く教えて。")
+        await asyncio.wait_for(self.router.active.task, 3)
+        self.assertTrue(self.model.propose.call_args.kwargs.get("report"))
+        self.assertIn("桜会議室", self.dm.sent[-1][1])
+        self.assertTrue(self.dm.tickets.empty())
+
+    async def test_a_program_cannot_replace_a_requested_sentence(self):
+        await self.send("root", "明日の予定を一文でまとめて。")
+        run = self.router.active
+        await asyncio.wait_for(run.task, 2)
+        self.assertEqual(self.ledger.get(run.job_id).state, "FAILED")
+        self.assertTrue(self.dm.tickets.empty())
+        self.assertFalse(self.path.exists())
+
     async def test_private_single_usage_does_not_reserve_again(self):
         await self.start()
         await self.send("vote", "!approve " + self.ticket)

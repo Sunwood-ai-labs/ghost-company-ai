@@ -1,62 +1,156 @@
 """Fail the disposable DM lab if any unrelated output or duplicate execution slips in."""
 
+import asyncio
+import hashlib
+import json
 import os
 import sqlite3
 from contextlib import closing
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
 
-from tools.lab_dm_only import Session, check_records, check_replies
+from ghostco.drive import Revision
+from tools.lab_dm_only import SOURCE, Session, check_records, check_replies
 
 
-def replies():
-    return [
-        {
-            "id": str(i),
-            "root_id": "owner-post",
-            "channel_id": "direct",
-            "edit_at": 0,
-            "delete_at": 0,
-            "message": "```\n" + text + "\n```",
-        }
-        for i, text in enumerate(
-            [
-                "受付　C-test",
-                "承認待ち　Dev\n!approve sample",
-                "Dev　プログラムの結果 DONE",
-                "DONE　J-123\nDev　recorded",
-            ]
+@pytest.fixture
+def evidence():
+    mm = SimpleNamespace(
+        dm="d" * 26,
+        owner="o" * 26,
+        bot="b" * 26,
+        site="http://127.0.0.1:12000",
+        admin="lab",
+        client=None,
+    )
+    files = {}
+    posts = []
+
+    def add(kind, message, documents):
+        refs = []
+        for name, body in documents:
+            data = body.encode()
+            key = f"{len(files) + 1:032x}"
+            item = Revision(
+                key, mm.dm, "case", name, mm.bot, hashlib.sha256(data).hexdigest(), 1, len(data), 1
+            )
+            files[item] = data
+            refs.append({"id": key, "name": name, "version": 1})
+        posts.append(
+            {
+                "id": str(len(posts) + 1) * 26,
+                "root_id": "owner-post",
+                "channel_id": mm.dm,
+                "user_id": mm.bot,
+                "edit_at": 0,
+                "delete_at": 0,
+                "type": "",
+                "message": message,
+                "props": {"ghostco_kind": kind, "ghostco_drive": json.dumps(refs)},
+            }
         )
-    ]
+
+    add(
+        "approval",
+        "承認待ち　Dev · 担当　作業先で実行（第1版）\n変更可能。原文と実行条件を開いてから、この返信欄で判断してください。\n期限は発行から最大300秒です。\n!approve abcdef12\n!reject abcdef12",
+        [
+            ("Dev.py", SOURCE),
+            ("Dev-実行条件.txt", "承認待ち　Dev / 固定作業先（変更可能）\nAppend the marker once"),
+        ],
+    )
+    add(
+        "progress",
+        "実行結果と変更の記録を保存しました。",
+        [("実行記録.txt", "Dev　プログラムの結果 DONE\n追加 count.txt")],
+    )
+    add(
+        "result",
+        "作業が完了しました。",
+        [("報告.txt", "DONE　J-" + "a" * 32 + "\nDev　recorded\n追加 count.txt")],
+    )
+    with patch("tools.drive_evidence.Drive") as drive:
+        drive.return_value.list = AsyncMock(return_value=list(files))
+        drive.return_value.read = AsyncMock(side_effect=files.__getitem__)
+        yield mm, posts, files, drive.return_value.read
 
 
-def test_exact_owner_output():
-    check_replies(replies(), "direct", "owner-post")
+@pytest.mark.parametrize("delivered", [True, False])
+def test_exact_owner_output(evidence, delivered):
+    mm, posts, files, read = evidence
+    asyncio.run(
+        check_replies(mm, posts if delivered else posts[:-1], "owner-post", delivered=delivered)
+    )
+    assert [call.args[0] for call in read.await_args_list] == list(files)[: 4 if delivered else 3]
 
 
 @pytest.mark.parametrize(
-    "field,value",
+    "index,field,value",
     [
-        ("root_id", "elsewhere"),
-        ("channel_id", "public"),
-        ("delete_at", 9),
-        ("edit_at", 1),
-        ("message", "unrelated"),
+        (0, "root_id", "elsewhere"),
+        (1, "channel_id", "public"),
+        (2, "delete_at", 9),
+        (0, "edit_at", 1),
+        (0, "message", "unrelated"),
+        (1, "message", "unrelated"),
+        (2, "message", "unrelated"),
+        (1, "message", "```leaked```"),
+        (0, "user_id", "other"),
+        (2, "user_id", "other"),
+        (1, "file_ids", ["attachment"]),
     ],
 )
-def test_reject_misrouted_or_replaced_reply(field, value):
-    posts = replies()
-    posts[0][field] = value
+def test_reject_misrouted_or_replaced_reply(evidence, index, field, value):
+    mm, posts, _, _ = evidence
+    posts[index][field] = value
     with pytest.raises(RuntimeError):
-        check_replies(posts, "direct", "owner-post")
+        asyncio.run(check_replies(mm, posts, "owner-post"))
 
 
-def test_duplicate_replies():
-    posts = replies()
+@pytest.mark.parametrize(
+    "case", ["extra", "id", "stage", "missing", "unexpected_result", "wrong_role", "wrong_vote"]
+)
+def test_reject_invalid_thread(evidence, case):
+    mm, posts, _, _ = evidence
+    if case == "extra":
+        posts.append(posts[-1])
+    elif case == "id":
+        posts[1]["id"] = posts[0]["id"]
+    elif case == "stage":
+        posts[1]["props"]["ghostco_kind"] = "result"
+    elif case == "missing":
+        posts.pop()
+    elif case == "wrong_role":
+        posts[0]["message"] = posts[0]["message"].replace("Dev", "QA")
+    elif case == "wrong_vote":
+        posts[0]["message"] = posts[0]["message"].replace("!reject abcdef12", "!reject 12345678")
     with pytest.raises(RuntimeError):
-        check_replies(posts + [posts[-1]], "direct", "owner-post")
+        asyncio.run(check_replies(mm, posts, "owner-post", delivered=case != "unexpected_result"))
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+@pytest.mark.parametrize("change", ["missing", "stale"])
+def test_require_private_revision(evidence, index, change):
+    mm, posts, _, _ = evidence
+    props = posts[index]["props"]
+    refs = json.loads(props.pop("ghostco_drive"))
+    if change == "stale":
+        refs[-1]["version"] += 1
+        props["ghostco_drive"] = json.dumps(refs)
+    with pytest.raises(RuntimeError):
+        asyncio.run(check_replies(mm, posts, "owner-post"))
+
+
+@pytest.mark.parametrize(
+    "index,body", [(0, "pass"), (1, " "), (2, "Dev　プログラムの結果 FAILED"), (3, "FAILED　J-123")]
+)
+def test_reject_invalid_document(evidence, index, body):
+    mm, posts, files, _ = evidence
+    files[list(files)[index]] = body.encode()
+    with pytest.raises(RuntimeError):
+        asyncio.run(check_replies(mm, posts, "owner-post"))
 
 
 def test_counts_require_no_hidden_work(tmp_path):
@@ -98,33 +192,44 @@ def test_docker_mount_writable_without_exposing_ledger(tmp_path):
 
 
 def test_drop_only_the_expected_terminal_delivery():
-    import asyncio
-    from types import SimpleNamespace
-
     async def simulate():
         lab = SimpleNamespace(
             site="http://127.0.0.1:12000", owner="o" * 26, token="lab", dm="d" * 26
         )
         session = Session(lab)
-        session.dm_root = "r" * 26
+        root = session.dm_root = "r" * 26
+        done = "作業が完了しました。"
         try:
-            for root, content, sent in (
-                (session.dm_root, "```\n承認待ち　Dev", True),
-                ("s" * 26, "```\nDONE　J-a", True),
-                (session.dm_root, "```\nDONE　J-b", False),
-                ("r" * 26, "```\nDONE　J-c", True),
+            for channel, parent, kind, content, sent in (
+                (lab.dm, root, "approval", "承認待ち　Dev", True),
+                (lab.dm, "s" * 26, "result", done, True),
+                ("p" * 26, root, "result", done, True),
+                (lab.dm, root, "progress", done, True),
+                (lab.dm, root, "result", "DONE　J-b", True),
+                (lab.dm, root, "result", done, False),
+                (lab.dm, root, "result", done, True),
             ):
                 request = httpx.Request(
                     "POST",
                     lab.site + "/api/v4/posts",
                     headers={"Authorization": "Bearer lab"},
-                    json={"channel_id": lab.dm, "root_id": root, "message": content},
+                    json={
+                        "channel_id": channel,
+                        "root_id": parent,
+                        "message": content,
+                        "props": {"ghostco_kind": kind},
+                    },
                 )
                 original = request.content
                 await session.drop_final_auth(request)
                 assert ("authorization" in request.headers) is sent
                 assert request.content == original
+                assert request.extensions.get("ghostco_lost_result", False) is not sent
+                await session.record_rejection(
+                    httpx.Response(201 if sent else 401, request=request)
+                )
             assert session.dm_root is None
+            assert session.failure_statuses == [401]
         finally:
             await session.close()
 

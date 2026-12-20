@@ -77,6 +77,7 @@ class TeamLimits(unittest.IsolatedAsyncioTestCase):
             return True
 
         self.router = SimpleNamespace(
+            transport=None,
             settings=SimpleNamespace(home=self.home, workspace=self.repo),
             ledger=self.db,
             names=DEFAULT_NAMES,

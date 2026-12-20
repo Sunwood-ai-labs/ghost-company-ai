@@ -17,7 +17,7 @@ from ghostco.host import Host
 from ghostco.ledger import Ledger, Scope
 from ghostco.model import Proposal
 from ghostco.router import Router
-from tools.acceptance import approval
+from tools.drive_evidence import checked_vote, record
 from tools.lab_mattermost import ObservedTransport, check, lab, reject_sources
 from tools.lab_office import until
 
@@ -56,21 +56,39 @@ def check_records(ledger, host, *, finished):
     check(runs == ([("DONE",)] if finished else []), "unexpected executions")
 
 
-def check_replies(posts, channel, root):
-    check(len(posts) == len({p["id"] for p in posts}) == 4, "unexpected bot post count")
+async def check_replies(mm, posts, root, *, delivered=True):
+    kinds = {"approval", "progress"}
+    if delivered:
+        kinds.add("result")
+    check(len(posts) == len({p["id"] for p in posts}) == len(kinds), "unexpected bot post count")
+    check({p["props"].get("ghostco_kind") for p in posts} == kinds, "missing or repeated stage")
     for p in posts:
         check(
-            p["channel_id"] == channel
+            p["channel_id"] == mm.dm
             and p["root_id"] == root
             and not p["edit_at"]
-            and not p["delete_at"],
+            and not p["delete_at"]
+            and "```" not in p["message"],
             "reply destination or integrity",
         )
-    for prefix in ("受付　", "承認待ち　Dev", "Dev　プログラムの結果 DONE", "DONE　J-"):
-        check(
-            sum(p["message"].startswith("```\n" + prefix) for p in posts) == 1,
-            "missing or repeated stage",
-        )
+        kind = p["props"]["ghostco_kind"]
+        if kind == "approval":
+            check(p["message"].startswith("承認待ち　Dev "), "unexpected approver")
+            await checked_vote(mm, p, SOURCE)
+        else:
+            body = await record(mm, p)
+            check(p["props"].get("ghostco_drive") and body != p["message"], "missing report")
+            if kind == "progress":
+                check(
+                    body.startswith("Dev　プログラムの結果 DONE")
+                    and p["message"] == "実行結果と変更の記録を保存しました。",
+                    "unexpected progress",
+                )
+            else:
+                check(
+                    body.startswith("DONE　J-") and p["message"] == "作業が完了しました。",
+                    "unexpected result",
+                )
 
 
 class Session(ObservedTransport):
@@ -97,7 +115,8 @@ class Session(ObservedTransport):
         if (
             payload.get("channel_id") == self.dm_channel
             and payload.get("root_id") == self.dm_root
-            and payload.get("message", "").startswith("```\nDONE　J-")
+            and payload.get("props", {}).get("ghostco_kind") == "result"
+            and payload.get("message") == "作業が完了しました。"
         ):
             self.dm_root = None
             request.extensions["ghostco_lost_result"] = True
@@ -216,7 +235,7 @@ async def exercise(mm, folder):
             prompt["channel_id"] == mm.dm and prompt["root_id"] == root and not result.exists(),
             "approval scope",
         )
-        ticket = approval(prompt["message"], SOURCE)
+        ticket = await checked_vote(mm, prompt, SOURCE)
         event = transport.received[root]
         check(router.active is not None, "missing pending job")
         task = router.active.task
@@ -231,13 +250,13 @@ async def exercise(mm, folder):
         await mm.post("!approve " + ticket, root=root)
         await asyncio.wait_for(asyncio.shield(task), 75)
         check_records(cfg.ledger, host, finished=True)
-        check_replies(await replies(), mm.dm, root)
+        await check_replies(mm, await replies(), root)
         await transport.reconnect()
         await transport.replay(router, event)
     async with listen(mm, cfg) as (fresh, router):
         await fresh.replay(router, event)
         await fresh.replay(router, previous)
-        check_replies(await replies(), mm.dm, root)
+        await check_replies(mm, await replies(), root)
         check_records(cfg.ledger, host, finished=True)
         check(
             result.read_bytes() == b"once" and list(work.iterdir()) == [result],
@@ -259,7 +278,7 @@ async def lost_result(mm, folder):
 
     async def thread():
         return [
-            p["message"]
+            p
             for p in await mm.posts(mm.dm)
             if p["root_id"] == root and p["user_id"] == mm.bot and not p["type"]
         ]
@@ -269,10 +288,10 @@ async def lost_result(mm, folder):
         scope = Scope(mm.site, mm.owner, mm.dm, root)
 
         async def prompt():
-            items = [p for p in await thread() if "!approve " in p]
+            items = [p for p in await thread() if "!approve " in p["message"]]
             return items[0] if len(items) == 1 else None
 
-        ticket = approval(await until(prompt, 20), SOURCE)
+        ticket = await checked_vote(mm, await until(prompt, 20), SOURCE)
         check(not result.exists() and router.active is not None, "unexpected early effect")
         task = router.active.task
         transport.dm_root = root
@@ -286,7 +305,8 @@ async def lost_result(mm, folder):
             len(messages),
             flush=True,
         )
-        check(transport.failure_statuses == [401] and len(messages) == 3, "no delivery failure")
+        check(transport.failure_statuses == [401] and len(messages) == 2, "no delivery failure")
+        await check_replies(mm, messages, root, delivered=False)
         event = transport.received[root]
         job = router.ledger.latest(scope)
         check(
@@ -298,14 +318,23 @@ async def lost_result(mm, folder):
         await mm.post("!status", root=root)
 
         async def status():
-            return [m for m in await thread() if f"J-{job.job_id} DONE" in m]
+            return [
+                await record(mm, p)
+                for p in await thread()
+                if p["props"].get("ghostco_kind") == "status"
+                and p["props"].get("ghostco_drive")
+                and "```" not in p["message"]
+            ]
 
         items = await until(status, 20)
         check(
-            len(items) == 1 and "配送 result 失敗" in items[0] and "追加 count.txt" in items[0],
+            len(items) == 1
+            and f"J-{job.job_id} DONE" in items[0]
+            and "配送 result 失敗" in items[0]
+            and "追加 count.txt" in items[0],
             "status lost delivery or changes",
         )
-        check(len(await thread()) == 4 and result.read_bytes() == b"once", "unexpected repeat")
+        check(len(await thread()) == 3 and result.read_bytes() == b"once", "unexpected repeat")
         check_records(cfg.ledger, host, finished=True)
     print("PASS DM result HTTP=401 restart=1 status=DONE delivery=failed append=1", flush=True)
 

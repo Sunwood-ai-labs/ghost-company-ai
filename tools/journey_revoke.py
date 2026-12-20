@@ -17,6 +17,7 @@ from ghostco.browser.management import Panel
 from ghostco.config import Settings
 from ghostco.mattermost import Mattermost
 from ghostco.model import Model, ModelConfig
+from tools.drive_evidence import record
 from tools.lab_browser import certificate, check
 
 QUESTION = "What is the code?"
@@ -149,10 +150,14 @@ async def journey(mm, engine, output, counts, marker):
                         or post["channel_id"] != mm.dm
                     ):
                         continue
-                    msg = post["message"]
+                    msg = await record(mm, post)
                     if baseline is not None:
                         check(marker not in msg)
-                    if not root or re.search(r"(DONE|FAILED|UNKNOWN|EXPIRED|CANCELLED)　J-", msg):
+                    if (
+                        not root
+                        or post.get("props", {}).get("ghostco_kind") == "answer"
+                        or re.search(r"(DONE|FAILED|UNKNOWN|EXPIRED|CANCELLED)　J-", msg)
+                    ):
                         return thread, msg
                 await asyncio.sleep(0.2)
         raise AssertionError("OP-03 missing reply")
@@ -163,7 +168,7 @@ async def journey(mm, engine, output, counts, marker):
     check("DONE　J-" in msg and "登録ページを確認しました。" in msg)
     check(counts == {"fetch": 1, "model": 0})
     _, msg = await command("!ask " + QUESTION, old)
-    check("DONE　J-" in msg and marker in msg)
+    check("DONE　J-" not in msg and marker in msg)
     check(counts == {"fetch": 2, "model": 1})
     baseline = counts.copy()
     started = await revoke(engine, output)

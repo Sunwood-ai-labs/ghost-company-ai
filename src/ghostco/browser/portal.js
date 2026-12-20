@@ -29,6 +29,7 @@ function companyPages({lang, content, put, make, show, items, c, team, portrait,
         route("assign",tr("社員と依頼", "New request"),tr(team[0]+"が受付、担当を指名","Choose a teammate with "+team[0]));
         route("structure",tr("組織図", "Who does what"),tr("社長と4人の役割・承認権限", "Meet the CEO and four AI teammates"));
         route("cases",tr("案件と承認", "Cases and approvals"),tr("進捗と依頼主のDMを開く", "Follow progress or open your DM"));
+        route("drive",tr("共有ストレージ","Shared drive"),tr("案件の資料・旧版を開く","Open files and earlier versions"));
         route("calendar",tr("カレンダー", "Calendar"),tr("日・週・月・年から予定を選ぶ", "Browse by day, week, month or year"));
         route("schedule",tr("予定一覧", "Schedule"),tr("自分の予定を検索・変更・復元", "Find, change or restore plans"));
         route("palette",tr("配色", "Colors"),tr("パステルなど5つのテーマ", "Pastel and four other themes"));

@@ -185,7 +185,6 @@
         initialize(registry, store) {
             initializeLanguage(store);
             registerPrivate(registry, store);
-            registerRich(registry, store, localFrame);
             const background = put(document.head, "style", wallpaper);
             background.id = "ghostco-wallpaper";
             const css = put(document.head, "style", sheet);
