@@ -101,6 +101,7 @@ function companyPages({lang, content, put, make, show, items, c, team, portrait,
         }
         const rows = put(content,"div","","gc-skill-list");
         const tools = [
+            ["!models", tr("社員とモデル","Employee runtimes"), tr("受付とのDMで !models を送ります。登録した接続先から選び、!models set dev 登録名 で開発担当を変更します。過去の会話は元の接続先に残ります。","Send !models in the coordinator DM. To switch the developer, send !models set dev NAME using a listed connection. Existing conversations keep their original connection."), "harnesses"],
             ["!consult", tr("みんなに相談","Ask for advice"), tr("新しいDMに !consult と質問を書きます。2〜3人が別々に回答します。実行はありません。","Start a new DM with !consult and a question. Two or three roles answer independently. They cannot run code."), "delegation"],
             ["!usage", tr("利用量と費用","Usage and cost"), tr("元の依頼の返信欄で !usage を送信します。実測トークンと推定費用を確認できます。","Reply with !usage in the request thread to see token counts and estimated cost. Missing prices stay unknown."), "usage"],
             ["!identity", tr("社員と人格","Employee identities"), tr("!identity show で社員Botに紐付けた人格を確認します。","Send !identity show to check which persona is linked to each employee bot."), "people"],
@@ -117,7 +118,8 @@ function companyPages({lang, content, put, make, show, items, c, team, portrait,
             put(title,"strong",label);
             const body=put(details,"div","","gc-skill-body");
             put(body,"p",note);
-            link(body,tr("手順を読む ↗","Read instructions in Japanese ↗"),"blob/develop/docs/"+doc+".md");
+            const help = doc === "harnesses" ? "Read setup instructions ↗" : "Read instructions in Japanese ↗";
+            link(body,tr("手順を読む ↗",help),"blob/develop/docs/"+doc+".md");
         }
     }
     function settings() {

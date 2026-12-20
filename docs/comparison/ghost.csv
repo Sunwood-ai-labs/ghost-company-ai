@@ -1,0 +1,83 @@
+id,feature,source,status,entry,scope,local,test
+GB-01,所有者と複数Botで部屋を作り、読み書き・リアクションする,packages/agent/harness_agent/places/commons.py:1394,一部,部屋,登録済みの部屋で本人の依頼を受け、社員別に進捗を投稿する。Botによる部屋の新設やリアクションはない。,src/ghostco/router.py:660,tests/test_office_router.py:384
+GB-02,全員・ID・表示名・返信先で呼びかける,packages/agent/harness_agent/places/commons.py:1640,一部,部屋・本人DM,@allや登録した名前で依頼できる。返信先だけでは担当を決められず、開発指名はチーム作業になる。,src/ghostco/office.py:81,tests/test_office.py:26
+GB-03,他の担当宛ての発言で無関係なBotを起動しない,packages/agent/harness_agent/tree/tree_git.py:947,一部,部屋,!askの指名は1人だけが応答し、宛先不明の発言は無視する。通常の開発指名では調査と検査も動く。,src/ghostco/office.py:100,tests/test_office_router.py:228
+GB-04,外部グループを一覧し、参加・退出と履歴を管理する,packages/agent/harness_agent/places/channels.py:388,未実装,CLI・設定,指定した既存の部屋から登録候補を取得する。グループの一覧取得、参加・退出、履歴管理はできない。,src/ghostco/cli.py:107,tests/test_office_transport.py:108
+GB-05,接続先を追加・設定・試験し、本人の紐付けと解除・削除を行う,packages/agent/harness_agent/places/channels.py:505,一部,設定・CLI,Mattermost接続時に本人とBotを照合する。他サービスの追加やペアリング管理はできない。,src/ghostco/mattermost.py:174,tests/test_mattermost.py:140
+GB-06,本人の私信を受けて依頼元に回答する,packages/agent/harness_agent/runtime/life.py:5626,相当,本人DM,本人と投稿を照合し、受付Botが同じMattermost DMの元スレッドへ回答する。,src/ghostco/mattermost.py:295,tests/test_mattermost.py:63
+GB-07,複数経路の本人チャットを統合し、場所別に記録・既読管理する,packages/agent/harness_agent/runtime/life.py:1841,未実装,なし,部屋の依頼と専用DMを紐付ける。複数サービスの私信や既読状態は統合しない。,src/ghostco/office.py:179,
+GB-08,Showcaseで作品を一覧・閲覧・掲載・削除する,packages/agent/harness_agent/places/showcase.py:74,未実装,なし,提出パッチの確認と採否の記録に限られ、作品の掲載先や公開一覧はない。,src/ghostco/decisions.py:71,
+GB-09,RSS・Atom・JSON・Webを購読し、巡回・閲覧・解除する,packages/agent/harness_agent/places/feeds.py:1296,未実装,なし,依頼ごとに登録ページを開く。購読登録や定期巡回はない。,src/ghostco/browser/engine.py:180,
+GB-10,CLIのghost・agent別名、旧式の自由文、--identityを使う,packages/agent/harness_agent/cli.py:253,一部,CLI,ghostco ghostとagentで専用環境の個体を管理する。照会時にIDを指定できるが、旧式の自由文は渡せない。,src/ghostco/cli.py:208,tests/test_ghost_cli.py:13
+GB-11,端末の/ghost・/agentと設定のghost.*・agent.*を使う,src/harness/terminal.py:108,未実装,なし,ghostとagentの別名はCLIの管理用サブコマンドに限られ、対話端末や設定には適用されない。,src/ghostco/cli.py:136,
+GB-12,HTTPの/api/ghost・/api/agentを単発タスクと分けて使う,packages/agent/harness_agent/host.py:26,未実装,なし,ローカルのブラウザ設定画面には個体管理や単発タスクの互換APIがない。,src/ghostco/browser/management.py:182,
+GB-13,Python SDKのGhost・Agentで作成・会話・設定・移送する,packages/agent/harness_agent/sdk.py:456,未実装,なし,専用環境で管理コマンドを呼び出す。会話や移送まで扱う互換SDKは公開していない。,src/ghostco/upstream.py:117,
+GB-14,固定IDで個体を作成・選択・一覧・照会・改名・削除し、未選択時に解決する,packages/agent/harness_agent/cli.py:601,一部,CLI・本人DM,専用環境で作成・選択・一覧・照会が可能。改名と削除はなく、DMの人格登録は社員とIDの紐付けに限る。,src/ghostco/upstream.py:37,tests/test_upstream.py:144
+GB-15,個体の鍵を生成し、公開鍵の指紋を表示する,packages/agent/harness_agent/cli.py:615,未実装,CLI,個体作成時の鍵生成は専用環境に委ねる。指紋表示用の詳細オプションは渡せない。,src/ghostco/upstream.py:38,
+GB-16,人格・所有者の呼称・話し方・アバターを設定する,packages/agent/harness_agent/cli.py:188,一部,CLI・設定・本人DM,専用環境で名前と話し方を指定できる。社員の呼び名や画像は別管理で、人格文や所有者情報はDM応答に自動反映しない。,src/ghostco/upstream.py:44,tests/test_upstream.py:135
+GB-17,記憶を除き人格・スキル・反応を複製する,packages/agent/harness_agent/cli.py:184,未実装,なし,専用環境の新規作成では複製元を指定する--fromを受け付けない。,src/ghostco/upstream.py:43,
+GB-18,Character Card V1〜V3のPNG・JSONを取り込み、V3で書き出す,packages/agent/harness_agent/identity/cards.py:44,未実装,CLI,専用環境で共有カードのテキストをプレビューできる。ファイルの取り込みと書き出しはできない。,src/ghostco/upstream.py:108,
+GB-19,個体を排他起動し、複数の画面から同じ常駐プロセスに接続する,packages/agent/harness_agent/runtime/life.py:474,未実装,CLI,serveで受付を常駐させる。個体ごとの排他起動や複数画面からの個体接続はない。,src/ghostco/cli.py:38,
+GB-20,sayで送信し、セッションを指定して会話を続ける,packages/agent/harness_agent/runtime/life.py:1364,一部,本人DM,通常のDMは直近8スレッドをメモリに保持し、返信で継続する。任意のセッションIDは指定できない。,src/ghostco/router.py:588,tests/test_router.py:183
+GB-21,会話を作成・改名・固定・解除・保管・復帰・削除し、場所を指定する,packages/agent/harness_agent/sdk.py:150,一部,本人DM,新規投稿で会話を始められる。Bot側で一覧から改名・固定・保管・復帰・削除や場所指定はできない。,src/ghostco/router.py:867,tests/test_router.py:168
+GB-22,会話別にモデルと環境を選び、文脈を確認・要約する,packages/agent/harness_agent/runtime/life.py:786,一部,本人DM,!profileでスレッドに閲覧専用の接続先を設定できる。モデル変更や文脈の表示・手動要約はできない。,src/ghostco/router.py:846,tests/test_router.py:260
+GB-23,会話内は順番に、別会話は並行して処理し、デスクトップを排他利用する,packages/agent/harness_agent/runtime/life.py:1445,対象外,なし,受付全体で実行中の依頼は1件に制限する。別スレッドも再送が必要で、相談内の並行回答とは別。,src/ghostco/router.py:863,tests/test_router.py:174
+GB-24,待ち行列を一覧・編集・削除・全消去・即時送信・再開する,packages/agent/harness_agent/runtime/life_chats.py:194,未実装,なし,受信IDで重複を防ぐが、処理待ちの依頼を蓄積・操作するキューはない。,src/ghostco/ledger.py:182,tests/test_ledger.py:27
+GB-25,/steerで実行中のプログラムを維持して指示を追記する,packages/agent/harness_agent/runtime/life.py:1418,未実装,なし,処理中の通常入力には完了後の再送を求める。進行中の処理には反映しない。,src/ghostco/router.py:863,tests/test_router.py:174
+GB-26,進行中の処理を停止する,packages/agent/harness_agent/runtime/life.py:1456,相当,本人DM・部屋,本人が対象スレッドで!stopを送ると処理を中断する。終了が不明な場合は同じ実行を再照合する。,src/ghostco/router.py:628,tests/test_router.py:309
+GB-27,全体を一時停止・再開し、記録だけ続けるか自発行動だけ止める,packages/agent/harness_agent/runtime/life.py:1088,一部,部屋,!pauseと!resumeは部屋単位で新規受付を切り替える。全体停止、記録のみの継続、自発行動だけの停止はない。,src/ghostco/router.py:697,tests/test_office_router.py:412
+GB-28,再起動後にキューを復元し、古いイベントを要約して休眠会話を再開する,packages/agent/harness_agent/runtime/life.py:581,未実装,CLI,受信記録は残る。再起動時に実行中は結果不明、その他の未完了案件は中止とし、会話を要約・再開しない。,src/ghostco/ledger.py:218,tests/test_ledger.py:84
+GB-29,範囲別に記憶を登録・忘却し、履歴と更新版を照合する,packages/agent/harness_agent/memory/state.py:4272,一部,本人DM・CLI,本人DMで部屋・社員別に記憶を追加・確認・削除し、個別許可後に下書きへ使える。専用CLIは閲覧のみで、版履歴の照合はない。,src/ghostco/people.py:128,tests/test_people.py:38
+GB-30,タスクの状態・公開範囲・更新競合・送信待ちを管理する,packages/agent/harness_agent/runtime/life_chats.py:2834,一部,本人DM・部屋,!statusで案件状態を確認でき、通知の成否も記録する。公開範囲や競合、送信待ちを管理する共有ボードはない。,src/ghostco/ledger.py:429,tests/test_office_router.py:398
+GB-31,継続TaskRunで回答・Python実行・結果に応じた続行・無言終了を行う,packages/agent/harness_agent/runtime/session.py:4552,一部,本人DM,通常の依頼でPython実行結果を次の判断に使う。追加実行には再承認が必要で、常駐カーネルや無言終了はない。,src/ghostco/router.py:309,tests/test_router.py:362
+GB-32,別の担当に作業を委ねる,packages/agent/harness_agent/runtime/life_chats.py:1870,一部,本人DM・部屋,調査・検査を個別に頼める。開発は固定工程で、本人DMの!consultは2〜3人が並行して意見を返すだけで実行・再委任はできない。,src/ghostco/router.py:384,tests/test_router.py:74
+GB-33,作業場所にフォルダ・ブラウザ・デスクトップを接続,packages/agent/harness_agent/places/places.py:9,一部,本人DM・管理画面,登録済みサイトを閲覧できる。任意のフォルダやデスクトップを会話に接続できない。,src/ghostco/browser/engine.py:180,tests/test_browser.py:308
+GB-34,本人の端末操作中はBotの入力を抑止,packages/agent/README.md:119,対象外,なし,操作対象を登録サイトの閲覧に限定しており、本人とデスクトップ入力を共有しない。,src/ghostco/browser/engine.py:101,tests/test_browser.py:182
+GB-35,依頼元の最低権限を適用し、他者の操作を会話内に制限,packages/agent/README.md:126,一部,本人DM・部屋,同席者への表示は部屋の進捗に限定する。担当ごとの操作は名簿で固定する。参加者ごとに会話や資料への権限を追加する操作はない。,src/ghostco/router.py:833,tests/test_office_router.py:424
+GB-36,送信・公開・支払い・削除を個別に判定し、ログインは本人に委ねる,packages/agent/README.md:121,一部,本人DM・管理画面,ブラウザには本人がログインする。承認は提案されたPython全体に対して行い、操作の効果別には判定しない。,src/ghostco/router.py:168,tests/test_approval_lifecycle.py:129
+GB-37,短い番号で承認・拒否し、先着の判断を確定して未回答なら失効,packages/agent/README.md:133,相当,本人DM,確認番号を本人・スレッド・実行内容に結び付け、期限内の最初の回答だけを受け付ける。期限は最長300秒。,src/ghostco/ledger.py:381,tests/test_approval_lifecycle.py:90
+GB-38,承認依頼と予算到達・失敗・認証切れを通知,packages/agent/README.md:137,一部,本人DM・部屋,承認依頼は本人DM、進捗は部屋に届ける。予算到達や認証切れのシステム通知はない。,src/ghostco/router.py:156,tests/test_office_router.py:436
+GB-39,Gitで4面の行動木とT_minを管理し、優先順位と割り込みを制御,packages/agent/harness_agent/tree/tree_git.py:275,未実装,なし,案件の工程はコードで決まる。行動木の版ごとに優先順位や割り込みを設定できない。,src/ghostco/workflow.py:254,
+GB-40,時刻・イベント・結果・状況を組み合わせて起動・停止・通知・スキル実行,packages/agent/README.md:86,一部,本人DM,!rule で時刻・予算・再試行回数から通知候補や停止理由を試算できる。イベント連動や実際の通知・実行はない。,src/ghostco/rules.py:40,tests/test_rules.py:26
+GB-41,指名・失敗・結果不明・承認待ちへの標準反応を切り替える,packages/agent/README.md:92,未実装,本人DM・部屋,指名や承認待ちに応じて案内し、結果不明時は再照合を促す。標準反応を個別に無効化できない。,src/ghostco/router.py:625,tests/test_office_router.py:228
+GB-42,本人の指示を反応と好みに分類し、行動木を編集,packages/agent/README.md:94,未実装,なし,時刻ルールを手動で編集できるが、発言の分類や行動木のノードの追加・移動・削除はできない。,src/ghostco/rules.py:92,
+GB-43,時刻・イベントの指定や滞留をきっかけに自発起動,packages/agent/README.md:99,未実装,なし,指定時刻の判定は手動プレビューに限られ、時刻やイベントの蓄積で起動しない。,src/ghostco/rules.py:40,tests/test_rules.py:26
+GB-44,PolicyCompilerで経験から方針を生成,packages/agent/harness_agent/tree/policy_compiler.py:600,未実装,なし,QAの結果は案件内の修正に使う。次の案件に適用する方針は生成しない。,src/ghostco/workflow.py:350,
+GB-45,CDLを検証・入出力し、スキルと部分木を交換,packages/agent/harness_agent/tree/cdl_codec.py:1,未実装,なし,上流連携CLIにCDLの検証・取込・書出しの操作がない。,src/ghostco/upstream.py:37,
+GB-46,行動木と状態を診断し、スキーマを更新・巻き戻し,packages/agent/harness_agent/cli.py:205,一部,CLI,上流のdoctorで診断できる。upgradeによる更新の適用と巻き戻しは提供しない。,src/ghostco/upstream.py:37,tests/test_upstream.py:141
+GB-47,常駐サービスの破損状態を隔離し、再起動・診断,packages/agent/harness_agent/runtime/recover.py:216,未実装,本人DM,中断された実行の終了記録を再照合できる。破損状態の隔離やサービスの自動再起動は行わない。,src/ghostco/ledger.py:420,tests/test_container_recovery.py:69
+GB-48,スキルを一覧表示し、配布元を追加・試験・更新・削除,packages/agent/harness_agent/memory/sources.py:178,一部,本人DM,!skill で指示文の一覧と出典の登録・許可取消を扱う。外部配布元への接続試験や更新取得はできない。,src/ghostco/skillbook.py:13,tests/test_skillbook.py:50
+GB-49,SKILL.mdを必要時に読み込み、プログラムとテストを版管理,packages/agent/README.md:160,未実装,本人DM,指示文の下書きに履歴・差分・復元がある。SKILL.mdの実行時読込やプログラムとテストの版管理はない。,src/ghostco/skillbook.py:16,tests/test_skillbook.py:28
+GB-50,自己テスト・リプレイ・利用実績でスキルを評価・降格,packages/agent/README.md:166,未実装,なし,指示文の版を本人が承認する。テストや利用成績による自動評価・降格はない。,src/ghostco/skillbook.py:17,
+GB-51,静かな時間に振り返り、反応・記憶・練習・スキルを提案して整理,packages/agent/README.md:172,未実装,なし,案件後の振り返りや、休止中の記憶整理・練習提案は行わない。,src/ghostco/workflow.py:273,
+GB-52,学習モードとリプレイを設定し、学習結果を一覧・取消,packages/agent/README.md:177,未実装,なし,記憶の許可や指示文の復元は手動で行う。学習モードの切替や自動学習結果の取消はない。,src/ghostco/people.py:128,
+GB-53,単発・日次・週次の予定を一覧・追加・更新・移動・削除・復元,packages/agent/harness_agent/places/calendar.py:202,一部,会社メニュー,本人用の単発・日次・週次予定を一覧・作成・編集・移動・取消・復元できる。繰り返しは系列単位で、個体別の予定管理には対応しない。,src/ghostco/browser/calendar.js:248,tests/test_agenda.cjs:58
+GB-54,予定で起動し、停止中の直近分を処理して予定変更を記憶,packages/agent/README.md:147,未実装,なし,過ぎた予定を再確認するか試算できる。自動起動、停止中の予定の実行、変更からの記憶生成はない。,src/ghostco/rules.py:53,tests/test_rules.py:26
+GB-55,行動・拒否・休眠をカレンダーに表示し、朝の要約を会話とDREAMS.mdに保存,packages/agent/README.md:145,未実装,本人DM・会社メニュー,!status で直近の案件を確認できる。予定表には行動・拒否・休眠の履歴を表示せず、朝の要約も保存しない。,src/ghostco/router.py:594,tests/test_container_recovery.py:69
+GB-56,個体・場所別に自発行動を制限し、本人用予算を確保,packages/agent/README.md:103,未実装,なし,上流の人格作成時は自発行動を無効にする。場所別の制限や本人用の予算枠は設定できない。,src/ghostco/upstream.py:113,
+GB-57,日・週・月の利用実績と推定料金を確認し、予算変更・当日増額,packages/agent/README.md:186,一部,本人DM・CLI,上流CLIで日・週・月を指定でき、!usage で案件別のトークン実績と設定単価による推定額を確認できる。予算変更・当日増額はできない。,src/ghostco/usage.py:104,tests/test_usage.py:70
+GB-58,モデル呼出前に子タスク込みの日次上限を確認し、日替わりでリセット,packages/agent/README.md:185,未実装,設定,呼出前に案件全体と担当別の回数を確認する。子タスクを含む日次集計や日替わりリセットはない。,src/ghostco/usage.py:77,tests/test_usage.py:127
+GB-59,原本を残して旧schema 1の人格・記憶・個人設定を移行,packages/agent/README.md:197,未実装,なし,自製品の設定移行はあるが、Ghost Botの旧形式から人格・記憶・個人設定を変換できない。,src/ghostco/config.py:301,
+GB-60,秘密情報を検査し、公開確認後に人格・画像・スキル・反応と任意の記憶を配布,packages/agent/README.md:239,未実装,なし,人格カードの確認に限られ、秘密情報の検査や配布先への公開はできない。,src/ghostco/upstream.py:108,
+GB-61,外部個体を新しい鍵で採用し、プログラムを試験して反応を無効のまま開始,packages/agent/README.md:247,未実装,なし,人格の新規作成は可能だが、外部個体の採用や付属プログラムの試験はできない。,src/ghostco/upstream.py:44,
+GB-62,鍵と接続情報を含む個体を暗号化してバックアップ・復元,packages/agent/README.md:250,未実装,なし,設定移行時の退避と復元に限られ、鍵と接続情報を含む個体全体の暗号化移送はできない。,src/ghostco/config.py:301,
+GB-63,移送元の個体を停止・再有効化,packages/agent/harness_agent/cli.py:21,未実装,なし,操作対象の切替はできるが、移送元の個体を停止・再有効化する操作はない。,src/ghostco/upstream.py:37,
+GB-64,OpenClaw・Hermesから人格・記憶・スキルだけを移入,packages/agent/README.md:254,未実装,なし,外部形式を読み取り、設定や認証情報を除いて移入する機能はない。,src/ghostco/upstream.py:37,
+GB-65,原典アプリとチャット一覧・承認カード・行動木の表示を比較,packages/agent/README.md:109,未検証,会社メニュー・本人DM,案件のDMを開く導線はある。両アプリの一覧・承認カード・行動木を同条件で表示比較していない。,src/ghostco/browser/plugin.js:130,
+GB-66,共有ファイルを追記・上書きし、更新前のハッシュを照合する,packages/agent/harness_agent/places/commons.py:2217,未実装,Commons内部,開発担当は専用コピーで変更を提出する。複数のBotが同じ共有パスを指定して競合を検出しながら追記する機能はない。,docs/team.md:16,
+GB-67,共有ボードを版指定で更新し、未取得の項目を先着で確保する,packages/agent/harness_agent/places/commons.py:861,未実装,Commons内部,案件の引き継ぎは決められた工程順で検査する。任意の項目をボードに書き込み、空いている担当枠を取り合う操作はない。,docs/team.md:20,
+GB-68,部屋ごとに在席メッセージを設定・解除する,packages/agent/harness_agent/places/commons.py:2067,未実装,Commons内部,登録した参加者の一致を検査する。社員ごとの全体の在席表示を保ったまま特定の部屋だけ外出中などに変更する機能はない。,docs/office.md:24,
+GB-69,部屋の名前を変更し、不要な部屋を削除する,packages/agent/harness_agent/places/commons.py:1490,未実装,Commons内部,既存チャンネルの情報から登録候補を作れる。Ghost Companyから部屋自体を改名・削除する操作はない。,docs/office.md:22,tests/test_office_transport.py:108
+GB-70,自分の最終発言・反応以降の新着数と自分宛ての件数を集計する,packages/agent/harness_agent/places/commons.py:1588,未実装,Commons内部,部屋で指名された社員が質問に定型文を返せる。社員ごとに最後の反応から何件届いたかを集計する機能はない。,docs/targeted-replies.md:6,
+GB-71,共有世界の変化をまだ観測していない仲間を版で判別する,packages/agent/harness_agent/places/world_engine.py:636,未実装,世界モデル内部,案件の提出記録と受け渡し内容は照合できる。共有世界の変化を社員ごとの観測済みの版と比較して伝達先を選ぶ処理はない。,docs/team.md:20,
+GB-72,個体の既定モデルを優先し、未指定なら全体設定を使う,packages/agent/harness_agent/memory/state.py:4656,一部,相談設定,並列相談は役割別にモデルを設定でき、省略時は現在のモデルを使う。通常の依頼全体に人格別の既定値を適用する仕組みはない。,docs/delegation.md:5,tests/test_router.py:74
+GB-73,プロフィール画面で個体別のモデル選択を即時保存する,packages/app/ui/static/js/pages/profile.js:257,未実装,プロフィール画面,管理者は相談用のモデルを設定ファイルで変更する。社員のプロフィールからモデルを選んで保存する画面はない。,docs/delegation.md:5,
+GB-74,外部エージェントにACPセッションを開く,packages/external-agents/harness_external_agents/acp.py:343,未実装,外部連携内部,相談は同じPythonプロセスで各担当を呼び出す。外部のコーディングエージェントにACPでセッションを作成する経路はない。,docs/delegation.md:30,
+GB-75,初期設定で外部エージェントの認証方式を選び、ログイン後に再試行する,packages/app/ui/static/js/onboarding.js:46,未実装,認証ウィザード,外部モデルのキーは環境変数名で指定する。提供元の認証方式を選び、ブラウザでログインして接続を再試行する画面はない。,README.ja.md:311,
+GB-76,スキル・規則・記憶・行動木・接続先・パッケージをタブで切り替える,packages/app/ui/static/js/customizations.js:270,一部,カスタマイズ画面,本人DMで記憶や指示案を確認し、条件を試せる。規則の編集やパッケージ管理も含めて6タブを行き来する画面はない。,docs/guides/v0.1.13.md:20,
+GB-77,人格文やアバターから表示名の変更候補を作る,packages/agent/harness_agent/identity/optimize.py:417,未実装,最適化内部,呼び名は管理者がJSONで指定し、形式や重複を検査する。人格文やアバターを使った命名候補の生成はない。,docs/office.md:72,
+GB-78,個体ごとに最適化の提案を見送り、候補の値を記録する,packages/app/ui/static/js/optimize.js:531,未実装,最適化画面,管理端末から個体の診断はできる。提案ごとに見送りを選び、個体別にどの値を見送ったか保存する画面はない。,src/ghostco/upstream.py:37,
+GB-79,個体ごとに全許可からの除外と選択項目だけの許可を切り替える,src/harness/access.py:158,未実装,アクセス制御内部,担当の操作範囲を名簿で検査するが、操作リストは固定。個体ごとに許可リストと除外リストを切り替えることはできない。,docs/team.md:7,tests/test_team.py:86
+GB-80,ツール側から利用を許可するBotをメニューで選ぶ,packages/app/ui/static/js/bot_access.js:69,未実装,アクセス設定画面,本人DMで連携先の許可範囲と取消手順を確認できる。ツールのメニューから複数の社員に利用権を付け外しする画面はない。,docs/integrations.md:4,tests/test_integrations.py:24
+GB-81,同梱Pythonに引数を渡し、デスクトップの起動コマンドを設定する,packages/app/shell/launcher/src/main.rs:81,未実装,ランチャー,管理端末から専用の仮想環境を指定して上流の管理コマンドを呼べる。同梱ランタイムとデスクトップを結ぶランチャーはない。,src/ghostco/upstream.py:34,
+GB-82,使用中の個体を切り替えずに別の個体の設定ページを開く,packages/app/ui/static/js/settings.js:432,未実装,CLIで照会のみ,管理コマンドでは対象の人格IDを指定して情報を照会できる。使用中の個体を維持したまま別の個体を編集する設定画面はない。,src/ghostco/upstream.py:43,

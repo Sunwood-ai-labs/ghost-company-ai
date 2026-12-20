@@ -25,6 +25,7 @@ const versions = new Map([
   ["v0.1.13", ["Owner tools", coral, "chat"]],
   ["v0.2.0", ["DM recovery", lavender, "tick"]],
   ["v0.3.0", ["Team safeguards", mint, "chat"]],
+  ["v0.3.1", ["Agent runtimes", coral, "chat"]],
 ]);
 const symbols = {
   tick: '<path d="m-19 0 13 13 25-28"/>',
