@@ -82,6 +82,10 @@ class RoleSelectionTests(unittest.IsolatedAsyncioTestCase):
             effects, (None, 0, 0, 0, False), f"{prefix}: job/team/special/browser/echo={effects}"
         )
         self.assertNotIn(self.scope, self.router.threads)
+        self.assertIn("作業は開始していません", reply)
+        if "無効" not in reply:
+            self.assertIn("1人", reply)
+            self.assertIn("＠全員", reply)
         self.assertRegex(reply, "指名|指定|確認|無効|選ん|不明|見つか|使え|利用でき|候補|複数")
 
     async def test_unknown_english_role(self):

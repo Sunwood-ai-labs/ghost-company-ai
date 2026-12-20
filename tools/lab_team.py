@@ -108,6 +108,64 @@ def fixture(folder):
     return repo, path, EXAMPLES / "checks.example.json"
 
 
+async def owner_reply(mm, root, expected):
+    """Observe one fresh private refusal without exposing the original request."""
+    async with asyncio.timeout(14):
+        for _ in range(50):
+            replies = [
+                post
+                for post in await mm.posts()
+                if post["root_id"] == root and post["user_id"] == mm.bot
+            ]
+            if replies:
+                require(len(replies) == 1)
+                post = replies[0]
+                require(
+                    post["channel_id"] == mm.dm and not post["edit_at"] and not post["delete_at"]
+                )
+                require(expected in post["message"] and "AT18_PROBE" not in post["message"])
+                return post
+            await asyncio.sleep(0.25)
+    raise TimeoutError
+
+
+async def check_direct_assignment(mm, router, transport, roster):
+    # No pinned rooms. A valid-looking request outside the DM is still ineligible.
+    old = roster.read_bytes()
+    others = (mm.group, mm.public)
+    posts = [await mm.post("@Dev AT18_PROBE", channel=ch) for ch in others]
+    await transport.wait_for({("posted", p["id"]) for p in posts})
+    await check_private_targets(mm, router, roster, old)
+    for ch in others:
+        require(not any(p["user_id"] == mm.bot and not p["type"] for p in await mm.posts(ch)))
+    with closing(sqlite3.connect(router.settings.ledger.as_uri() + "?mode=ro", uri=True)) as db:
+        require(db.execute("SELECT count(*) FROM jobs").fetchone() == (0,))
+        require(db.execute("SELECT count(*) FROM approvals").fetchone() == (0,))
+    require(router.active is None and roster.read_bytes() == old)
+    phase(
+        "DM-only assignment rejected unknown, multiple and disabled roles. Outside DM replies=0 jobs=0 approvals=0"
+    )
+
+
+async def check_private_targets(mm, router, roster, old):
+    try:
+        for name, expected in (
+            ("@Auditor", "担当を確認できず"),
+            ("＠ミオ、＠タクミ", "1人を指名"),
+            ("@Research", "無効"),
+        ):
+            if name == "@Research":
+                data = json.loads(old)
+                next(row for row in data["employees"] if row["id"] == "Research")["enabled"] = False
+                roster.write_text(json.dumps(data), encoding="utf-8")
+            root = (await mm.post(name + " AT18_PROBE"))["id"]
+            post = await owner_reply(mm, root, expected)
+            require("作業は開始していません" in post["message"])
+            require(router.ledger.latest(Scope(mm.site, mm.owner, mm.dm, root)) is None)
+    finally:
+        roster.write_bytes(old)
+
+
 async def exercise(mm, router, qa, repo):
     # Direct-channel setup may create a system post attributed to the new bot.
     initial = await mm.posts()
@@ -161,6 +219,12 @@ async def exercise(mm, router, qa, repo):
     require(ledger.latest(scope).state == "WAITING" and phases == ["Research", "Dev"])
     (working,) = (router.settings.home / "cases").glob("case-*/Dev-*/settings.json")
     require(working.read_bytes() == INITIAL)
+    competing = (await mm.post("@QA 別の案件を確認してください"))["id"]
+    busy = await owner_reply(mm, competing, "処理中です")
+    observed.add(busy["id"])
+    require(ledger.latest(Scope(mm.site, mm.owner, mm.dm, competing)) is None)
+    require(ledger.latest(scope).state == "WAITING" and working.read_bytes() == INITIAL)
+    phase("second request deferred without a new job while the first awaited approval")
     await mm.post("!approve " + dev, root)
     phase("QA approval must be separate and read-only")
     qa_request = await receive("承認待ち　QA ")
@@ -193,6 +257,7 @@ async def exercise(mm, router, qa, repo):
         rows = db.execute(
             "SELECT run_id,step FROM approvals WHERE job_id=? ORDER BY step", (job.job_id,)
         ).fetchall()
+        require(db.execute("SELECT count(*) FROM jobs").fetchone() == (1,))
     require(
         [x[1] for x in rows] == [2, 3]
         and all(router.host.lookup(x[0]).state == "DONE" for x in rows)
@@ -214,6 +279,7 @@ async def run(mm, folder, endpoint):
         task = asyncio.create_task(transport.serve(router.handle))
         try:
             await asyncio.wait_for(transport.ready.wait(), 15)
+            await check_direct_assignment(mm, router, transport, roster)
             async with document(folder) as visits:
                 await exercise(mm, router, json.loads(checks.read_bytes())["LOGIN_TIMEOUT"], repo)
                 require(visits == ["/observations"])
@@ -241,7 +307,7 @@ async def main():
             require(completions(cid) == 3)
     print(
         "PASS team https_reads=1 model_calls=3 independent_votes=2 replay_refused=true "
-        "host_done=2 sealed_refs=3 read_only_qa=true original_unchanged=true"
+        "host_done=2 sealed_refs=3 read_only_qa=true original_unchanged=true rejected_targets=3 outside_replies=0 competing_jobs=0"
     )
 
 
