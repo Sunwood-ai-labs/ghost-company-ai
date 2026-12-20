@@ -54,7 +54,12 @@ def test_manifest_and_site_scoped_script():
         )
         assert script.count(sdk.decode()) == 1
         script = script.replace(sdk.decode(), "")
-        assert script.count("ghostPreferencesClient(") == 1
+        assert script.count("ghostPreferencesClient(") == 2
+        assert "ghostPreferencesClient(site).getOptions({method, headers})" in script
+        assert '"X-Ghost-Drive":"1"' in script
+        assert "openDrive(options,selection)" in script
+        assert script.count("/plugins/ai.sunwood.ghost-company/drive/") == 1
+        assert 'base + (row ? "/" + row.id : "")' in script
         assert script.count("client.savePreferences(") == 1
         assert script.count("client.getUserPreferences(") == 1
         for forbidden in (
@@ -67,7 +72,9 @@ def test_manifest_and_site_scoped_script():
         assert "https://github.com/Sunwood-ai-labs/ghost-company-ai/" in script
         # Loopback is only an exception to the HTTPS requirement for this origin.
         local = '["127.0.0.1","[::1]","localhost"].includes(site.hostname)'
-        assert script.count(local) == 1 and "127.0.0.1" not in script.replace(local, "")
+        local_drive = '["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)'
+        assert script.count(local) == script.count(local_drive) == 1
+        assert "127.0.0.1" not in script.replace(local, "").replace(local_drive, "")
         assert "registerPostMessageAttachmentComponent" in script
         # A single non-identifying palette preference. No post, token or user data.
         storage = [line.strip() for line in script.splitlines() if "localStorage" in line]
@@ -80,7 +87,14 @@ def test_manifest_and_site_scoped_script():
         assert "const paletteKey = pluginId +" in script
         assert '["violet", tr("すみれ", "Violet")' in script
         assert '["native", tr("Mattermost標準", "Mattermost")' in script
-        assert script.count("fetch(") == script.count("/api/v4/") == 1
+        assert script.count("fetch(") == 2
+        assert script.count("/api/v4/") == 1
+        for key, value in (
+            ("credentials", "same-origin"),
+            ("mode", "same-origin"),
+            ("redirect", "error"),
+        ):
+            assert script.replace(": ", ":").count(f'{key}:"{value}"') >= 2
         assert "/api/v4/channels/" in script
         for setting in (
             'mode: "same-origin"',

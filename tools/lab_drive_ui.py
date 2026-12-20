@@ -1,0 +1,221 @@
+"""Exercise the installed Drive UI in a disposable, private Mattermost room."""
+
+import asyncio
+import hashlib
+import re
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from playwright.async_api import TimeoutError as PlaywrightTimeout
+from playwright.async_api import async_playwright, expect
+
+from ghostco.plugin import ID
+from tools.acceptance import require
+from tools.lab_mattermost import Lab, local_site
+from tools.lab_office_screen import _prepare_user, _shot, lab_chrome, lab_session
+
+_FOLDER = "春の展示会"
+_NAME = "設営の備忘録.txt"
+_FIRST = "展示会の設営メモ\n集合時刻は調整中です。"
+_LATEST = "展示会の設営メモ\n金曜の朝9時に正面入口で集合します。"
+
+
+async def _target(mm, room_url, channel):
+    require(isinstance(mm, Lab) and local_site(mm.site.removeprefix("http://")) == mm.site)
+    require(str(mm.client.base_url).rstrip("/") == mm.site and mm.admin and mm.owner)
+    require(re.fullmatch("[a-z0-9]{26}", channel) is not None)
+    owner = await mm.api("/users/me")
+    require(owner["id"] == mm.owner and owner["username"] == "ceo")
+    room = await mm.api(f"/channels/{channel}")
+    team = await mm.api("/teams/name/labteam")
+    require(room["id"] == channel and room["type"] == "P" and room["team_id"] == team["id"])
+    require(re.fullmatch("[a-z0-9_-]+", room["name"]) is not None)
+    require(room_url == f"{mm.site}/labteam/channels/{room['name']}")
+    members = await mm.api(f"/channels/{channel}/members")
+    require({mm.owner, mm.third} <= {row["user_id"] for row in members})
+    await _prepare_user(mm, mm.owner, mm.admin)
+
+
+@asynccontextmanager
+async def _session(browser, mm, room_url, phone):
+    context = await browser.new_context(
+        viewport={"width": 390, "height": 844} if phone else {"width": 1440, "height": 900},
+        device_scale_factor=3 if phone else 2,
+        has_touch=phone,
+        locale="ja-JP",
+        accept_downloads=True,
+        service_workers="block",
+    )
+    try:
+        await lab_session(mm, context)
+        page = await context.new_page()
+        page.set_default_timeout(10000)
+        await page.goto(room_url, wait_until="domcontentloaded", timeout=15000)
+        control = page.locator(
+            "#navbar .gc-pocket:visible" if phone else "#global-header [data-gc-drive-open]:visible"
+        ).first
+        await control.wait_for(timeout=15000)
+        require(page.url == room_url)
+        for label in ("了解", "いいえ、自分で調べます"):
+            close = page.get_by_text(label, exact=True).first
+            try:
+                await close.wait_for(state="visible", timeout=2600)
+            except PlaywrightTimeout:
+                continue
+            await close.click(timeout=3500)
+        if phone:
+            await control.tap()
+            await page.locator('#gc-workspace [data-go="drive"]').tap()
+        else:
+            await control.click()
+        await page.locator("[data-drive=folder]:visible").wait_for()
+        yield page
+    finally:
+        await context.close()
+
+
+async def _open(page, phone=False):
+    row = page.locator("button[data-drive=document]:visible").filter(has_text=_NAME)
+    if phone:
+        await row.tap()
+    else:
+        await row.click()
+
+
+async def _upload(page, mm, channel, version, text):
+    await page.locator("[data-drive=folder]:visible").fill(_FOLDER)
+    await page.locator("[data-drive=file]").set_input_files(
+        {"name": _NAME, "mimeType": "text/plain", "buffer": text.encode()}
+    )
+    endpoint = f"{mm.site}/plugins/{ID}/drive/{channel}"
+    async with page.expect_response(
+        lambda r: r.url == endpoint and r.request.method == "POST"
+    ) as pending:
+        await page.locator("[data-drive=save]:visible").click()
+    response = await pending.value
+    require(response.ok)
+    revision = await response.json()
+    require(
+        revision["channel"] == channel
+        and revision["author"] == mm.owner
+        and revision["case"] == _FOLDER
+        and revision["name"] == _NAME
+        and revision["version"] == version
+        and revision["digest"] == hashlib.sha256(text.encode()).hexdigest()
+    )
+    await _open(page)
+
+
+async def _preview(page, version, text):
+    preview = page.locator("[data-drive=preview]:visible")
+    await expect(preview).to_have_text(text, timeout=10000)
+    require(await preview.text_content() == text)
+    if version > 1:
+        await expect(page.locator("[data-drive=version]:visible")).to_have_value(str(version))
+    await page.evaluate("document.fonts.ready.then(() => true)")
+    await preview.scroll_into_view_if_needed()
+    return preview
+
+
+_LAYOUT = """el => {
+    const rect = el.getBoundingClientRect();
+    let overflow = Math.max(0, document.documentElement.scrollWidth - innerWidth);
+    let left = 0, right = innerWidth, top = 0, bottom = innerHeight;
+    for (let n = el, i = 0; n && i < 50; n = n.parentElement, ++i) {
+        const b = n.getBoundingClientRect(), style = getComputedStyle(n);
+        overflow = Math.max(overflow, n.scrollWidth - n.clientWidth);
+        if (style.overflowX !== 'visible') {
+            left = Math.max(left, b.left);
+            right = Math.min(right, b.right);
+        }
+        if (style.overflowY !== 'visible') {
+            top = Math.max(top, b.top);
+            bottom = Math.min(bottom, b.bottom);
+        }
+    }
+    for (const control of document.querySelectorAll('[data-drive]')) {
+        const b = control.getBoundingClientRect();
+        if (b.width && b.height) overflow = Math.max(overflow, -b.left, b.right-innerWidth);
+    }
+    const range = new Range();
+    range.selectNodeContents(el);
+    const lines = [...range.getClientRects()].filter(b => b.width && b.height);
+    const visible = lines.length > 0 && lines.every(b =>
+        b.left >= left-1 && b.right <= right+1 && b.top >= top-1 && b.bottom <= bottom+1 &&
+        el.contains(document.elementFromPoint(b.x+b.width/2, b.y+b.height/2)));
+    return {width: innerWidth, height: innerHeight, font: parseFloat(getComputedStyle(el).fontSize),
+        preview: Math.round(rect.width), overflow, visible};
+}"""
+
+
+async def _capture(page, mm, room_url, output, label, preview):
+    require(page.url == room_url)
+    body = await page.locator("body").inner_text()
+    require(not any(secret and secret in body for secret in mm.csrf.values()))
+    require(
+        not await page.locator("input[type=password]:visible, input[type=email]:visible").count()
+    )
+    metrics = await preview.evaluate(_LAYOUT)
+    print(f"Drive {label} {metrics}", flush=True)
+    require(metrics["visible"] and metrics["overflow"] <= 1)
+    require(
+        (metrics["width"], metrics["height"])
+        == (page.viewport_size["width"], page.viewport_size["height"])
+    )
+    await _shot(page, mm, output / f"office-drive-{label}.png")
+
+
+async def _run(browser, mm, room_url, channel, output):
+    async with _session(browser, mm, room_url, False) as page:
+        for version, text in ((1, _FIRST), (2, _LATEST)):
+            if version == 2:
+                await page.locator("[data-drive=back]:visible").click()
+            await _upload(page, mm, channel, version, text)
+            preview = await _preview(page, version, text)
+            await _capture(page, mm, room_url, output, f"desktop-v{version}", preview)
+
+    async with _session(browser, mm, room_url, True) as page:
+        await _open(page, phone=True)
+        await _preview(page, 2, _LATEST)
+        versions = page.locator("[data-drive=version]:visible")
+        await versions.select_option(value="1")
+        preview = await _preview(page, 1, _FIRST)
+        require(await versions.input_value() == "1")
+        await _capture(page, mm, room_url, output, "mobile-v1", preview)
+        await versions.select_option(value="2")
+        await _preview(page, 2, _LATEST)
+        async with page.expect_download() as pending:
+            await page.locator("[data-drive=download]:visible").tap()
+        download = await pending.value
+        path = await download.path()
+        require(
+            path.stat().st_size == len(_LATEST.encode()) and path.read_bytes() == _LATEST.encode()
+        )
+        print(
+            f"PASS Drive mobile v1 preview and v2 download bytes={path.stat().st_size}", flush=True
+        )
+
+
+async def exercise(mm, room_url: str, channel: str, output: Path) -> None:
+    """Run before revoking the other member. Only the three screenshots persist."""
+    try:
+        async with asyncio.timeout(115):
+            await _target(mm, room_url, channel)
+            output.mkdir(parents=True, exist_ok=True)
+            async with async_playwright() as pw:
+                browser = await lab_chrome(pw)
+                try:
+                    async with asyncio.timeout(90):
+                        await _run(browser, mm, room_url, channel, output)
+                finally:
+                    await browser.close()
+    except Exception as exc:  # noqa: BLE001 - keep credentials and response bodies out of CI
+        import traceback
+
+        lines = [
+            f.lineno
+            for f in traceback.extract_tb(exc.__traceback__)
+            if f.filename.endswith("lab_drive_ui.py")
+        ]
+        print(f"FAIL drive UI {type(exc).__name__} steps={lines}", flush=True)
+        raise RuntimeError(f"drive_ui_{type(exc).__name__}") from None

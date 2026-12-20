@@ -126,6 +126,8 @@ def bundle(*, brand_dir: Path | None = None, server: Path | None = None) -> byte
             "periods.js",
             "plan-fields.js",
             "calendar.js",
+            "drive-api.js",
+            "drive.js",
             "vendor/ghost-client.js",
         )
     )
@@ -133,6 +135,7 @@ def bundle(*, brand_dir: Path | None = None, server: Path | None = None) -> byte
     skin = root.joinpath("workspace.css").read_text("utf-8")
     skin += "\n" + root.joinpath("portal.css").read_text("utf-8")
     skin += "\n" + root.joinpath("calendar.css").read_text("utf-8")
+    skin += "\n" + root.joinpath("drive.css").read_text("utf-8")
     rich = "\n".join(
         root.joinpath(name).read_text("utf-8") for name in ("rich.js", "sysml.js", "diagrams.js")
     )

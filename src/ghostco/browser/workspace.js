@@ -262,7 +262,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
     });
     work.addEventListener("close", () => { if (!work.open) forget(); });
     let section = "home";
-    function show(which) {
+    function show(which, selection) {
         section = which;
         const c = channel();
         const items = activeCases(c);
@@ -310,7 +310,8 @@ function mountWorkspace(registry, store, openGuide, logo) {
             const options = {content, put, make, show, items, c, team:team.map(displayName), portrait, canDraft:writable(),
                 ownerCase, openOwner,
                 inThread, insert, project, guide:showGuide, work, fail, entities, current:scope, lang:work.lang};
-            if (which === "calendar" || which === "schedule") openPlanner(options, which);
+            if (which === "drive") openDrive(options,selection);
+            else if (which === "calendar" || which === "schedule") openPlanner(options, which);
             else {
                 const pages = companyPages(options);
                 if (Object.hasOwn(pages,which)) pages[which]();
@@ -332,6 +333,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
         [tr("案件", "Cases"), "cases", () => show("cases"), "inbox"],
         [tr("案内", "Guide"), "help", showGuide, "help"],
         [tr("配色", "Colors"), "palette", () => show("palette"), "palette"],
+        [tr("資料", "Drive"), "drive", () => show("drive"), "folder"],
     ];
     registry.registerChannelIntroButtonAction(
         window.React.createElement("img", {src: logo, width: 26, height: 20, alt: "", className: "gc-intro-link"}),
@@ -341,6 +343,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
     globalNav.setAttribute("aria-label", "Ghost Company");
     for (const [name, tab, action, icon] of buttons()) {
         const item = make(globalNav, "", action, "gc-command gc-" + tab);
+        if (tab === "drive") item.dataset.gcDriveOpen = "";
         item.setAttribute("aria-haspopup", "dialog");
         item.setAttribute("aria-label", name);
         put(item, "i", "", "gc-glyph gc-" + icon + "-icon").setAttribute("aria-hidden", "true");

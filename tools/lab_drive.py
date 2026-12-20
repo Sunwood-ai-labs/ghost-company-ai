@@ -1,6 +1,7 @@
 """Exercise the installed Ghost Drive plugin, never a pre-existing Mattermost site."""
 
 import asyncio
+import json
 import os
 import sys
 import traceback
@@ -65,11 +66,28 @@ async def exercise(mm):
     require(await support.read(b) == "移行日は金曜日。事前連絡は木曜まで。".encode())
     require(await bot.read(c) == b"check,pass\n" + bytes(range(256)) * 2100)
     print("PASS service restart retained exact revision bytes and author history", flush=True)
+    from tools.lab_drive_ui import exercise as exercise_ui
+
+    output = Path(os.environ["GHOSTCO_SCREEN_DIR"])
+    await exercise_ui(mm, mm.site + "/labteam/channels/handover", channel, output)
+    saved = await ceo.list(channel)
+    require(len(saved) == 5 and saved[2:] == [c, b, a])
+    require([item.version for item in saved[:2]] == [2, 1])
+    require(
+        await support.read(saved[0])
+        == "展示会の設営メモ\n金曜の朝9時に正面入口で集合します。".encode()
+    )
+    (output / "office-layout.json").write_text(
+        json.dumps(
+            {"browser": "Chrome", "desktop": [1440, 900], "mobile": [390, 844], "versions": 2}
+        ),
+        encoding="utf8",
+    )
     await mm.api(f"/channels/{channel}/members/{mm.third}", method="DELETE")
     await refused(support.list(channel), 403)
     await refused(support.read(b), 403)
     await refused(support.put(channel, a.case, a.name, 2, b"after"), 403)
-    require(await ceo.list(channel) == [c, b, a])
+    require(await ceo.list(channel) == saved)
     require(all(p["type"] and not p.get("file_ids") for p in await mm.posts(channel)))
     print(
         "PASS removal denies listing, exact revision and writes, with zero conversation files",
@@ -79,7 +97,7 @@ async def exercise(mm):
 
 async def run():
     require(sys.platform == "linux" and Path(os.environ["GHOSTCO_LAB_DRIVE"]).is_file())
-    async with asyncio.timeout(210), lab() as mm:
+    async with asyncio.timeout(265), lab() as mm:
         await exercise(mm)
 
 
