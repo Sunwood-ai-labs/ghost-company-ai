@@ -96,6 +96,11 @@ class Speakers:
         )
         await self._clients[role].announce(channel, root, text, role=role)
 
+    async def respond(self, role: str, channel: str, root: str, text: str) -> None:
+        if self._closed or not self._aliases or role not in STAGES:
+            raise RuntimeError("発言用 Bot と担当を確認してください")
+        await self._clients[role].contribute(channel, root, role, text)
+
     async def announce(self, channel: str, root: str, role: str) -> None:
         if self._closed or not self._aliases:
             raise RuntimeError("発言用 Bot の本人確認が必要です")

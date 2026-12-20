@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import decisions, delegation, desk, usage
+from . import decisions, delegation, desk, meeting, usage
 from .browser import Browser, BrowserError, Selection
 from .config import Settings
 from .drive import DriveError
@@ -610,25 +610,75 @@ class Run:
             )
         return await self.single(conversation, text)
 
+    async def discuss(self, text: str):
+        router, scope = self.router, self.scope
+        await self.guard_room()
+        if not router.speakers or not router.team or router.office.paused(scope.channel):
+            raise ValueError("担当者または部屋を確認してください。")
+        parsed = meeting.parse(text, {**router.names.aliases, **router.speakers.aliases})
+        if not parsed:
+            raise ValueError("相談先を確認してください。")
+        roles, body = parsed
+        question, selected = meeting.reference(body)
+        roster = Roster.load(router.team[0])
+        usage.preflight(self.home, tuple(r.lower() for r in roles))
+        for role in roles:
+            roster.employee(role)
+        doc = ""
+        if selected:
+            library = await router.transport.room_drive(scope.channel, scope.root)
+            doc = await meeting.excerpt(library, scope.channel, selected)
+
+        async def ask(role):
+            self.time_left()
+            await self.guard_room()
+            roster.employee(role)
+            history = router.meetings.history(scope, role)
+            prompt = meeting.prompt(role, question, history, doc)
+            with self._meter(role.lower()):
+                proposal = await self._agent(role.lower()).propose(
+                    "この部屋での相談です。回答は担当の観点から100字以内で書いてください。資料の会場名などの固有名詞は一字も変えないでください。",
+                    [{"role": "user", "content": prompt}],
+                    report=True,
+                )
+                if not isinstance(proposal, Proposal) or proposal.code is not None:
+                    raise ValueError("相談に実行を含められません。")
+                return meeting.response(proposal.summary)
+
+        async with asyncio.TaskGroup() as group:
+            tasks = {role: group.create_task(ask(role)) for role in roles}
+        # Validate the full set before the first reply. A failed send is never replayed.
+        for role, task in tasks.items():
+            self.time_left()
+            await self.guard_room()
+            roster.employee(role)
+            answer = task.result()
+            await router.speakers.respond(role, scope.channel, scope.root, answer)
+            router.meetings.append(scope, role, question, answer)
+
     async def drive(self, conversation: Conversation, text: str):
         db = self.router.ledger
         try:
             db.begin(self.job_id)
             async with asyncio.timeout(self.time_left()):
-                if self.assignment:
-                    await self.guard_room()
-                    await self.router.connect_topic(self.scope, self.assignment)
-                # One answer is sufficient for an ordinary owner question.
-                if (
-                    self.assignment
-                    or self.router.team
-                    or not isinstance(self.router.transport, Mattermost)
-                ):
-                    await self.say(
-                        f"受付　{self.case_id} / J-{self.job_id}　{self.router.names.label('Coordinator')}\n!status で経過を確認できます。",
-                        "received",
-                    )
-                state, report = await self.work(conversation, text)
+                if self.assignment == "meeting":
+                    await self.discuss(text)
+                    state, report = "DONE", ""
+                else:
+                    if self.assignment:
+                        await self.guard_room()
+                        await self.router.connect_topic(self.scope, self.assignment)
+                    # One answer is sufficient for an ordinary owner question.
+                    if (
+                        self.assignment
+                        or self.router.team
+                        or not isinstance(self.router.transport, Mattermost)
+                    ):
+                        await self.say(
+                            f"受付　{self.case_id} / J-{self.job_id}　{self.router.names.label('Coordinator')}\n!status で経過を確認できます。",
+                            "received",
+                        )
+                    state, report = await self.work(conversation, text)
         except asyncio.CancelledError:
             raise
         except Halt as error:
@@ -654,6 +704,14 @@ class Run:
             else:
                 self.changes = receipt.changes
         job = db.finish(self.job_id, state)
+        if self.assignment == "meeting":
+            db.delivery(self.job_id, "meeting", job.state == "DONE")
+            if job.state != "DONE":
+                await self.router.notice(
+                    self.scope,
+                    "全員の回答を確認できませんでした。資料の版と担当の設定を確認してください。作業は実行していません。",
+                )
+            return
         if job.state == "EXPIRED":
             report = "期限または処理上限に達しました。残りの処理は続行しません。"
             if (
@@ -696,6 +754,7 @@ class Router:
             if not team or settings.site != office.site or settings.owner != office.owner:
                 raise ValueError("オフィスの名簿とサイト設定を確認してください。")
             office.restore(transport)
+        self.meetings = meeting.Notes()
         self.threads: OrderedDict[Scope, Conversation] = OrderedDict()
         self.active: Run | None = None
 
@@ -869,12 +928,15 @@ class Router:
         return details
 
     async def _stop(self, run: Run, *, notify=True):
+        discussion = run.assignment == "meeting"
         if notify and self.ledger.get(run.job_id).state in {
             "DONE",
             "FAILED",
             "CANCELLED",
             "EXPIRED",
         }:
+            if discussion:
+                return await self.notice(run.scope, "この相談は終了しています。")
             # A completed job can still be sending its final report.
             return await self.reply(run.scope, self.status(run.scope), kind="status")
         run.stopping = True
@@ -882,7 +944,7 @@ class Router:
         if run.task and not run.task.done():
             # Cancel now so a slow receipt cannot prolong execution or inference.
             run.task.cancel()
-        if notify:
+        if notify and not discussion:
             await self.reply(run.scope, "停止の依頼を受け付けました。終了を確認しています。")
         if job.run_id and job.state == "UNKNOWN":
             result = await self.host.stop(job.run_id)
@@ -894,17 +956,48 @@ class Router:
             await asyncio.gather(run.task, return_exceptions=True)
         self.active = None
         if notify:
+            if discussion:
+                return await self.notice(run.scope, "相談を停止しました。")
             await run.say(self.status(run.scope), "stop")
 
     async def close(self):
         if self.active:
             await self._stop(self.active, notify=False)
+        self.meetings.clear()
 
     async def handle_office(self, scope: Scope, post: Post):
         if not self.office or scope.channel not in self.office.rooms:
             return
         aliases = self.speakers.aliases if self.speakers else {}
         targets = {**self.names.aliases, **aliases}
+        try:
+            discussion = meeting.parse(post.text, targets)
+            error = ""
+        except (ValueError, DriveError):
+            discussion = None
+            error = "相談先を1つ選び、相談したい内容を添えてください。個人情報や操作コマンドは扱えません。"
+        if error or discussion:
+            if not await self.room_valid(scope):
+                return
+            if (
+                not error
+                and not self.active
+                and self.speakers
+                and not self.office.paused(scope.channel)
+            ):
+                return await self.accept(
+                    scope, post, post.text, Conversation(), assignment="meeting"
+                )
+            if not self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                return
+            if not error:
+                if self.office.paused(scope.channel):
+                    error = "この部屋の受付は停止中です。!resume で再開できます。"
+                elif not self.speakers:
+                    error = "部屋での相談には社員3人のBot設定が必要です。"
+                else:
+                    error = "別の作業が進行中です。完了後にもう一度相談してください。"
+            return await self.notice(scope, error)
         question = targeted(post.text, targets)
         if question:
             if (
@@ -948,6 +1041,11 @@ class Router:
             if action == "stop" and current and current.scope == scope:
                 return await self._stop(current)
             job = self.ledger.latest(scope)
+            consultation = self.ledger.latest(meeting.budget_scope(scope))
+            if consultation and (
+                not job or (current and current.assignment == "meeting" and current.scope == scope)
+            ):
+                return await self.notice(scope, "相談　" + LABEL[consultation.state])
             if not job:
                 message = "このスレッドに依頼はありません。"
             else:
@@ -1186,7 +1284,8 @@ class Router:
         direct_role="",
     ):
         try:
-            job = self.ledger.receive(scope, post.post_id, str(self.settings.workspace))
+            charge = meeting.budget_scope(scope) if assignment == "meeting" else scope
+            job = self.ledger.receive(charge, post.post_id, str(self.settings.workspace))
         except Busy as error:
             if assignment:
                 return await self.notice(
