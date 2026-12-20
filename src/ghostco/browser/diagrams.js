@@ -41,7 +41,7 @@ function diagramAddress(src, origin, id, file) {
 
 function registerRich(registry, store, frameUrl) {
     const {createElement:h, useRef, useState, useEffect} = window.React;
-    function Figure({language, code, resize}) {
+    function Figure({language, code}) {
         const frame = useRef(null);
         const [original, showText] = useState(false);
         const [bad, fail] = useState(false);
@@ -69,7 +69,6 @@ function registerRich(registry, store, frameUrl) {
             ready(true);
             return () => { window.removeEventListener("message", receive); clearTimeout(timer); };
         }, [input, raw]);
-        useEffect(() => { if (typeof resize === "function") resize(); }, [height, original, raw]);
         const title = language === "sysml" ? "SysML v2 · 部品と接続" : "Mermaid";
         return h("figure", {className:"gc-figure", "data-language":language},
             h("figcaption", null, title, !raw && h("button", {type:"button",
@@ -78,6 +77,21 @@ function registerRich(registry, store, frameUrl) {
             (raw || original) && h("pre", null, h("code", null, code)),
             !raw && loaded && h("iframe", {sandbox:"allow-scripts", src:frameUrl, title, ref:frame,
                 referrerPolicy:"no-referrer", hidden:original, style:{height:height+"px"}}));
+    }
+    function MeasuredArticle({onHeightChange, children}) {
+        const node = useRef(null);
+        useEffect(() => {
+            if (!node.current || typeof onHeightChange !== "function") return;
+            // Mattermost checks overflow only for a strictly positive height. Re-measure
+            // the complete attachment after figures, source toggles and changes in width.
+            const observer = new ResizeObserver(([entry]) => {
+                const height = Math.ceil(entry.contentRect.height);
+                if (height > 0) onHeightChange(height);
+            });
+            observer.observe(node.current);
+            return () => observer.disconnect();
+        },[onHeightChange]);
+        return h("article", {className:"gc-rich", lang:"ja", ref:node}, children);
     }
     function RichPost({postId, onHeightChange}) {
         const [, refresh] = useState(0);
@@ -108,10 +122,10 @@ function registerRich(registry, store, frameUrl) {
         let figures = 0;
         const blocks = renderRichText(h, text, (language, code, key) => {
             figures++;
-            return h(Figure, {key, language, code, resize:onHeightChange});
+            return h(Figure, {key, language, code});
         });
         if (!answer && !figures || blocks.length === 1 && typeof blocks[0] === "string") return null;
-        return h("article", {className:"gc-rich",lang:"ja"},
+        return h(MeasuredArticle, {onHeightChange},
             answer && h("div", {className:"gc-report-label"}, p.message.split("\n")[1] + "　Dev"),
             ...blocks);
     }

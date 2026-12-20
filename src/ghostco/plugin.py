@@ -5,7 +5,9 @@ import gzip
 import hashlib
 import io
 import json
+import struct
 import tarfile
+import zlib
 from importlib.metadata import version
 from importlib.resources import files
 from pathlib import Path
@@ -40,19 +42,85 @@ def diagram_frame() -> bytes:
     )
 
 
-def bundle() -> bytes:
+def _check_chunks(data: bytes) -> None:
+    """Check every PNG chunk, including its CRC, before embedding a local override."""
+    at, seen = 8, False
+    for _ in range(len(data) // 12):
+        if at + 12 > len(data):
+            break
+        size, name = struct.unpack_from(">I4s", data, at)
+        end = at + size + 8
+        if (
+            end + 4 > len(data)
+            or zlib.crc32(data[at + 4 : end]) != struct.unpack_from(">I", data, end)[0]
+        ):
+            break
+        if name == b"IEND":
+            if size == 0 and seen and end + 4 == len(data):
+                return
+            break
+        if name == b"IHDR" and at != 8:
+            break
+        seen |= name == b"IDAT" and size > 0
+        at = end + 4
+    raise ValueError("PNG のデータが破損しています。")
+
+
+def brand_assets(folder: Path | None) -> dict[str, str]:
+    """Use distinct artwork for the system icon and transparent channel illustration."""
+    if folder is None:
+        root = files("ghostco.browser")
+        return {
+            key: "data:image/"
+            + mime
+            + ";base64,"
+            + base64.b64encode(root.joinpath(filename).read_bytes()).decode("ascii")
+            for key, filename, mime in [
+                ("system", "ghost-system.svg", "svg+xml"),
+                ("channel", "ghost-channel.png", "png"),
+            ]
+        }
+    pair = {}
+    for name in ("system", "channel"):
+        path = folder / f"{name}.png"
+        if path.is_symlink() or path.stat().st_size > 2_500_000:
+            raise ValueError("画像の保存場所とサイズを確認してください。")
+        raw = path.read_bytes()
+        if (
+            not raw.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
+            or len(raw) < 45
+            or not raw.endswith(b"\0\0\0\0IEND\xaeB`\x82")
+        ):
+            raise ValueError("画像は PNG で用意してください。")
+        _check_chunks(raw)
+        w, h = struct.unpack(">II", raw[16:24])
+        if not (
+            128 <= w <= 4096
+            and 64 <= h <= 4096
+            and (w == h if name == "system" else w == 3 * h or w * 174 == h * 900)
+        ):
+            raise ValueError(
+                "アイコンは正方形、チャンネルは3対1または900対174の画像を用意してください。"
+            )
+        pair[name] = "data:image/png;base64," + base64.b64encode(raw).decode()
+    return pair
+
+
+def bundle(*, brand_dir: Path | None = None) -> bytes:
     """Make a reproducible Mattermost plugin from the installed distribution."""
     root = files("ghostco.browser")
     css = root.joinpath("theme.css").read_text("utf-8")
     image = base64.b64encode(root.joinpath("ghost-office.png").read_bytes()).decode("ascii")
     js = root.joinpath("plugin.js").read_text("utf-8")
     workspace = root.joinpath("workspace.js").read_text("utf-8")
+    workspace += "\n" + root.joinpath("brand.js").read_text("utf-8")
     menu = root.joinpath("menu.css").read_text("utf-8")
     skin = root.joinpath("workspace.css").read_text("utf-8")
     rich = "\n".join(
         root.joinpath(name).read_text("utf-8") for name in ("rich.js", "sysml.js", "diagrams.js")
     )
     skin += "\n" + root.joinpath("diagrams.css").read_text("utf-8")
+    skin += "\n" + root.joinpath("brand.css").read_text("utf-8")
     logo = base64.b64encode(root.joinpath("ghost-company.svg").read_bytes()).decode("ascii")
     frame = diagram_frame()
     frame_name = "diagram-" + hashlib.sha256(frame).hexdigest()[:24] + ".html"
@@ -66,6 +134,7 @@ def bundle() -> bytes:
         .replace("__GHOST_WORKSPACE__", workspace)
         .replace("__GHOST_RICH__", rich)
         .replace("__GHOST_FRAME__", json.dumps(frame_name))
+        .replace("__GHOST_IDENTITY__", json.dumps(brand_assets(brand_dir)))
         .replace("__GHOST_LOGO__", json.dumps("data:image/svg+xml;base64," + logo))
     )
     manifest = {
@@ -93,7 +162,7 @@ def bundle() -> bytes:
     return result.getvalue()
 
 
-def export(path: Path) -> None:
-    data = bundle()
+def export(path: Path, *, brand_dir: Path | None = None) -> None:
+    data = bundle(brand_dir=brand_dir)
     with path.open("xb") as output:
         output.write(data)
