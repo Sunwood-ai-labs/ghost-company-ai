@@ -37,6 +37,15 @@ class ReleaseArtTest(TestCase):
         for page in (self.release, self.guide):
             page.write_text(PAGE, "utf-8")
 
+    def test_japanese_readme_requires_its_own_header(self):
+        page = self.root / "README.ja.md"
+        page.write_text("![会社](assets/readme-header-ja.svg)", "utf-8")
+        self.assertTrue(any("readme-header-ja.svg" in x for x in check(self.root)))
+        (self.root / "assets/readme-header-ja.svg").write_text(SVG, "utf-8")
+        self.assertEqual(check(self.root), [])
+        page.write_text(self.readme.read_text("utf-8"), "utf-8")
+        self.assertTrue(any("expected leading image" in x for x in check(self.root)))
+
     def test_valid(self):
         self.assertEqual(check(self.root), [])
 

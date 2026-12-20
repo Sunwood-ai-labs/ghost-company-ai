@@ -1,0 +1,30 @@
+{
+  "header": "assets/readme-header.svg",
+  "readmes": [
+    "README.md",
+    "README.ja.md"
+  ],
+  "locales": {
+    "README.ja.md": {
+      "header": "assets/readme-header-ja.svg"
+    }
+  },
+  "badges": [
+    {
+      "image": "https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/workflows/checks.yml/badge.svg?branch=develop",
+      "link": "https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/workflows/checks.yml"
+    },
+    {
+      "image": "https://img.shields.io/github/v/release/Sunwood-ai-labs/ghost-company-ai?color=51469c&label=Release",
+      "link": "https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest"
+    },
+    {
+      "image": "https://img.shields.io/badge/Python-3.11%2B-38798b",
+      "link": "https://github.com/Sunwood-ai-labs/ghost-company-ai/blob/develop/pyproject.toml"
+    },
+    {
+      "image": "https://img.shields.io/badge/License-MIT-15705e",
+      "link": "https://github.com/Sunwood-ai-labs/ghost-company-ai/blob/develop/LICENSE"
+    }
+  ]
+}
