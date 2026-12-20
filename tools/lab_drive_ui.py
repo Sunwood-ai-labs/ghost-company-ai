@@ -6,11 +6,11 @@ import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright, expect
 
 from ghostco.plugin import ID
 from tools.acceptance import require
+from tools.journey_ui import enter_site, walkthrough
 from tools.lab_mattermost import Lab, local_site
 from tools.lab_office_screen import _prepare_user, _shot, lab_chrome, lab_session
 
@@ -71,18 +71,9 @@ async def _session(browser, mm, room_url, phone, output):
         control = page.locator(
             "#navbar .gc-pocket:visible" if phone else "#global-header [data-gc-drive-open]:visible"
         ).first
-        await page.locator("#navbar" if phone else "#global-header").first.wait_for(
-            state="attached", timeout=15000
-        )
-        await control.wait_for(timeout=15000)
+        await enter_site(page, control)
         require(page.url == room_url)
-        for label in ("了解", "いいえ、自分で調べます"):
-            close = page.get_by_text(label, exact=True).first
-            try:
-                await close.wait_for(state="visible", timeout=2600)
-            except PlaywrightTimeout:
-                continue
-            await close.click(timeout=3500)
+        await walkthrough(page, touch=phone)
         if phone:
             await control.tap()
             await page.locator('#gc-workspace [data-go="drive"]').tap()
@@ -102,6 +93,17 @@ async def _session(browser, mm, room_url, phone, output):
                 "Drive diagnostics",
                 phone,
                 page.url == room_url,
+                (
+                    "chooser"
+                    if await page.get_by_text(
+                        re.compile("view in browser|ブラウザで閲覧する", re.IGNORECASE)
+                    ).count()
+                    else "login"
+                    if "/login" in page.url
+                    else "team"
+                    if "/labteam/" in page.url
+                    else "other"
+                ),
                 info,
                 observed[-10:],
                 errors[:6],
