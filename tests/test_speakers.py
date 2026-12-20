@@ -83,7 +83,15 @@ def test_fixed_notices(api):
             with pytest.raises(ValueError):
                 await speakers.announce(ROOM, ROOT, "private")
             assert api[-1] == [
-                (role, {"channel_id": ROOM, "root_id": ROOT, "message": text})
+                (
+                    role,
+                    {
+                        "channel_id": ROOM,
+                        "root_id": ROOT,
+                        "message": text,
+                        "props": {"ghostco_role": role},
+                    },
+                )
                 for role, text in zip(
                     IDS,
                     [

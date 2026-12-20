@@ -1,5 +1,7 @@
 # Ghost Bot の機能と Ghost Company 基準版の対応
 
+[開発タスクと判定根拠](tasks.md) · [画面ごとの差](ghost-pages.md)
+
 > これ以降に追加された機能は [版ごとの差分](coverage.md) で確認できます。
 
 The Harness v0.93.0 の [Ghost Bot 概説](https://github.com/EvolvingLMMs-Lab/the-harness/blob/92b71df667a90050b459d26f0abfa158da6bd160/packages/agent/README.md)・[コマンド一覧](https://github.com/EvolvingLMMs-Lab/the-harness/blob/92b71df667a90050b459d26f0abfa158da6bd160/packages/agent/commands.toml)・[実装](https://github.com/EvolvingLMMs-Lab/the-harness/blob/92b71df667a90050b459d26f0abfa158da6bd160/packages/agent/harness_agent/cli.py) と、Ghost Company [303b7b4](https://github.com/Sunwood-ai-labs/ghost-company-ai/tree/303b7b43ca3397b534c76a61d3efa36d043c9fbc) のコードとテストを照合した。基準版より後の変更は含めていない。

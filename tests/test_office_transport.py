@@ -178,6 +178,33 @@ class OfficeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await self.mm.send(DM, TOPIC, "報告", origin=(ROOM, "bad"))
 
+    async def test_workspace_metadata_is_bounded(self):
+        from ghostco.names import Names
+
+        await self.mm.announce(
+            ROOM, ROOT, "受付", owner_entry=True, state="WAITING", names=Names(QA="ミカ")
+        )
+        self.assertEqual(
+            self.sent[-1]["props"],
+            {
+                "ghostco_owner": OWNER,
+                "ghostco_state": "WAITING",
+                "ghostco_people": "リン|シオリ|タクミ|ミカ",
+            },
+        )
+        await self.mm.announce(ROOM, ROOT, "確認中", role="QA")
+        self.assertEqual(self.sent[-1]["props"], {"ghostco_role": "QA"})
+        for args in (
+            {"role": DM},
+            {"state": "RUNNING"},
+            {"owner_entry": True, "state": TOPIC},
+            {"names": Names()},
+            {"role": "QA", "owner_entry": True},
+        ):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                await self.mm.announce(ROOM, ROOT, "通知", **args)
+        self.assertEqual(len(self.sent), 2)
+
     async def test_topic(self):
         self.assertEqual(await self.mm.open_topic("案件"), (DM, TOPIC))
         reply = self.posts[REPLY] = post(DM, id=REPLY, root_id=TOPIC)
