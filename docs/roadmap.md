@@ -23,8 +23,9 @@
 | v0.1.6 | 依頼と承認の DM を対応付け、修正案を確認して採否を残す | 宛先の間違い、同席者への非公開、検査と作業先への反映の区別 | [変更点](releases/v0.1.6.md) |
 | v0.1.7 | 検索ボックスの並びから依頼・案件・案内へ移る。ロゴを表示し、壁紙に合わせた配色を選ぶ | 下書き、担当選択、検索、狭幅の操作とコントラスト | [変更点](releases/v0.1.7.md) |
 | v0.1.8 | 配色を切り替え、Markdown の文章と Mermaid・SysML の図を会話で読む | 透過イラスト、5つの配色、対応構文、図と原文の切り替え、実行承認との分離 | [変更点](releases/v0.1.8.md) |
-| v0.1.9 | 社員ごとのスキルを探し、説明と出典を確認して依頼の下書きに使う | 担当・検索・既存の下書き保護・同席者の権限 | 計画 |
+| v0.1.9 | 社員ごとのスキルを探し、説明と出典を確認して依頼の下書きに使う | 担当・検索・既存の下書き保護・同席者の権限 | [変更点](releases/v0.1.9.md) |
 | v0.1.10 | 本人のカレンダーと予定一覧から依頼の準備へ進む | 繰り返し・移動・取消・復元・別人との分離・各画面からの復帰 | 計画 |
+| v0.1.11 | 日英を切り替えて画面を操作し、READMEの実例から導入する | 実際の表示、言語の保持、公開用スクリーンショットと案内の一致 | 計画 |
 | v0.2.0 | ひとりの担当へスマホだけで安全に依頼する | AT-01〜16 全件、固定20課題で17件以上成功。旧版データ移行と本人アカウントの運用を含む | 実測待ち |
 | v0.3.0 | 調査から独立 QA までの3担当を実運用で受け入れる | 単独構成を再試験し、AT-01〜24 全件と同じスマホ試行の基準を満たす | 実測待ち |
 
@@ -34,7 +35,8 @@
 
 - [#1 追跡漏れの検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/1) と [#2 検索欄と配色](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/2) を v0.1.7 にまとめました。
 - [#3 会話内の図と文章](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/3)、[#21 専用画像](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/21)、[#22 パステル](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/22) は v0.1.8 に含まれます。
-- [#4 スキル](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/4)、[#5 予定](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/5) を順に公開します。
+- [#4 スキル](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/4)、[#25 組織図](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/25)、[#26 配布物とCI](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/26) は v0.1.9 で確認します。
+- [#5 予定](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/5) と [#8 各画面への入口](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/8) に続き、[#23 日英切り替え](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/23) と [#24 READMEの実画面](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/24) を公開します。
 - [#6 単独構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) と [#7 3担当の構成](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/7) はそれぞれ本人の受入記録が必要です。
 
 ## 次に調べる機能
