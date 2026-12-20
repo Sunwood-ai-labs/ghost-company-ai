@@ -2,6 +2,10 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.1.6 の専用 DM と差分
+
+[最初の検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50569944062) で同じ案件へのボタンが重複し、差分の長い版番号が見切れていました。同席者側の検査は投稿の特定に失敗しました。[修正後の検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50570409731) では元の投稿と6返信、該当 DM への Enter・タップ、同席者にボタンが表示されないこと、検査済みの版に対する採否、元ファイルの不変性を確認しました。PC・スマホ幅ともに差分の横はみ出しは 0px でした。推論は固定した応答です。[利用者ごとの問題と検査の範囲](usability.md) を参照してください。
+
 ## v0.1.5 の Mattermost Web と背景
 
 [最初の実サーバー試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50567513481) では、両ペインに背景が入りました。スマホ幅では案内の入り口が消え、PC で Esc を押しても案内が閉じませんでした。スレッドに「案内」を追加し、ダイアログを開いている間だけ Esc を処理します。投稿の背後に出る柄も 12% から 8% に抑えました。
