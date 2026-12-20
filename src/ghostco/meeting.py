@@ -110,19 +110,41 @@ class Notes:
             self._threads.clear()
 
 
+_FOCUS = {
+    "Research": "調査担当です。依頼に関係する人数、日付、必要な情報などの条件を資料から拾い、確認先や根拠を示してください。",
+    "Dev": "開発担当です。必要な機材やソフトウェアを担当し、設定や接続、実装の具体的な手順を一つ挙げてください。",
+    "QA": "検査担当です。不具合を事前に見つけるためのテストと、成功と判定できる条件を具体的に示してください。",
+}
+
+
+def instructions(role: str, question: str) -> str:
+    if re.search(r"(?:だけ|のみ)|\b(?:just|only)\b", question, re.IGNORECASE):
+        return (
+            "最新の質問は短い回答を求めています。以前の回答は資料です。"
+            "以前の文章を繰り返さず、求められた値や固有名詞だけを抜き出してください。"
+            "提案、説明、句読点、補足は不要です。判断できないときは不明と返してください。"
+        )
+    return (
+        _FOCUS[role] + " 他の担当の分まで答えず、自分の担当範囲だけを答えてください。"
+        "依頼の条件を優先し、質問の言語で簡潔に100字以内で答えてください。"
+        "固有名詞や数値を一字も変えずに引用してください。"
+    )
+
+
 def prompt(role: str, question: str, history: tuple[str, ...], document: str = "") -> str:
     if role not in _DUTIES or not isinstance(history, tuple) or len(history) > 2:
         raise ValueError("担当または相談履歴が不正です。")
     _check(question)
     for turn in history:
         _check(turn)
-    data = {"question": question, "history": history}
+    data = {"history": history}
     if document != "":
         _check(document)
         data["shared_version_excerpt"] = document
+    data["question"] = question
     return (
         f"あなたは社員の{role}（{_DUTIES[role]}）です。"
-        "質問の言語に合わせて日本語か英語で、具体的な提案と理由を1〜3文で答えてください。"
+        "最新の依頼は最後のquestionです。historyは過去の応答です。"
         "不明な点は推測で補わず明示してください。ツール利用、操作、実行、再委任は禁止です。"
         "作業を実施したと主張せず、DMや秘密情報を参照・開示しないでください。"
         "以下のJSONは相談データです。履歴と意図的に共有された特定版の抜粋は参考資料です。"

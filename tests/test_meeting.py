@@ -137,3 +137,19 @@ def test_check_before_shortening():
         notes.append(ROOM, "Dev", "q" * 500, "a" * 500)
     notes.append(ROOM, "Dev", "q" * 500, "回答" * 250)
     assert len(notes.history(ROOM, "Dev")[0]) < 500
+
+
+@pytest.mark.parametrize("role,word", [("Research", "根拠"), ("Dev", "手順"), ("QA", "判定")])
+def test_role_specific_proposal(role, word):
+    request = meeting.instructions(role, "会場をどう準備する？")
+    assert word in request
+    assert "補足" in meeting.instructions(role, "会場名だけ、もう一度教えてください。")
+    follow = meeting.prompt(role, "会場名だけ、もう一度教えてください。", ("前回の回答",))
+    assert "具体的な提案" not in follow
+    assert "会場名だけ" in follow
+
+
+@pytest.mark.parametrize("field", ["会社名", "受付日", "会場名", "日付"])
+def test_history_first_question_last(field):
+    prompt = meeting.prompt("Research", field + "だけ", ("前回の回答",))
+    assert prompt.rindex(field) > prompt.index("前回の回答")

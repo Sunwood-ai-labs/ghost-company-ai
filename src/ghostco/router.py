@@ -637,13 +637,13 @@ class Run:
             prompt = meeting.prompt(role, question, history, doc)
             with self._meter(role.lower()):
                 proposal = await self._agent(role.lower()).propose(
-                    "この部屋での相談です。回答は担当の観点から100字以内で書いてください。資料の会場名などの固有名詞は一字も変えないでください。",
+                    meeting.instructions(role, question),
                     [{"role": "user", "content": prompt}],
                     report=True,
                 )
                 if not isinstance(proposal, Proposal) or proposal.code is not None:
                     raise ValueError("相談に実行を含められません。")
-                return meeting.response(proposal.summary)
+                return _concise_answer(question, meeting.response(proposal.summary))
 
         async with asyncio.TaskGroup() as group:
             tasks = {role: group.create_task(ask(role)) for role in roles}

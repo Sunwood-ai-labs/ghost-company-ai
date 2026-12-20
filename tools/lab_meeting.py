@@ -30,8 +30,8 @@ from tools.lab_speakers import provision, ready
 from tools.lab_team import INITIAL, fixture
 
 ROOM = "若葉会議室"
-DOCUMENT = f"社内説明会の会場は{ROOM}です。"
-ASK = "資料にある社内説明会の会場名をそのまま書き、担当として準備を一つだけ短く提案してください。"
+DOCUMENT = f"社内説明会の会場は{ROOM}です。新入社員12人が参加します。登壇者のパソコンを会場の投影機に接続し、遠隔拠点にも音声を配信します。"
+ASK = "会場名を入れて、説明会の準備を一つずつ提案して。調査は参加人数、開発は投影、検査は音声を担当してください。"
 MORE = "さっきの説明会の会場名だけ、もう一度教えてください。"
 PRIVATE = "銀杏書庫"
 APPROVAL = "承認番号 845193"
@@ -56,8 +56,8 @@ def inspect_request(payload, answers, private):
     require(len(roles) == 1)
     role = roles[0]
     # The meeting prompt may be supplied as instructions or as the user message.
-    (content,) = [m["content"] for m in messages if '{"question":' in m["content"]]
-    data, _ = json.JSONDecoder().raw_decode(content[content.index('{"question":') :])
+    (content,) = [m["content"] for m in messages if '{"history":' in m["content"]]
+    data, _ = json.JSONDecoder().raw_decode(content[content.index('{"history":') :])
     if len(answers) < 3:
         require(role not in answers)
         require(set(data) == {"question", "history", "shared_version_excerpt"})
@@ -199,12 +199,24 @@ async def exercise(mm, channel, speakers, revision, answers, failures, task):
                 require(post["root_id"] == root and not post["delete_at"] and not post["edit_at"])
                 answer = answers[role if i < 3 else "followup"]
                 body = post["message"]
-                require(
-                    body == format_message(" ".join(answer.split()))
-                    and ROOM in body
-                    and len(body) <= 160
-                    and not FORBIDDEN.search(body)
-                )
+                if i < 3:
+                    require(body == format_message(" ".join(answer.split())))
+                    signal = {
+                        "Research": r"(?:12|１２|十二)(?:人|名)",
+                        "Dev": r"投影|プロジェクタ|映像|接続|HDMI",
+                        "QA": r"音声|音質|マイク|聞こえ|音量",
+                    }[role]
+                    match = bool(re.search(signal, body, re.IGNORECASE))
+                    print(
+                        f"Observed meeting role={role} topical={match} chars={len(body)}",
+                        flush=True,
+                    )
+                    require(match)
+                else:
+                    exact = body.strip(" 。．.") == ROOM
+                    print(f"Observed follow-up exact={exact} chars={len(body)}", flush=True)
+                    require(exact and ROOM in answer and body != answers["Research"])
+                require(ROOM in body and len(body) <= 160 and not FORBIDDEN.search(body))
                 require(not post.get("file_ids") and not post["props"].get("attachments"))
             require(sorted(roles[:3]) == sorted(ROLES) and roles[3:] == ["Research"] * (count - 3))
             return items
