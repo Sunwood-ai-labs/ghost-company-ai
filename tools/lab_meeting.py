@@ -22,7 +22,8 @@ from ghostco.mattermost import format_message
 from ghostco.model import ModelConfig
 from tools.acceptance import require
 from tools.lab_dialogue import FORBIDDEN
-from tools.lab_inference import MODEL, completions, ollama
+from tools.lab_inference import DIALOGUE_MODEL as MODEL
+from tools.lab_inference import completions, ollama
 from tools.lab_mattermost import lab
 from tools.lab_office import until
 from tools.lab_office_screen import _prepare_user, _shot, lab_chrome, lab_session
@@ -37,6 +38,26 @@ PRIVATE = "銀杏書庫"
 APPROVAL = "承認番号 845193"
 GUEST = "桜台別館"
 ROLES = ("Research", "Dev", "QA")
+
+
+def on_topic(role: str, text: str) -> bool:
+    """Reject cross-role summaries and unsupported details from this synthetic event."""
+    if ROOM not in text or re.search(
+        r"\d+年|昨年|前年|昨年度|前回|去年|昨シーズン|"
+        r"(?:参加者|参加者全員|新入社員|\d+[人名])(?:全員)?の(?:パソコン|PC)|"
+        r"(?:調査|開発|検査)(?:は|が|担当).{0,32}(?:調査|開発|検査)(?:は|が|担当)|"
+        r"(?:参加人数|人数).{0,20}投影.{0,20}音声|"
+        r"(?<!\d)(?!12[人名]|１２[人名])\d+[人名]",
+        text,
+        re.IGNORECASE,
+    ):
+        return False
+    signal = {
+        "Research": r"(?<!\d)(?:12|１２|十二)[人名]",
+        "Dev": r"投影|プロジェクタ|映像|接続|HDMI",
+        "QA": r"音声|音質|マイク|聞こえ|音量",
+    }[role]
+    return bool(re.search(signal, text, re.IGNORECASE))
 
 
 def inspect_request(payload, answers, private):
@@ -94,6 +115,10 @@ async def proxy(base, private):
                 proposal = json.loads(message["content"])
                 require(set(proposal) == {"summary"})
                 answer = proposal["summary"].strip()
+                print(
+                    f"Observed raw {key} chars={len(answer)} venue={ROOM in answer} forbidden={bool(FORBIDDEN.search(answer))}",
+                    flush=True,
+                )
                 require(ROOM in answer and len(answer) <= 120 and not FORBIDDEN.search(answer))
                 answers[key] = answer
                 return web.Response(body=response.content, content_type="application/json")
@@ -204,12 +229,7 @@ async def exercise(mm, channel, speakers, revision, answers, failures, task):
                 body = post["message"]
                 if i < 3:
                     require(body == format_message(" ".join(answer.split())))
-                    signal = {
-                        "Research": r"(?:12|１２|十二)(?:人|名)",
-                        "Dev": r"投影|プロジェクタ|映像|接続|HDMI",
-                        "QA": r"音声|音質|マイク|聞こえ|音量",
-                    }[role]
-                    match = bool(re.search(signal, body, re.IGNORECASE))
+                    match = on_topic(role, body)
                     print(
                         f"Observed meeting role={role} topical={match} chars={len(body)}",
                         flush=True,
@@ -253,9 +273,9 @@ async def exercise(mm, channel, speakers, revision, answers, failures, task):
 
 
 async def run():
-    require(sys.platform == "linux" and os.geteuid() != 0 and MODEL == "qwen2.5:3b")
+    require(sys.platform == "linux" and os.geteuid() != 0)
     async with asyncio.timeout(480), lab() as mm:
-        with tempfile.TemporaryDirectory(prefix="meeting-") as tmp, ollama() as (cid, base):
+        with tempfile.TemporaryDirectory(prefix="meeting-") as tmp, ollama(MODEL) as (cid, base):
             folder = Path(tmp).resolve()
             repo, roster, checks = fixture(folder)
             home = folder / "state"

@@ -56,6 +56,20 @@ _DECIDE = re.compile(r"!(adopt|decline|revise) (P[0-9a-f]{63}|R-[0-9A-F]{4}-[0-9
 _CHOICES = {"adopt": "採用", "decline": "見送り", "revise": "再修正"}
 
 
+def _reply_instructions(question: str) -> str:
+    if re.search(r"一文で|\b(?:one|a) (?:short )?sentence\b", question, re.IGNORECASE):
+        return (
+            "求められた文面そのものを一文だけ書いてください。"
+            "日付や名称などの指定事項を正確に入れ、宛先に合う自然な文章にします。"
+            "前置き、自己紹介、引用符、解説、二文目は不要です。実行や外部検索は行いません。"
+        )
+    return (
+        "最新の質問に直接答える。実行や外部検索は行わない。"
+        "前の回答をそのまま繰り返さない。「日付だけ」なら月と日だけ、"
+        "「会場名だけ」なら名前だけにし、文や補足や句点を加えない。"
+    )
+
+
 def _concise_answer(question: str, answer: str) -> str:
     """Quote a single, unqualified value already present in a prose answer."""
     if _DOCUMENT.search(answer) or re.search(
@@ -503,9 +517,7 @@ class Run:
                 proposal = await self.propose(instructions, messages, changes=conversation.changes)
             elif not turn and _SHORT_ANSWER.search(text) and not _WORK.search(text):
                 proposal = await self.propose(
-                    "最新の質問に直接答える。実行や外部検索は行わない。"
-                    "前の回答をそのまま繰り返さない。「日付だけ」なら月と日だけ、"
-                    "「会場名だけ」なら名前だけにし、文や補足や句点を加えない。",
+                    _reply_instructions(text),
                     messages,
                     report=True,
                 )

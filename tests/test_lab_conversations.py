@@ -1,0 +1,46 @@
+import pytest
+
+from tools import lab_dialogue as direct
+from tools import lab_inference as infer
+from tools import lab_meeting as group
+
+
+@pytest.mark.parametrize(
+    "role,text,ok",
+    [
+        ("Research", "若葉会議室に12人分の資料を用意します。", True),
+        ("Dev", "若葉会議室では登壇者のパソコンで投影機への接続を試しましょう。", True),
+        ("QA", "若葉会議室から遠隔拠点にテスト音声を送り、聞こえるか確認します。", True),
+        ("Research", "若葉会議室では前年の参加者12人が来ます。", False),
+        ("Dev", "若葉会議室の12人のパソコンを投影しましょう。", False),
+        ("Dev", "若葉会議室の投影機に参加者のPCを接続します。", False),
+        ("QA", "若葉会議室。調査は参加人数、開発は投影、検査は音声を担当します。", False),
+        ("QA", "若葉会議室の参加人数を確認してください。", False),
+        ("QA", "音声を確認します。", False),
+        ("Dev", "若葉会議室の投影機を2024年から使用します。", False),
+        ("Research", "若葉会議室に112人分の座席が必要です。", False),
+    ],
+)
+def test_case_facts(role, text, ok):
+    assert group.on_topic(role, text) is ok
+
+
+@pytest.mark.parametrize(
+    "text,ok",
+    [
+        ("青葉商店の利用開始日は4月17日です。", True),
+        ("青葉商店の利用開始日は2023年4月17日です。", False),
+        ("本日のお知らせです。青葉商店では４月１７日からご利用いただけます。", False),
+        ("大木商店の利用開始日は4月17日です。", False),
+        ("青葉商店の利用開始日は14月17日です。", False),
+    ],
+)
+def test_brief_date(text, ok):
+    assert direct.dated_sentence(text) is ok
+
+
+def test_test_runtime_cannot_select_arbitrary_models():
+    assert infer.MODEL == "qwen2.5:3b"
+    assert direct.MODEL == group.MODEL == infer.DIALOGUE_MODEL
+    with pytest.raises(ValueError), infer.ollama("unused"):
+        pytest.fail("Unapproved model must be refused before reaching Docker")

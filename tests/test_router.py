@@ -68,6 +68,22 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("桜会議室", self.dm.sent[-1][1])
         self.assertTrue(self.dm.tickets.empty())
 
+    async def test_one_sentence_guidance_is_separate_from_field_extraction(self):
+        self.model.propose.side_effect = [Proposal("ご来場は金曜日です。"), Proposal("金曜日")]
+        await self.send("root", "来場は金曜です。案内を一文で作って。")
+        await asyncio.wait_for(self.router.active.task, 3)
+        first = self.model.propose.await_args
+        self.assertIn("一文", first.args[0])
+        self.assertNotIn("会場名", first.args[0])
+        self.assertTrue(first.kwargs["report"])
+        await self.send("second", "曜日だけ答えて。")
+        await asyncio.wait_for(self.router.active.task, 3)
+        follow = self.model.propose.await_args
+        self.assertIn("だけ", follow.args[0])
+        self.assertNotIn("一文", follow.args[0])
+        self.assertTrue(follow.kwargs["report"])
+        self.assertTrue(self.dm.tickets.empty())
+
     async def test_a_program_cannot_replace_a_requested_sentence(self):
         await self.send("root", "明日の予定を一文でまとめて。")
         run = self.router.active
