@@ -63,10 +63,45 @@
     }
 
     function registerPrivate(registry, store) {
-        const {createElement: h, useState} = window.React;
+        const {createElement: h, useEffect, useState} = window.React;
+        // Collapse past approval notices to one action per loaded room thread.
+        const byPosts = new WeakMap();
+        const key = p => [p.channel_id, p.root_id, p.user_id, p.props.ghostco_owner].join("/");
+        function latest(postId) {
+            const e = store.getState().entities;
+            const notice = entry(e, postId);
+            if (!notice) return false;
+            const posts = e.posts.posts;
+            if (!byPosts.has(posts)) {
+                const list = new Map();
+                for (const p of Object.values(posts)) {
+                    if (!p?.props?.ghostco_owner || p.edit_at || p.delete_at || p.props.from_webhook) continue;
+                    const previous = list.get(key(p));
+                    if (!previous || p.create_at >= previous.create_at) list.set(key(p), p);
+                }
+                byPosts.set(posts, list);
+            }
+            return byPosts.get(posts).get(key(notice))?.id === postId;
+        }
+        function Attachment({postId}) {
+            const e = store.getState().entities;
+            const p = e.posts.posts[postId];
+            if (p?.props?.ghostco_root && e.channels.channels[p.channel_id]?.type === "D" &&
+                e.users.profiles[p.user_id]?.is_bot) {
+                return h("span", {hidden: true, className: "gc-private-marker"});
+            }
+            return entry(e, postId) ? h(OpenThread, {postId}) : null;
+        }
         function OpenThread({postId}) {
             const [state, setState] = useState("idle");
-            if (!entry(store.getState().entities, postId)) return null;
+            const [visible, setVisible] = useState(() => latest(postId));
+            useEffect(() => {
+                const refresh = () => setVisible(latest(postId));
+                const unsubscribe = store.subscribe(refresh);
+                refresh();
+                return unsubscribe;
+            }, [postId]);
+            if (!visible) return null;
             async function open(event) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -84,7 +119,7 @@
                 state === "unavailable" && h("span", {role: "status"},
                     "受付のDMで案件番号を探し、その投稿の「返信」を開いてください。"));
         }
-        registry.registerPostMessageAttachmentComponent(OpenThread);
+        registry.registerPostMessageAttachmentComponent(Attachment);
     }
 
     function put(parent, tag, text, cls) {

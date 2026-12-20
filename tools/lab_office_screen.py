@@ -238,6 +238,8 @@ async def _private_link(page, mm, targets, path):
     notice = targets[-1][0]
     entry = page.locator(f'[id$="{notice}"] .gc-private-open:visible').last
     await entry.wait_for()
+    if await page.locator("#threadViewerScrollContainer .gc-private-open:visible").count() != 1:
+        raise _Failure("office_repeated_action")
     box = await entry.bounding_box()
     if not box or box["height"] < 44 or box["width"] < 44:
         raise _Failure("office_button_size")
@@ -266,6 +268,12 @@ async def _private_link(page, mm, targets, path):
     await node.wait_for(timeout=14500)
     await node.scroll_into_view_if_needed()
     body = await node.inner_text()
+    layout = await node.evaluate("""element => {
+        const blocks = Array.from(element.querySelectorAll("pre, code"));
+        return [blocks.length, Math.max(0, ...blocks.filter(n => n.clientWidth).map(n => n.scrollWidth-n.clientWidth)),
+            !!element.parentElement.querySelector(".gc-private-marker"), document.documentElement.scrollWidth-innerWidth];
+    }""")
+    print(f"Review layout {path.stem}: {layout}", flush=True)
     if (
         "合格" not in body
         or "!adopt " not in body
@@ -278,6 +286,8 @@ async def _private_link(page, mm, targets, path):
     ):
         raise _Failure("office_private_target")
     await node.screenshot(path=path.with_stem(path.stem + "-review"), scale="device", timeout=7500)
+    if not layout[2] or max(layout[1], layout[3]) > 2:
+        raise _Failure("office_review_wrap")
     print(f"PASS {path.stem} exact DM reply from room, private diff visible", flush=True)
 
 
@@ -340,7 +350,13 @@ async def _view(page, mm, targets, path, metrics):
             "Promise.all(document.getAnimations().filter(a => a.effect.getTiming().iterations < Infinity).map(a => a.finished.catch(() => {})))"
         )
         if path.stem == "office-guest":
-            await rhs.get_by_text("未反映", exact=False).first.wait_for()
+            guest_post = (
+                page.locator(f'#threadViewerScrollContainer [id$="{targets[-1][0]}"]')
+                .filter(has_text="未反映")
+                .last
+            )
+            await guest_post.wait_for(state="visible", timeout=7000)
+            await guest_post.scroll_into_view_if_needed()
             if (
                 await page.locator(".gc-private-open").count()
                 or not await page.locator("#ghostco-guide").count()

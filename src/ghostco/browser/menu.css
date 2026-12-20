@@ -1,3 +1,12 @@
+/* Scope long line wrapping to the bot's private reports. Preserve the source. */
+.post-message__text:has(~ .gc-private-marker) :is(pre, code, pre *, code *),
+.post:has(.gc-private-marker) :is(pre, code, pre *, code *) {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
 button.gc-private-open {
     min-height: 44px; padding: 6px 14px; margin: 5px 0; border-radius: 10px;
     background: var(--button-bg, #2255aa); color: var(--button-color, white);
