@@ -861,6 +861,11 @@ class Router:
                 # A normal question has neither an execution report nor a progress post.
                 await self.transport.send(*target, text, report=report)
                 return True
+            elif kind == "models" and len(text) <= 600 and not _DOCUMENT.search(text):
+                await self.transport.send(*target, text, origin=origin, kind=kind)
+                return True
+            elif kind == "models":
+                kind = "details"
             elif kind == "received":
                 text = (
                     f"案件 {_ticket(scope)} を受け付けました。進み具合は !status で確認できます。"
@@ -1134,7 +1139,13 @@ class Router:
             return await self.reply(
                 target,
                 answer,
-                kind="usage" if verb == "!usage" and answer.startswith("モデル呼び出し") else "",
+                kind=(
+                    "models"
+                    if verb == "!models"
+                    else "usage"
+                    if verb == "!usage" and answer.startswith("モデル呼び出し")
+                    else ""
+                ),
             )
         review_command = verb in {
             "!review",
