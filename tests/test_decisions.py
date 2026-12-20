@@ -7,9 +7,9 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
+from test_office_router import fixture
 from test_team import ROSTER
 
-import ghostco
 from ghostco import decisions
 from ghostco.ledger import Ledger, Scope
 from ghostco.review import review
@@ -26,7 +26,7 @@ class DecisionTests(unittest.TestCase):
         self.ledger = Ledger(self.home / "data/ledger.sqlite3")
         self.scope = Scope("site", "owner", "dm", "root")
         self.args = self.ledger, self.home, self.scope
-        self.repo = Path(ghostco.__file__).resolve().parents[2]
+        self.repo, _, _ = fixture(self.home)
         self.start("one")
 
     def start(self, post):
