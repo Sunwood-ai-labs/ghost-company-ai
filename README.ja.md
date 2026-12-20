@@ -12,7 +12,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 
 専用 Bot が1つあれば、本人 DM だけで使い始められます。社員ごとに Bot を用意すれば、3人がそれぞれの名前とアイコンで同じスレッドに進捗を返します。
 
-**v0.1.13**　[変更点](docs/releases/v0.1.13.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [5人の使い方を検討](docs/usability.md)
+**v0.2.0**　[変更点](docs/releases/v0.2.0.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [5人の使い方を検討](docs/usability.md)
 
 <p align="center">
   <a href="assets/screens/ja/room.png"><img src="assets/screens/ja/room.png" alt="パステルの開発室。社長のログイン待機時間の依頼と、右側に並ぶ6件の返信"></a>
@@ -90,7 +90,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone --branch v0.1.13 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.2.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -104,7 +104,7 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone --branch v0.1.13 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.2.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -214,7 +214,7 @@ PC は検索欄の隣の「会社」、スマホ幅は上部の Ghost から[組
 
 ## Mattermost の検索欄から依頼と案件を開く
 
-管理者が [Web 用プラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.13/ghost-company-v0.1.13.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
+管理者が [Web 用プラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.2.0/ghost-company-v0.2.0.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
 
 - 「依頼」で全員か1人を選ぶと、書きかけの下書きの先頭に宛先が入ります。内容を確認して自分で送信してください。
 - 「案件」はこの部屋で読み込んだ最新30スレッドまでを表示します。通知時刻を確認し、[部屋の返信や本人の DM へ移動](docs/chat-design.md)できます。
@@ -318,7 +318,7 @@ ghostco agent about --identity shiori
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.1.13
+python -m tools.check_docs --tag v0.2.0
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools

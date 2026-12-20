@@ -2,6 +2,14 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.2.0 の単独担当と再起動
+
+[公開ノート](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.2.0)末尾の Ubuntu integration tests が同一版の全ジョブです。[受入条件との対応](acceptance-map.md)と[試験手順](solo-lab.md)から個別のテストに移れます。以下は開発時の再現記録です。
+
+- [通信](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50610697373/job/156166173135)で HTTP 401 を確認し、再起動後の `!status` に完了と配送失敗が残り、ファイルの追記は1回でした。拒否した5経路のジョブ・実行・返信は0件です。
+- [移行](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50610467590/job/156165463036)では旧版 v0.1.0 から移行・復元した両方で、既存2件の重複と旧承認を拒否し、新規投稿を受け付けました。
+- [会社メニュー](clients.md)では390px幅でキーボード操作とフォーカス復帰を確認しました。OS 通知は未評価です。
+
 ## v0.1.13 の本人用ツールと実行記録
 
 | 対象 | 実際に確かめたこと | 試験条件 |
