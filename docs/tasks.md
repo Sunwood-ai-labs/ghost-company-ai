@@ -24,7 +24,7 @@
 | [#29](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/29) | WHEEL | 運用 | v0.1.10 | 確認済み | 配布物と追跡ファイルをバイト単位で比較し破損と混入を検出する | [資料](../tools/check_wheel.py) |
 | [#31](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/31) | TOUCH | 検証担当 | v0.1.12 | 確認済み | 使い捨て環境で依頼と2回の承認を画面から送りDMで差分とQA結果を確認する | [資料](../docs/guides/v0.1.12.md) |
 | [#32](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/32) | SCENARIOS | 検証担当 | v0.1.12 | 確認済み | 固定20課題で結果・宛先と実行回数を照合する。利用者調査には加算しない | [資料](../docs/self-checks.md) |
-| [#33](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/33) | RUNNERS | 運用 | v0.1.12 | 進行中 | Node 24対応のActionsで検査と配布を確認しサインイン不要の課題別結果を公開する | [資料](../docs/controlled-results.md) |
+| [#33](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/33) | RUNNERS | 運用 | v0.1.12 | 確認済み | Node 24対応のActionsで検査しサインイン不要の課題別結果を幅320・390・1280pxで確認する | [資料](../docs/controlled-results.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | SOLO | 任意調査 | 未定 | 保留 | 原資料の単独担当の評価条件はAT-01〜16 全件と本人試行20件中17件以上の成功 | [資料](../docs/acceptance.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | CORE | 実行基盤 | v0.2.0 | 一部 | 停止・再起動・承認競合を実運用条件で再現し二重実行を防ぐ | [資料](../docs/verification.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | DM | 通信 | v0.2.0 | 一部 | 本人アカウントの元スレッドで依頼と承認を完結できる | [資料](../docs/office.md) |
