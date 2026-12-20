@@ -109,5 +109,12 @@
       "assets/screens/v0.3.1/mobile-en-runtimes.png": "183b468ee42788eb8ecbd668703146c0825f11f687a2d7f9f231514b65558f3a",
       "assets/screens/v0.3.1/mobile-runtimes.png": "e6af24a5cdb124ab14705519065ae91f3637f806f08ae195d91b806757edbf27"
     }
+  },
+  "v0.3.2": {
+    "run": 50625824607,
+    "images": {
+      "assets/screens/v0.3.2/ld-01-desk.png": "186d02be624c60ed4e935a76256b8534b796bc66f95eb5c5b4b4545f45ddb268",
+      "assets/screens/v0.3.2/ax-03-invalid.png": "1dbdaf9a65e54bb2f64ffffedb7796350d5812a886a6230f9bcab7255be32a4f"
+    }
   }
 }

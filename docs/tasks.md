@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **53 / 63**　`████████▍· 84.1%`
+確認済み **54 / 63**　`████████▌· 85.7%`
 
 登録64件のうち対象外1件を除き、46件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 2 ・ 進行中 4 ・ 計画 2 ・ 保留 2
+一部 2 ・ 進行中 3 ・ 計画 2 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -26,7 +26,7 @@
 | v0.2.0 | 4 / 4 | `██████████ 100%` |
 | v0.3.0 | 2 / 2 | `██████████ 100%` |
 | v0.3.1 | 1 / 2 | `█████····· 50%` |
-| v0.3.2 | 15 / 16 | `█████████▍ 93.8%` |
+| v0.3.2 | 16 / 16 | `██████████ 100%` |
 | v0.4.0 | 1 / 6 | `█▋········ 16.7%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
@@ -91,7 +91,7 @@
 | [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX01 | キーボード利用者 | v0.3.2 | 確認済み | AX-01　キーボードで会社メニューを閉じ元の位置にフォーカスを戻す | [資料](../docs/journey-results.md) |
 | [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX02 | キーボード利用者 | v0.3.2 | 確認済み | AX-02　拡大状態で言語と配色を切り替えて元に戻す | [資料](../docs/journey-results.md) |
 | [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX03 | キーボード利用者 | v0.3.2 | 確認済み | AX-03　図と原文をキーだけで往復し描画できない図の原文も読む | [資料](../docs/journey-results.md) |
-| [#46](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/46) | UXFIX | Web | v0.3.2 | 進行中 | 使いづらい箇所を修正し同じ条件で15件を再試験して画面と結果を公開する | [資料](../docs/journey-results.md) |
+| [#46](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/46) | UXFIX | Web | v0.3.2 | 確認済み | 使いづらい箇所を修正し同じ条件で15件を再試験して画面と結果を公開する | [資料](../docs/journey-results.md) |
 | [#50](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50) | DRIVE | ストレージ | v0.4.0 | 確認済み | 同じ部屋の別人が資料を改訂する。再起動後の旧版と退室後の拒否を確認する | [資料](../docs/journey-results.md) |
 | [#50](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50) | DRIVEUI | Web | v0.4.0 | 進行中 | PCとスマホ幅のMattermostから案件別に探し、開き、保存し、版をたどる | [資料](../docs/roadmap.md) |
 | [#51](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/51) | PROPOSAL | 実行基盤 | v0.4.0 | 進行中 | 本人用の提出版から実行前の原文を開き、確認時と同じ版だけを実行する | [資料](../docs/roadmap.md) |

@@ -327,7 +327,10 @@ function mountWorkspace(registry, store, openGuide, logo) {
             const options = {content, put, make, show, items, c, team:team.map(displayName), portrait, canDraft:writable(),
                 ownerCase, openOwner,
                 inThread, insert, project, guide:showGuide, work, fail, entities, current:scope, lang:work.lang};
-            if (which === "drive") openDrive(options,selection);
+            if (lookup && refreshed === undefined) {
+                const busy = put(content, "p", tr("この部屋の案件を確認しています…","Checking recent cases in this room…"), "gc-note");
+                busy.setAttribute("role", "status");
+            } else if (which === "drive") openDrive(options,selection);
             else if (which === "calendar" || which === "schedule") openPlanner(options, which);
             else {
                 const pages = companyPages(options);
