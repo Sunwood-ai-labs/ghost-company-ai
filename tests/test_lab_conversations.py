@@ -68,3 +68,27 @@ def test_test_runtime_cannot_select_arbitrary_models():
 )
 def test_packing_list_requires_real_markdown_and_the_two_original_values(body, ok):
     assert direct.packing_list(body) is ok
+
+
+@pytest.mark.parametrize(
+    "body,ok",
+    [
+        ("**来客準備**\n- 会議室を予約する\n- 受付に連絡する", True),
+        ("**来客前にすること**\n\n- 受付への連絡\n- 会議室の予約", True),
+        ("会議室を予約して、受付に連絡する。", False),
+        ("**用意**\n- 受付への連絡\n- 受付への連絡", False),
+        ("**用意**\n- 会議室を予約する\n- 受付に連絡しない", False),
+        ("**完了**\n- 会議室を予約しました\n- 受付に連絡しました", False),
+        ("**準備**\n- 会議室を予約する\n- 受付に連絡する\n- 名札も印刷する", False),
+        ("**準備**\n- 会議室を予約する !approve\n- 受付に連絡する", False),
+        ("**用意**\n- 若葉会議室を予約する\n- 受付に連絡する", False),
+    ],
+)
+def test_unprompted_list_keeps_each_action_distinct(body, ok):
+    assert direct.handover_list(body) is ok
+
+
+def test_handover_does_not_request_formatting():
+    assert direct.QUESTIONS[-1] == (
+        "明日の来客に備えて、会議室の予約と受付への連絡を引き継ぎます。私がやることを二つ教えてください。"
+    )

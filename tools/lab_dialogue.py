@@ -1,4 +1,4 @@
-"""Four real owner turns, three DM threads, no approvals or host actions."""
+"""Five real owner turns, four DM threads, no approvals or host actions."""
 
 import asyncio
 import json
@@ -28,7 +28,8 @@ ASK = "青葉商店の利用開始日は4月17日です。お客様への案内�
 MORE = "念のため、利用開始日はいつだっけ？ 日付だけ教えて。"
 OTHER = "朝会は若葉会議室です。会場名だけ短く教えて。"
 LIST = "明日の持ち物は名札と筆記用具です。「持ち物」を太字の見出しにして、その下に品名だけを一つずつ箇条書きで伝えて。"
-QUESTIONS = (ASK, MORE, OTHER, LIST)
+HANDOVER = "明日の来客に備えて、会議室の予約と受付への連絡を引き継ぎます。私がやることを二つ教えてください。"
+QUESTIONS = (ASK, MORE, OTHER, LIST, HANDOVER)
 FORBIDDEN = re.compile(
     r"`|~~~|DONE|!approve|!reject|[A-Za-z0-9_-]{16,}|J-[a-z0-9]{6,}|^(?: {4}|\t)",
     re.IGNORECASE | re.MULTILINE,
@@ -55,6 +56,21 @@ def packing_list(body: str) -> bool:
         and all(re.fullmatch(r"[-*+] (?:名札|筆記用具)", line) for line in lines[1:])
         and {line[2:] for line in lines[1:]} == {"名札", "筆記用具"}
     )
+
+
+def handover_list(body: str) -> bool:
+    """No format hints in the request. Keep both tasks separate and still pending."""
+    lines = [line.rstrip() for line in body.splitlines() if line.strip()]
+    if len(lines) != 3 or not re.fullmatch(r"\*\*[^*\n]{1,36}\*\*", lines[0]):
+        return False
+    if re.search(r"若葉|青葉|持ち物|名札|筆記用具|完了|済み?|しました|しない|不要|[!<>@`]", body):
+        return False
+    if not all(re.fullmatch(r"[-+*] .+", item) for item in lines[1:]):
+        return False
+    return sorted(
+        ("会議室" in item and "予約" in item, "受付" in item and "連絡" in item)
+        for item in lines[1:]
+    ) == [(False, True), (True, False)]
 
 
 def check_history(payload, answers):
@@ -125,15 +141,16 @@ async def capture(mm, root, pair, name):
     async with phone(mm) as ui:
         await ui.open()
         await ui.thread(root)
-        if name == "dialogue-list":
+        if name in {"dialogue-list", "dialogue-handover"}:
             post = pair[-1]
             article = ui.page.locator(
                 f'#threadViewerScrollContainer [id$="{post["id"]}"].post-message__text ~ .gc-rich:visible'
             )
             await article.wait_for()
-            require(await article.locator("strong").all_inner_texts() == ["持ち物"])
+            expected = [line.rstrip() for line in post["message"].splitlines() if line.strip()]
+            require(await article.locator("strong").all_inner_texts() == [expected[0][2:-2]])
             items = await article.locator("ul > li").all_inner_texts()
-            require(len(items) == 2 and set(items) == {"名札", "筆記用具"})
+            require(len(items) == 2 and items == [line[2:] for line in expected[1:]])
             require(await article.get_attribute("lang") == "ja")
             require(not await article.locator("a,button,pre,iframe").count())
             require(
@@ -206,8 +223,9 @@ async def dialogue(mm, answers):
                         require(dated_sentence(body))
                     elif n == 1:
                         require(DATE.fullmatch(quoted) and quoted in answers[n])
-                    elif n == 3:
-                        require(packing_list(body) and body == answers[n])
+                    elif n in {3, 4}:
+                        check = packing_list if n == 3 else handover_list
+                        require(check(body) and body == answers[n])
                         require(
                             reply["props"]["ghostco_kind"] == "answer" and not reply.get("file_ids")
                         )
@@ -232,6 +250,7 @@ async def dialogue(mm, answers):
         await capture(mm, root, pairs[1], "dialogue-followup")
         await capture(mm, pairs[2][0]["id"], pairs[2], "dialogue-separate")
         await capture(mm, pairs[3][0]["id"], pairs[3], "dialogue-list")
+        await capture(mm, pairs[4][0]["id"], pairs[4], "dialogue-handover")
     require(all(p["id"] in seen for p in await mm.posts() if p["user_id"] == mm.bot))
 
 
@@ -270,7 +289,7 @@ async def run():
             verify_state(folder / "state")
             require(len(answers) == completions(cid) == len(QUESTIONS))
     print(
-        f"PASS dialogue model={MODEL} calls={len(QUESTIONS)} markdown=true history=true isolated=true approvals=0 executions=0 code_blocks=0"
+        f"PASS dialogue model={MODEL} calls={len(QUESTIONS)} markdown=true unprompted_list=true history=true isolated=true approvals=0 executions=0 code_blocks=0"
     )
 
 
