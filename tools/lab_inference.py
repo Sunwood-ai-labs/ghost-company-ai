@@ -18,6 +18,7 @@ from pathlib import Path
 import httpx
 
 from ghostco.host import IMAGE
+from ghostco.mattermost import format_message
 from tools.acceptance import exercise
 from tools.lab_mattermost import Lab, docker, lab, local_site
 from tools.lab_observe import observe_conversation, observe_directory
@@ -126,7 +127,8 @@ async def consult_and_meter(mm: Lab, ledger: Path) -> None:
         raise Failure("missing owner DM report")
 
     result = await reply("DONE　", 105)
-    if result.count("出力参照=") != 3 or result.count("モデル=" + MODEL) != 3:
+    label = format_message("モデル=" + MODEL).splitlines()[1]
+    if result.count("出力参照=") != 3 or result.count(label) != 3:
         raise Failure("missing role opinions")
     await mm.post("!usage", root=root)
     report = await reply("モデル呼び出し", 12)
@@ -146,7 +148,12 @@ async def consult_and_meter(mm: Lab, ledger: Path) -> None:
     if {r[0] for r in rows[-3:]} != {"research", "dev", "qa"} or "合計3回" not in report:
         raise Failure("incorrect role count")
     for role, _, _, a, b in rows[-3:]:
-        if f"{role} 1回（成功1" not in report or f"入力{a} token / 出力{b} token" not in report:
+        block = (
+            re.escape(f"{role} 1回（成功1")
+            + r"[^\n]*\n"
+            + re.escape(f"実測（API報告） 入力{a} token / 出力{b} token")
+        )
+        if not re.search(block, report):
             raise Failure("owner DM usage mismatch")
     if report.count("推定費用 1回分不明") != 3:
         raise Failure("unknown price was not preserved")
