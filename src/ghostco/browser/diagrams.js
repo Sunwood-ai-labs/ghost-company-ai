@@ -1,0 +1,87 @@
+// Keep application-side decisions separate from the untrusted diagram language.
+function prepareDiagram(language, code) {
+    if (typeof code !== "string" || !code.trim() || code.length > 8192) throw Error();
+    const source = language === "sysml" ? sysmlToMermaid(code) : code;
+    if (!["mermaid", "sysml"].includes(language) || source.length > 8192 ||
+        !/^\s*(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|pie|requirementDiagram)\b/.test(source) ||
+        /(?:%%\s*\{|@|`|<\s*[a-z!/]|(?:https?|javascript|data|file|blob)\s*:|\/\/|\b(?:click|href|link|links|style|classDef|linkStyle|callback|url|icon|image|img|cssClass)\b)/i.test(source) ||
+        source.split(/[\n;]/).length > 180 || /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(source)) throw Error();
+    return source;
+}
+
+function reportForPost(e, post) {
+    const uid = e.users.currentUserId;
+    const dm = e.channels.channels[post?.channel_id];
+    const content = post?.props?.ghostco_report;
+    if (!post || !post.root_id || post.type || post.edit_at || post.delete_at || post.props?.from_webhook ||
+        typeof content !== "string" || !content.trim() || content.length > 3000 ||
+        !e.users.profiles[post.user_id]?.is_bot || post.props.ghostco_reader !== uid ||
+        dm?.type !== "D" || dm.delete_at || dm.name !== [uid,post.user_id].sort().join("__")) return null;
+    const escaped = content.replaceAll("`", "｀").replaceAll("@", "＠").replaceAll(":", "：").replace(/\bwww\./gi, "www．");
+    const header = /^```\nDONE　J-[a-f0-9]{32}\nDev　/.exec(post.message);
+    if (!header || post.message !== header[0] + escaped + "\n```" || /!(?:approve|reject)\b/i.test(content)) return null;
+    return content;
+}
+
+function registerRich(registry, store, frameText) {
+    const {createElement:h, useRef, useState, useEffect} = window.React;
+    let srcDoc;
+    function Figure({language, code, resize}) {
+        const frame = useRef(null);
+        const [original, showText] = useState(false);
+        const [bad, fail] = useState(false);
+        const [height, setHeight] = useState(140);
+        const [loaded, ready] = useState(false);
+        let input;
+        try { input = prepareDiagram(language, code); } catch { input = ""; }
+        const raw = bad || !input;
+        // Don't send a post via an attribute, URL or HTML fragment.
+        useEffect(() => {
+            if (!input || raw) return;
+            let sent = false;
+            const timer = setTimeout(() => fail(true), 14000);
+            function receive(e) {
+                if (!frame.current || e.source !== frame.current.contentWindow || e.origin !== "null") return;
+                if (!sent && e.data?.type === "gc-ready") {
+                    sent = true;
+                    e.source.postMessage(input, "*");
+                } else if (sent && e.data?.type === "gc-drawn" && Number.isFinite(e.data.height)) {
+                    clearTimeout(timer);
+                    setHeight(Math.min(475, Math.max(90, Math.round(e.data.height))));
+                } else if (sent && e.data?.type === "gc-invalid") fail(true);
+            }
+            window.addEventListener("message", receive);
+            ready(true);
+            return () => { window.removeEventListener("message", receive); clearTimeout(timer); };
+        }, [input, raw]);
+        useEffect(() => { if (typeof resize === "function") resize(); }, [height, original, raw]);
+        const title = language === "sysml" ? "SysML v2 · 部品と接続" : "Mermaid";
+        if (loaded && !srcDoc) srcDoc = new TextDecoder().decode(Uint8Array.from(atob(frameText), c => c.charCodeAt(0)));
+        return h("figure", {className:"gc-figure", "data-language":language},
+            h("figcaption", null, title, !raw && h("button", {type:"button",
+                onClick: e => { e.stopPropagation(); showText(!original); }}, original ? "図を表示" : "原文を表示")),
+            raw && h("p", {role:"status"}, "この図を表示できません。対応する構文を確認してください。"),
+            (raw || original) && h("pre", null, h("code", null, code)),
+            !raw && loaded && h("iframe", {sandbox:"allow-scripts", srcDoc, title, ref:frame,
+                referrerPolicy:"no-referrer", hidden:original, style:{height:height+"px"}}));
+    }
+    function RichPost({postId, onHeightChange}) {
+        const e = store.getState().entities;
+        const p = e.posts.posts[postId];
+        if (!p || p.type || p.edit_at || p.delete_at || p.props?.from_webhook || typeof p.message !== "string") return null;
+        const answer = reportForPost(e, p);
+        if (!answer && (!e.users.profiles[p.user_id] || e.users.profiles[p.user_id].is_bot ||
+            !/^```(?:mermaid|sysml)\r?$/m.test(p.message) || /!(?:approve|reject)\b/i.test(p.message))) return null;
+        const text = answer || p.message;
+        let figures = 0;
+        const blocks = renderRichText(h, text, (language, code, key) => {
+            figures++;
+            return h(Figure, {key, language, code, resize:onHeightChange});
+        });
+        if (!answer && !figures || blocks.length === 1 && typeof blocks[0] === "string") return null;
+        return h("article", {className:"gc-rich",lang:"ja"},
+            answer && h("div", {className:"gc-report-label"}, p.message.split("\n")[1] + "　Dev"),
+            ...blocks);
+    }
+    registry.registerPostMessageAttachmentComponent(RichPost);
+}

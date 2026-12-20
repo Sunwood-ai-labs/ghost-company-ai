@@ -2,6 +2,7 @@
 
 import base64
 import gzip
+import hashlib
 import io
 import json
 import tarfile
@@ -10,6 +11,33 @@ from importlib.resources import files
 from pathlib import Path
 
 ID = "ai.sunwood.ghost-company"
+
+
+def diagram_frame() -> bytes:
+    """Authorize only the two bundled scripts. User text arrives over postMessage."""
+    root = files("ghostco.browser")
+    library = gzip.decompress(root.joinpath("vendor/mermaid.min.js.gz").read_bytes())
+    runner = root.joinpath("diagram-frame.js").read_text("utf-8").encode()
+    scripts = (library, runner)
+    if any(b"</script" in part.lower() or b"<!--" in part for part in scripts):
+        raise ValueError("Unexpected script boundary in the diagram bundle")
+    hashes = " ".join(
+        "'sha256-" + base64.b64encode(hashlib.sha256(s).digest()).decode() + "'" for s in scripts
+    )
+    policy = (
+        f"default-src 'none'; script-src {hashes}; style-src 'unsafe-inline'; "
+        "connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+    )
+    head = (
+        '<!doctype html><html lang="ja"><meta charset="utf-8">'
+        f'<meta http-equiv="Content-Security-Policy" content="{policy}">'
+        "<style>body{margin:4px;text-align:center}svg{vertical-align:middle}</style><body>"
+    )
+    return (
+        head.encode()
+        + b"".join(b"<script>" + part + b"</script>" for part in scripts)
+        + b"</body></html>"
+    )
 
 
 def bundle() -> bytes:
@@ -21,6 +49,10 @@ def bundle() -> bytes:
     workspace = root.joinpath("workspace.js").read_text("utf-8")
     menu = root.joinpath("menu.css").read_text("utf-8")
     skin = root.joinpath("workspace.css").read_text("utf-8")
+    rich = "\n".join(
+        root.joinpath(name).read_text("utf-8") for name in ("rich.js", "sysml.js", "diagrams.js")
+    )
+    skin += "\n" + root.joinpath("diagrams.css").read_text("utf-8")
     logo = base64.b64encode(root.joinpath("ghost-company.svg").read_bytes()).decode("ascii")
     source = (
         js.replace("__GHOST_ID__", json.dumps(ID))
@@ -30,6 +62,8 @@ def bundle() -> bytes:
         )
         .replace("__GHOST_MENU__", json.dumps(menu + "\n" + skin))
         .replace("__GHOST_WORKSPACE__", workspace)
+        .replace("__GHOST_RICH__", rich)
+        .replace("__GHOST_FRAME__", json.dumps(base64.b64encode(diagram_frame()).decode()))
         .replace("__GHOST_LOGO__", json.dumps("data:image/svg+xml;base64," + logo))
     )
     manifest = {

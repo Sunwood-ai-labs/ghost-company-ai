@@ -138,11 +138,13 @@
         return el;
     }
 
+    __GHOST_RICH__
     __GHOST_WORKSPACE__
 
     window.registerPlugin(pluginId, {
         initialize(registry, store) {
             registerPrivate(registry, store);
+            registerRich(registry, store, __GHOST_FRAME__);
             const background = put(document.head, "style", wallpaper);
             background.id = "ghostco-wallpaper";
             const css = put(document.head, "style", sheet);

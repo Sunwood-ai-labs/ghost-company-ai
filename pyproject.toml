@@ -30,4 +30,6 @@ ghostco = "ghostco.cli:main"
 nekoshift = "ghostco.cli:main"
 
 [tool.setuptools.package-data]
-"ghostco.browser" = ["panel.css", "theme.css", "plugin.js", "menu.css", "workspace.js", "workspace.css", "ghost-company.svg", "ghost-office.png"]
+"ghostco.browser" = ["panel.css", "theme.css", "plugin.js", "menu.css", "workspace.js", "workspace.css", "ghost-company.svg", "ghost-office.png",
+    "rich.js", "sysml.js", "diagrams.js", "diagram-frame.js", "diagrams.css",
+    "vendor/mermaid.min.js.gz", "vendor/MERMAID-LICENSE.txt"]
