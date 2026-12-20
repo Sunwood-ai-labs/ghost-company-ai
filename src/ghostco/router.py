@@ -22,7 +22,7 @@ from .model import Model, ModelError, NextStep, Proposal, exact_source
 from .names import DEFAULT_NAMES, Names
 from .office import LABEL, Office, command, help_text, targeted
 from .speakers import Speakers
-from .team import RosterError, progress
+from .team import Roster, RosterError, progress
 
 HELP = """新規 DM に依頼を書き、返信で追記できます。
 !approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
@@ -882,7 +882,10 @@ class Router:
         if not browser_job and text.startswith(("@", "＠")):
             handles = self.speakers.aliases if self.speakers else {}
             request = command(
-                text, getattr(self.transport, "bot_name", ""), {**self.names.aliases, **handles}
+                text,
+                getattr(self.transport, "bot_name", ""),
+                {**self.names.aliases, **handles},
+                single_target=True,
             )
             if (
                 not request
@@ -890,8 +893,28 @@ class Router:
                 or (not self.team and request[0] != "team")
             ):
                 if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
-                    await self.reply(scope, self.names.members(single=not self.team))
+                    hint = (
+                        "1人を指名するか、チームで進める場合は「＠全員」と入力してください。"
+                        if self.team
+                        else "開発担当を1人指名するか、名前を付けずに依頼してください。"
+                    )
+                    await self.reply(
+                        scope,
+                        "担当を確認できず、作業は開始していません。\n"
+                        + hint
+                        + "\n\n"
+                        + self.names.members(single=not self.team),
+                    )
                 return
+            if self.team:
+                # Reject bad assignments before receive() allocates a job. The
+                # workflow still checks the live file when each role starts.
+                try:
+                    Roster.load(self.team[0])
+                except RosterError as error:
+                    if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                        await self.reply(scope, f"作業は開始していません。{error}")
+                    return
             direct_role, text = request
         return await self.accept(
             scope, post, text, conversation or Conversation(), direct_role=direct_role

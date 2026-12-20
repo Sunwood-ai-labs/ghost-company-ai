@@ -95,5 +95,12 @@
   },
   "v0.2.0": {
     "no_ui": "Only the verification tools, disposable test workflows and documentation changed. The Mattermost interface is unchanged."
+  },
+  "v0.3.0": {
+    "run": 50611774250,
+    "images": {
+      "assets/screens/v0.3.0/assignment.png": "0bdd0428ef0bc6efc39fc1997f8d02ee53911e524a24b71e4b815c01b63e3ea3",
+      "assets/screens/v0.3.0/adoption.png": "a534a695dcfceeb9988ab4ec4a006b87d3fb3749ed43b939ef7a071cbdcee372"
+    }
   }
 }

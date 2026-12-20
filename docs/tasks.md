@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **35 / 39**　`████████▉· 89.7%`
+確認済み **36 / 56**　`██████▍··· 64.3%`
 
-登録40件のうち対象外1件を除き、35件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録57件のうち対象外1件を除き、42件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 1 ・ 進行中 1 ・ 保留 2
+一部 1 ・ 計画 17 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -24,7 +24,9 @@
 | v0.1.12 | 3 / 3 | `██████████ 100%` |
 | v0.1.13 | 10 / 10 | `██████████ 100%` |
 | v0.2.0 | 4 / 4 | `██████████ 100%` |
-| v0.3.0 | 1 / 2 | `█████····· 50%` |
+| v0.3.0 | 2 / 2 | `██████████ 100%` |
+| v0.3.1 | 0 / 1 | `·········· 0%` |
+| v0.3.2 | 0 / 16 | `·········· 0%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -51,7 +53,7 @@
 | [#32](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/32) | SCENARIOS | 検証担当 | v0.1.12 | 確認済み | 固定20課題で結果・宛先と実行回数を照合する。利用者調査には加算しない | [資料](../docs/self-checks.md) |
 | [#33](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/33) | RUNNERS | 運用 | v0.1.12 | 確認済み | Node 24対応のActionsで検査しサインイン不要の課題別結果を幅320・390・1280pxで確認する | [資料](../docs/controlled-results.md) |
 | [#37](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/37) | SOLOLAB | 実行基盤 | v0.2.0 | 確認済み | 同一版で単独構成の承認・再配送・停止・移行とアカウント分離を検査する | [資料](../docs/solo-lab.md) |
-| [#38](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/38) | CREWLAB | 実行基盤 | v0.3.0 | 進行中 | 単独構成を再検査し誤配送・担当間の情報混入・予算超過・未承認実行を拒否する | [資料](../docs/acceptance-map.md) |
+| [#38](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/38) | CREWLAB | 実行基盤 | v0.3.0 | 確認済み | 単独構成を再検査し誤配送・担当間の情報混入・予算超過・未承認実行を拒否する | [資料](../docs/acceptance-map.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | SOLO | 任意調査 | 未定 | 保留 | 原資料の単独担当の評価条件はAT-01〜16 全件と本人試行20件中17件以上の成功 | [資料](../docs/acceptance.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | CORE | 実行基盤 | v0.2.0 | 確認済み | 停止・再起動・承認競合を実運用条件で再現し二重実行を防ぐ | [資料](../docs/runtime-recovery.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | DM | 通信 | v0.2.0 | 確認済み | 本人アカウントの元スレッドで依頼と承認を完結できる | [資料](../docs/verification.md) |
@@ -71,6 +73,23 @@
 | [#18](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/18) | MIGRATE | 移行担当 | v0.1.13 | 確認済み | 旧版の形式を特定できた範囲で移行と復元を検証し古い許可を復活させない | [資料](../docs/upgrade-lab.md) |
 | [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | CLIENT | Web | 未定 | 一部 | 未対応画面を分類しスマホ実機の操作と通知を確認する | [資料](../docs/clients.md) |
 | [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | SCOPE | 設計 | 対象外 | 対象外 | 権限の迂回や任意端末の操作など採用しない機能を明記する | [資料](../docs/clients.md) |
+| [#40](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/40) | MODELS | 開発環境 | v0.3.1 | 計画 | GLMとOpenCodeの無料モデルを登録し応答元と利用区分を確認する | [資料](../docs/roadmap.md) |
+| [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE01 | 社長 | v0.3.2 | 計画 | CE-01　通勤中に開発を指名し本人DMで開発と検査を1回ずつ許可する | [資料](../docs/personas/ceo.md) |
+| [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE02 | 社長 | v0.3.2 | 計画 | CE-02　2人宛ての曖昧な依頼を調査だけに絞り余計な作業を防ぐ | [資料](../docs/personas/ceo.md) |
+| [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE03 | 社長 | v0.3.2 | 計画 | CE-03　別案件への誤承認から正しい会話に戻り二重実行を防ぐ | [資料](../docs/personas/ceo.md) |
+| [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42) | NE01 | 新入社員 | v0.3.2 | 計画 | NE-01　品質担当を探し現在のGit基準版で検査できる範囲を説明する | [資料](../docs/personas/newcomer.md) |
+| [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42) | NE02 | 新入社員 | v0.3.2 | 計画 | NE-02　閉じたスレッドから最新の進捗を見つけ元の案件へ戻る | [資料](../docs/personas/newcomer.md) |
+| [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42) | NE03 | 新入社員 | v0.3.2 | 計画 | NE-03　同席者が読める内容と依頼主だけが許可できる操作を見分ける | [資料](../docs/personas/newcomer.md) |
+| [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD01 | 開発責任者 | v0.3.2 | 計画 | LD-01　似た2案件から先に頼んだ修正を特定し正しいDMを開く | [資料](../docs/personas/lead.md) |
+| [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD02 | 開発責任者 | v0.3.2 | 計画 | LD-02　再提出版の差分の2ページ目まで読み検査外の変更を見つける | [資料](../docs/personas/lead.md) |
+| [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD03 | 開発責任者 | v0.3.2 | 計画 | LD-03　他案件と旧版を拒否し採用した版だけを別の作業先に展開する | [資料](../docs/personas/lead.md) |
+| [#44](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/44) | OP01 | 運用担当 | v0.3.2 | 計画 | OP-01　日付をまたぐ予定を取り消して重複なく復元する | [資料](../docs/personas/ops.md) |
+| [#44](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/44) | OP02 | 運用担当 | v0.3.2 | 計画 | OP-02　元の部屋の下書きを保ち別室で予定から送信前の依頼を用意する | [資料](../docs/personas/ops.md) |
+| [#44](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/44) | OP03 | 運用担当 | v0.3.2 | 計画 | OP-03　共有手順を探し同じPCで撤回後に旧会話と新規会話の読み取りを拒否する | [資料](../docs/personas/ops.md) |
+| [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX01 | キーボード利用者 | v0.3.2 | 計画 | AX-01　キーボードで会社メニューを閉じ元の位置にフォーカスを戻す | [資料](../docs/personas/access.md) |
+| [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX02 | キーボード利用者 | v0.3.2 | 計画 | AX-02　拡大状態で言語と配色を切り替えて元に戻す | [資料](../docs/personas/access.md) |
+| [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX03 | キーボード利用者 | v0.3.2 | 計画 | AX-03　図と原文をキーだけで往復し描画できない図の原文も読む | [資料](../docs/personas/access.md) |
+| [#46](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/46) | UXFIX | Web | v0.3.2 | 計画 | 使いづらい箇所を修正し同じ条件で15件を再試験して画面と結果を公開する | [資料](../docs/roadmap.md) |
 
 ## 比較元からたどる
 

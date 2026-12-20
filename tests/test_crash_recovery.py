@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,7 +12,7 @@ import unittest
 from pathlib import Path
 
 from ghostco.config import Settings
-from ghostco.host import Host
+from ghostco.host import Host, _docker
 from ghostco.ledger import Ledger, Scope
 from ghostco.mattermost import Post
 from ghostco.model import Proposal
@@ -21,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 POST = Post("root", "dm", "root", "追記して")
 SCOPE = Scope("site", "owner", "dm", "root")
 CRASH = 73
+DOCKER_ENABLED = sys.platform == "linux" and os.getenv("GHOSTCO_TEST_DOCKER") == "1"
+DOCKER_PHASE = "docker_dev_append"
 
 
 def settings(base):
@@ -82,6 +85,9 @@ class Fixture:
 
 
 async def crash(base, phase):
+    docker = phase == DOCKER_PHASE
+    if docker and not DOCKER_ENABLED:
+        raise RuntimeError("requires opt-in Linux Docker")
     fixture = Fixture(base, phase)
 
     class CrashLedger(Ledger):
@@ -94,7 +100,16 @@ async def crash(base, phase):
         async def execute(self, request, timeout):
             fixture.boundary("before_permission")
             fixture.record("execute")
-            return await super().execute(request, min(5, timeout))
+            return await super().execute(request, min(35 if docker else 5, timeout))
+
+        async def _launch(self, req, deadline, stop, cli=None, cid=""):
+            result = await super()._launch(req, deadline, stop, cli, cid)
+            if docker and result.state == "DONE":
+                # Docker inspect has confirmed exit 0. No receipt or QA handoff yet.
+                if not cid or (req.workspace / "counter").read_bytes() != b"x":
+                    raise AssertionError("missing container or Dev append")
+                fixture.boundary(DOCKER_PHASE)
+            return result
 
         async def _run(self, *args):
             fixture.boundary("after_permission")
@@ -109,8 +124,8 @@ async def crash(base, phase):
 
     config = settings(base)
     db = CrashLedger(config.ledger)
-    host = CrashHost(config.home / "host", unsafe_local=True)
-    router = fixture.router(db, host, phase == "dev_append")
+    host = CrashHost(config.home / "host", unsafe_local=not docker)
+    router = fixture.router(db, host, phase in ("dev_append", DOCKER_PHASE))
     await router.handle(POST)
     task = router.active.task
     token = await asyncio.wait_for(fixture.ticket.get(), 8)
@@ -120,11 +135,33 @@ async def crash(base, phase):
     )
     fixture.boundary("waiting")
     await router.handle(Post("vote", "dm", "root", "!approve " + token))
-    await asyncio.wait_for(task, 8)
+    await asyncio.wait_for(task, 45 if docker else 8)
     raise AssertionError((phase, fixture.messages))
 
 
 class CrashRecoveryTests(unittest.IsolatedAsyncioTestCase):
+    async def cleanup_container(self, base):
+        binding = base / "binding"
+        if not binding.exists():
+            return
+        run_id = json.loads(binding.read_text())[2]
+        self.assertRegex(run_id, r"^[0-9a-f]{32}$")
+        name = "ghostco-" + run_id
+        cli = [shutil.which("docker"), "--config", str(base / "docker")]
+        query = ["ps", "-aq", "--no-trunc", "--filter", f"name=^/{name}$"]
+        cid = await _docker(cli, *query)
+        if not cid:
+            return
+        self.assertRegex(cid, r"^[0-9a-f]{64}$")
+        info = json.loads(await _docker(cli, "container", "inspect", cid))[0]
+        self.assertEqual(info["Id"], cid)
+        self.assertEqual(info["Name"], "/" + name)
+        mounts = [Path(m["Source"]) for m in info["Mounts"] if m["Destination"] == "/work"]
+        self.assertEqual(len(mounts), 1)
+        self.assertTrue(mounts[0].resolve().is_relative_to(settings(base).home / "cases"))
+        await _docker(cli, "rm", "-f", cid)
+        self.assertEqual(await _docker(cli, *query), "")
+
     async def exercise(self, phase, expected, writes):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -132,7 +169,13 @@ class CrashRecoveryTests(unittest.IsolatedAsyncioTestCase):
         config = settings(base)
         work = config.workspace
         work.mkdir()
-        team = phase == "dev_append"
+        docker = phase == DOCKER_PHASE
+        if docker:
+            self.assertTrue(DOCKER_ENABLED)
+            self.assertIsNotNone(shutil.which("docker"))
+            (base / "docker").mkdir()
+            self.addAsyncCleanup(self.cleanup_container, base)
+        team = phase in ("dev_append", DOCKER_PHASE)
         if team:
             (base / "checks.json").write_text('{"VALUE":"assert True"}')
             (work / "counter").write_bytes(b"")
@@ -161,7 +204,7 @@ class CrashRecoveryTests(unittest.IsolatedAsyncioTestCase):
             capture_output=True,
             text=True,
             encoding="utf8",
-            timeout=20,
+            timeout=60 if docker else 20,
         )
         self.assertEqual(result.returncode, CRASH, result.stderr)
         events = (base / "events").read_text().splitlines()
@@ -174,7 +217,7 @@ class CrashRecoveryTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(events.count("research"), 1)
             self.assertEqual((work / "counter").read_bytes(), b"")
         db = Ledger(config.ledger)
-        host = Host(config.home / "host", unsafe_local=True)
+        host = Host(config.home / "host", unsafe_local=not docker)
         self.addCleanup(host.close)
         original = db.latest(SCOPE)
         self.assertEqual(
@@ -186,7 +229,7 @@ class CrashRecoveryTests(unittest.IsolatedAsyncioTestCase):
             }.get(phase, "RUNNING"),
         )
         receipt = host.lookup(original.run_id) if original.run_id else None
-        if phase in ("after_permission", "append", "dev_append"):
+        if phase in ("after_permission", "append", "dev_append", DOCKER_PHASE):
             self.assertEqual(receipt.state, "UNKNOWN")
         elif phase == "delivery":
             self.assertEqual(receipt.state, "DONE")
@@ -194,13 +237,16 @@ class CrashRecoveryTests(unittest.IsolatedAsyncioTestCase):
         else:
             self.assertIsNone(receipt)
         db.recover()
+        if docker:
+            self.assertEqual(db.latest(SCOPE).state, "UNKNOWN")
+            self.assertEqual(len(db.artifacts(original.job_id)), 1)
         if phase != "receipt":
             binding = json.loads((base / "binding").read_text())
             self.assertFalse(db.decide(SCOPE, original.job_id, *binding))
         fixture = Fixture(base)
         router = fixture.router(db, host, team)
         self.addAsyncCleanup(router.close)
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(10 if docker else 5):
             await router.handle(POST)
             self.assertIsNone(router.active)
             self.assertEqual(fixture.messages, [])
@@ -212,6 +258,14 @@ class CrashRecoveryTests(unittest.IsolatedAsyncioTestCase):
             status = fixture.messages[-1]
             self.assertIn(f"J-{original.job_id} {expected}", status)
             self.assertEqual(db.latest(SCOPE).state, expected)
+            if docker:
+                self.assertIn("プログラム DONE", status)
+                self.assertEqual(host.lookup(original.run_id).state, "DONE")
+                self.assertEqual(len(db.artifacts(original.job_id)), 1)
+                await router.handle(POST)
+                self.assertIsNone(router.active)
+                self.assertEqual(fixture.messages[-1], status)
+                self.assertEqual((work / "counter").read_bytes(), b"")
             if expected == "UNKNOWN":
                 self.assertIn("保留", status)
                 await router.handle(Post("new", "dm", "new", "次の依頼"))
@@ -232,6 +286,10 @@ class CrashRecoveryTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(phase=phase):
                 await self.exercise(phase, state, writes)
+
+    @unittest.skipUnless(DOCKER_ENABLED, "requires opt-in Linux Docker")
+    async def test_at24_docker_crash_after_dev_append_before_qa(self):
+        await self.exercise(DOCKER_PHASE, "CANCELLED", 1)
 
     async def test_at24(self):
         await self.exercise("dev_append", "UNKNOWN", 1)

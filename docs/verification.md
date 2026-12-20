@@ -2,6 +2,18 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.3.0 の指名と承認
+
+[実際の画面と使い方](guides/v0.3.0.md) · [同一コミットの全ジョブは公開ノート末尾の検査記録から確認できます](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.3.0)
+
+| 記録 | 観測結果 |
+| --- | --- |
+| [本人 DM 限定の Mattermost](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50611660672/job/156169173615) | 不明・複数・無効な担当に新規割り当てなし。公開チャンネルとグループ DM からの依頼を拒否。正常な1件で推論3回、個別承認2回 |
+| [部屋から本人 DM へ移った Chrome 操作](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50611774250/job/156169525804) | 投稿7件、別の作業ツリー1件。元の作業先は不変。本人 DM で日本語の複数指名を送ると案内が返り、新規案件は0件 |
+| [Docker と受信プロセスの復旧](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50612259988/job/156171054711) | Python 721件、サブテスト315件、JavaScript 108件が成功。追記後の中断、検査用コピーの変更、役割別マウントを含む |
+
+上は開発中の個別の実行です。[各試験の前提と再現方法](crew-lab.md)を参照してください。
+
 ## v0.2.0 の単独担当と再起動
 
 [公開ノート](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.2.0)末尾の Ubuntu integration tests が同一版の全ジョブです。[受入条件との対応](acceptance-map.md)と[試験手順](solo-lab.md)から個別のテストに移れます。以下は開発時の再現記録です。
