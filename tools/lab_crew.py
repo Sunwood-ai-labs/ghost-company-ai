@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import traceback
@@ -23,7 +24,7 @@ from tools.lab_mattermost import docker, lab
 from tools.lab_natural import vote_for
 from tools.lab_office import until
 from tools.lab_speakers import provision, ready, request_review
-from tools.lab_team import INITIAL, document, fixture
+from tools.lab_team import INITIAL, document, fixture, owner_reply
 from tools.lab_touch import phone
 
 REQUEST = (
@@ -31,6 +32,65 @@ REQUEST = (
     "UTF-8、末尾の改行なし。この1件で修正を終え、QAに検査を引き継いでください。"
 )
 QA = "from pathlib import Path\nassert Path('timeout.txt').read_bytes() == b'30'\n"
+
+
+def delivery_cli(cfg, job_id, revision, *, adopted):
+    """Run the installed CLI with a temporary home and no chat credentials."""
+    target = cfg.workspace.parent / "adopted"
+    require(not target.exists() and not target.is_symlink())
+    env = {
+        "PATH": os.environ["PATH"],
+        "HOME": str(cfg.workspace.parent),
+        "GHOSTCO_HOME": str(cfg.home),
+        "PYTHONUTF8": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_TERMINAL_PROMPT": "0",
+    }
+
+    def run(*args):
+        return subprocess.run(
+            args,
+            env=env,
+            cwd=cfg.workspace,
+            capture_output=True,
+            stdin=subprocess.DEVNULL,
+            check=False,
+            timeout=20,
+        )
+
+    def git(place, *args):
+        result = run("git", "-C", str(place), *args)
+        require(result.returncode == 0)
+        return result.stdout.strip()
+
+    original = git(cfg.workspace, "rev-parse", "HEAD")
+    argv = (
+        "ghostco",
+        "prepare-delivery",
+        "J-" + job_id,
+        revision,
+        "--workspace",
+        str(cfg.workspace),
+    )
+    if adopted:
+        preview = run(*argv)
+        require(
+            preview.returncode == 0 and revision.encode() in preview.stdout and not target.exists()
+        )
+    result = run(*argv, "--destination", str(target))
+    require(git(cfg.workspace, "rev-parse", "HEAD") == original)
+    require((cfg.workspace / "settings.json").read_bytes() == INITIAL)
+    require(not git(cfg.workspace, "status", "--porcelain"))
+    if not adopted:
+        require(result.returncode == 2 and b"!adopt" in result.stderr and not target.exists())
+        return
+    require(result.returncode == 0 and revision.encode() in result.stdout)
+    require(git(target, "rev-parse", "HEAD") == original)
+    require(git(target, "branch", "--show-current").startswith(b"ghostco/"))
+    require(git(target, "status", "--porcelain") == b"?? timeout.txt")
+    require((target / "timeout.txt").read_bytes() == b"30")
+    require(not (cfg.workspace / "timeout.txt").exists())
 
 
 async def exercise(mm, cfg, channel, speakers, ui):
@@ -189,6 +249,27 @@ async def exercise(mm, cfg, channel, speakers, ui):
     await ui.visible(receipt, "モデル呼び出し")
     phase("tapped Owner tools and returned to the same private usage report")
 
+    # Acceptance records are independent of both execution approvals.
+    await asyncio.to_thread(delivery_cli, cfg, job.job_id, refs[1], adopted=False)
+    await ui.send("!adopt " + refs[1], topic)
+    accepted = await receive("採用を記録")
+    confirmation = await ui.visible(accepted, "採用を記録")
+    require("未反映" in confirmation and refs[1] in accepted["message"])
+    await ui.capture("adoption")
+    await asyncio.to_thread(delivery_cli, cfg, job.job_id, refs[1], adopted=True)
+    require(ledger.get(job.job_id).calls == 3)
+    phase("adoption from owner DM matched QA and staged one uncommitted file in a new worktree")
+
+    await ui.open()
+    question = await ui.send("＠ミオ、＠タクミ ログインの待ち時間を確認してください。")
+    refusal = await owner_reply(mm, question, "担当を確認できず")
+    await ui.thread(question)
+    shown = await ui.visible(refusal, "作業は開始していません")
+    require("1人を指名" in shown and "＠全員" in shown)
+    require(ledger.latest(Scope(mm.site, mm.owner, mm.dm, question)) is None)
+    await ui.capture("assignment")
+    phase("ambiguous Japanese role names produced private guidance and no job")
+
 
 async def run(mm, folder, endpoint):
     repo, roster, _ = fixture(folder)
@@ -230,7 +311,7 @@ async def main():
             await run(mm, Path(folder).resolve(), endpoint)
             require(completions(cid) == 3)
     print(
-        f"PASS crew {MODEL} touch=390x844 browser_posts=5 owner_code=false role_bots=3 model_calls=3 https_reads=1 private_votes=2 sealed_refs=3 original_unchanged=true"
+        f"PASS crew {MODEL} touch=390x844 browser_posts=7 adopted_worktree=1 wrong_role_jobs=0 owner_code=false role_bots=3 model_calls=3 https_reads=1 private_votes=2 sealed_refs=3 original_unchanged=true"
     )
 
 

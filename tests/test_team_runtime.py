@@ -282,3 +282,24 @@ class TeamRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("不合格", self.model.handoffs[1])
         self.assertEqual(report.count("検査 VALUE　FAILED"), 2)
         self.assertIn("再修正は行いません", report)
+
+    async def test_changed_qa_copy_after_prompt_never_executes(self):
+        # Only the fixed Dev fixture needs to run. QA must never reach Host.execute.
+        self.host = Host(self.settings.home / "fixture-host", unsafe_local=True)
+        self.addCleanup(self.host.close)
+        await self.start("fixed")
+        dev = await self.approval("Dev")
+        await self.vote(self.tokens[-1])
+        qa = await self.approval("QA")
+        self.assertEqual(self.host.lookup(dev.run_id).state, "DONE")
+        candidate = qa.workspace / "value.txt"
+        self.assertEqual(candidate.read_bytes(), b"fixed")
+        candidate.write_bytes(b"other")
+        with patch.object(self.host, "execute", wraps=self.host.execute) as execute:
+            await self.vote(self.tokens[-1])
+            report = await self.finish("FAILED", 3)
+            execute.assert_not_called()
+        self.assertEqual(self.host.lookup(qa.run_id).state, "CANCELLED")
+        self.assertNotIn("必須検査はすべて合格", report)
+        self.assertFalse(list((self.settings.home / "cases").glob("case-*/T*.json")))
+        self.assertFalse(any(ref.startswith("T") for ref in self.ledger.artifacts(self.run.job_id)))
