@@ -14,7 +14,7 @@ from ghostco.mattermost import Post
 from ghostco.names import Names
 from ghostco.router import Router
 
-EXAMPLES = Path(workflow.__file__).resolve().parents[2] / "examples"
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 BODY = "private-input-18"
 RESULT = "private-result-18"
 

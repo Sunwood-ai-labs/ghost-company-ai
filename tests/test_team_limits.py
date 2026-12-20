@@ -9,7 +9,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-import ghostco
 from ghostco.host import Request, Result
 from ghostco.ledger import BudgetExceeded, Ledger, Scope
 from ghostco.model import Proposal
@@ -18,7 +17,7 @@ from ghostco.router import Halt, Run
 from ghostco.team import TeamCase
 from ghostco.workflow import run_team
 
-EXAMPLES = Path(ghostco.__file__).resolve().parents[2] / "examples"
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 ROSTER = EXAMPLES / "roster.example.json"
 CHECKS = EXAMPLES / "checks.example.json"
 EDIT = Proposal("設定更新", "print('fixture')")
