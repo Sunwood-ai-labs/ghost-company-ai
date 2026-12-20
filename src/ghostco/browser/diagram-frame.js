@@ -36,7 +36,11 @@
             picture.style.minWidth = Math.min(1300, picture.viewBox.baseVal.width) + "px";
             picture.style.width = "100%";
             picture.style.height = "auto";
-            const size = () => send("gc-drawn", Math.ceil(picture.getBoundingClientRect().height) + 26);
+            const size = () => {
+                const h = picture.getBoundingClientRect().height;
+                // A source toggle hides the frame. Keep its last valid size while hidden.
+                if (h > 0) send("gc-drawn", Math.ceil(h) + 26);
+            };
             new ResizeObserver(size).observe(picture);
             size();
         } catch {

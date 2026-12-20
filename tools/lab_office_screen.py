@@ -589,7 +589,22 @@ async def _render_figures(page, mm, target, path):
               el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 2;
         }"""):
             raise _Failure("office_figure_width")
-        await figure.evaluate("el => el.scrollIntoView({block:'center',behavior:'instant'})")
+        # Let the host finish measuring both attachments after the permalink jump.
+        await figure.scroll_into_view_if_needed(timeout=3500)
+        coverage = await figure.evaluate("""async el => {
+            const paint = () => new Promise(r => requestAnimationFrame(r));
+            await document.fonts.ready;
+            await paint(); await paint();
+            el.scrollIntoView({block:"center", behavior:"instant"});
+            await paint(); await paint();
+            const box = el.getBoundingClientRect();
+            const x = box.left + box.width / 2;
+            return [Math.round(box.top),Math.round(box.bottom),innerHeight,
+                [box.top+7,box.bottom-7].every(y=>el.contains(document.elementFromPoint(x,y)))];
+        }""")
+        print("Diagram viewport", path.stem, lang, coverage, flush=True)
+        if not coverage[3]:
+            raise _Failure("office_figure_obscured")
         await _shot(page, mm, path.with_stem(path.stem + "-" + lang))
         await figure.get_by_role("button", name="原文を表示").click()
         source = await figure.locator("pre").inner_text()
