@@ -38,8 +38,8 @@
 | v0.4.0 | [社員と相談](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52)して追加質問する | 文脈を引き継ぐ会話と新規の相談を実モデルで区別。共有した資料の範囲で意見を返す | [実際の会話](guides/v0.4.0.md) · [検証結果](drive-results.md) |
 | v0.4.0 | [コマンド名を強調する](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/58) | `!approve` や `!usage` を通常文と見分ける。番号と引数を保ち、PCとスマホ幅で確認する | [実際の画面](guides/v0.4.0.md) · [操作の検証](drive-results.md) |
 | v0.4.0 | [チャンネルを用途別のアイコンで示す](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/60) | 雑談・全員・開発・告知を見分け、鍵・通知・選択・DM表示を保つ | [実際の画面](guides/v0.4.0.md) · [操作の検証](drive-results.md) |
-| v0.4.1 | [社員ごとの接続先](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/40)を選ぶ | リンの本人 DM で切り替え、次の依頼にローカルモデルが答える。設定の保存と応答確認を分ける | [設定・検証結果](harnesses.md) |
-| v0.4.1 | [引数と返信中の操作例を強調する](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/63) | 送る範囲がひと続きに見え、選択しても投票しない。本人用ツールの日英の例と PC・スマホ幅の会話を確認する | [操作方法](office.md) |
+| v0.4.1 | [社員ごとの接続先](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/40)を選ぶ | リンの本人 DM で切り替え、次の依頼にローカルモデルが答える。設定の保存と応答確認を分ける | [設定・検証結果](harnesses.md) · [実画面](guides/v0.4.1.md) |
+| v0.4.1 | [引数と返信中の操作例を強調する](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/63) | 送る範囲がひと続きに見え、選択しても投票しない。本人用ツールの日英の例と PC・スマホ幅の会話を確認する | [操作方法](office.md) · [実画面](guides/v0.4.1.md) |
 
 ## v0.3.0 公開後の利用シナリオ
 

@@ -10,7 +10,7 @@
 
 The human owner sets priorities and approves each run. Rin handles requests, Shiori looks things up, Takumi proposes changes and Mio checks the submitted revision. In a private room, ask for opinions on a specific document or send the team a task. Execution decisions stay in the owner’s direct messages.
 
-[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.4.0](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.4.0) · [What changed](docs/releases/v0.4.0.md) · [Employee runtimes](docs/harnesses.md) · [15 browser tests across five roles](docs/journey-results.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
+[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.4.1](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.4.1) · [What changed](docs/releases/v0.4.1.md) · [Employee runtimes](docs/harnesses.md) · [15 browser tests across five roles](docs/journey-results.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
 
 <p align="center">
   <a href="assets/screens/v0.4.0/meeting.png"><img src="assets/screens/v0.4.0/meeting.png" alt="Three teammates discuss the room capacity, projector and remote sound in a Japanese Mattermost thread"></a>
@@ -31,12 +31,12 @@ The selected version stays explicit even if someone saves a newer one. The [setu
 <p align="center">
   <a href="assets/screens/v0.4.0/sidebar.png"><img src="assets/screens/v0.4.0/sidebar.png" alt="Narrow Mattermost sidebar with icons for chat, town square, engineering and announcements and a lock on private rooms" width="266"></a>
   <a href="assets/screens/v0.4.0/dialogue.png"><img src="assets/screens/v0.4.0/dialogue.png" alt="Rin answers a follow-up with just the requested date in a Japanese DM" width="266"></a>
-  <a href="assets/screens/v0.4.0/commands.png"><img src="assets/screens/v0.4.0/commands.png" alt="Owner commands stand out from the masked confirmation number and links to private records" width="266"></a>
+  <a href="assets/screens/v0.4.1/vote.png"><img src="assets/screens/v0.4.1/vote.png" alt="The owner replies with the complete highlighted command and a masked number" width="266"></a>
 </p>
 
-**From left to right** · The lock still marks a private room. Rin remembers the thread’s date. Command names stand apart from their arguments. The highlight is a reading aid. It does not approve a request.
+**From left to right** · The lock still marks a private room. Rin remembers the thread’s date. The command and its masked number share one highlight. Selecting the text never approves a request.
 
-Select any screenshot for its full resolution. We used disposable Mattermost accounts and Chrome on desktop and at narrow widths. [The release notes](docs/releases/v0.4.0.md) identify which examples used real model replies. The [earlier workspace tour](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50591245797) below uses scripted replies.
+Select any screenshot for its full resolution. We used disposable Mattermost accounts and Chrome on desktop and at narrow widths. See [the conversations and files in v0.4.0](docs/releases/v0.4.0.md) and [the commands and model checks in v0.4.1](docs/releases/v0.4.1.md). The [earlier workspace tour](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50591245797) below uses scripted replies.
 
 ## Meet the team
 
@@ -56,6 +56,19 @@ Open **Company** beside the search box. On narrow screens, use **Ghost**. Switch
 | **Mio** | QA | Checks the submitted revision in a read-only copy. A standalone `@qa` checks the registered Git baseline. |
 
 Use **Skills** to search nine request templates by keyword or role. You can read the source and edit a draft before sending. To add one to a room, close the thread and use the empty main composer. The crowned Ghost is the human CEO. The plugin never changes your profile picture.
+
+## Choose a model for each employee
+
+Rin can answer a question about a room booking with Qwen while Takumi uses GLM for code proposals. Both can run through OpenCode on the receiver. The [local configuration](examples/harnesses-opencode-local.json) calls these connections `office` and `engineering`.
+
+In your DM with Rin, send `!models` to see the names your administrator registered. Send `!models set single office` for Rin or `!models set dev engineering` for Takumi. Start a new conversation to use the change. Earlier threads keep their original assignment.
+
+<p align="center">
+  <a href="assets/screens/v0.4.1/models.png"><img src="assets/screens/v0.4.1/models.png" alt="The owner assigns the local connection to Rin and sees the command for all roles in the reply" width="340"></a>
+  <a href="assets/screens/v0.4.1/answer.png"><img src="assets/screens/v0.4.1/answer.png" alt="Rin reads a meeting invitation and replies with the check-in screen label LANTERN" width="340"></a>
+</p>
+
+In this test the Qwen connection was named `local`. Rin read the meeting invitation and returned **LANTERN**, the English label on the check-in screen. [Set up and test an employee connection](docs/harnesses.md) · [See the two checks](docs/releases/v0.4.1.md)
 
 ## Get a second opinion
 
@@ -96,7 +109,7 @@ Reply with `!status` in the original DM. Check the job state, the delivery statu
 Install Git and Python 3.11 or newer. Choose a new output directory. Installation downloads dependencies. The demo itself runs offline.
 
 ```sh
-git clone --branch v0.4.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.4.1 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -107,7 +120,7 @@ cat ../ghostco-demo/hello.txt
 
 The demo simulates the DM, model and approval with a fixed local script. It checks that the folder is empty before approval, that `hello.txt` contains `テスト` (“test”) afterward, and that redelivery creates no additional run. See the [PowerShell commands](docs/getting-started.md#1-try-the-offline-demo) for Windows.
 
-Follow the [Mattermost and Docker setup](docs/getting-started.md#2-install-the-required-mattermost-plugin). Download the [Linux amd64 plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.4.0/ghost-company-v0.4.0.tar.gz) and compare its SHA-256 with `SHA256SUMS.txt` from the release. A Mattermost administrator can upload and enable the plugin in the System Console. Reload the Web App. The native mobile apps keep their own interface.
+Follow the [Mattermost and Docker setup](docs/getting-started.md#2-install-the-required-mattermost-plugin). Download the [Linux amd64 plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.4.1/ghost-company-v0.4.1.tar.gz) and compare its SHA-256 with `SHA256SUMS.txt` from the release. A Mattermost administrator can upload and enable the plugin in the System Console. Reload the Web App. The native mobile apps keep their own interface.
 
 To export the five optional 256 px avatars, run `ghostco avatars ./ghost-avatars` with a new destination. The human owner's avatar is `ceo.png`.
 
@@ -157,7 +170,7 @@ Sign-in and sharing are separate. Work and personal profiles require OS user iso
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.4.0
+python -m tools.check_docs --tag v0.4.1
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools
