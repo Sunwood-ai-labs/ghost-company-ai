@@ -1,6 +1,7 @@
 """Check the bilingual README galleries locally with python -m tools.check_gallery."""
 
 import hashlib
+import json
 import re
 import struct
 import zlib
@@ -110,10 +111,24 @@ def display_error(attrs, size, linked):
     return None
 
 
+def released(root: Path, tag: str, src: str, digest: bytes) -> bool:
+    """Both translations may refer to the same verified release capture."""
+    manifest = root / "assets/screens/releases.json"
+    if manifest.resolve() != manifest:
+        return False
+    try:
+        entry = json.loads(manifest.read_text(encoding="utf-8"))[tag]
+        run = entry["run"] if "run" in entry else entry["runs"][src]
+        return type(run) is int and run > 0 and entry["images"][src] == digest.hex()
+    except (OSError, KeyError, TypeError, ValueError):
+        return False
+
+
 def check(root: Path) -> list[str]:
     root = root.resolve()
     errors = []
     seen = {}
+    examples = {"en": set(), "ja": set()}
     names = {"en": set(), "ja": set()}
     for lang, page, other, suffix in [
         ("en", "README.md", "README.ja.md", ""),
@@ -136,7 +151,12 @@ def check(root: Path) -> list[str]:
             where = f"{page}: {src}"
             if not attrs.get("alt", "").strip():
                 errors.append(f"{where}: missing alt")
-            if src != header and not re.fullmatch(rf"assets/screens/{lang}/[^/\\:\x00]+\.png", src):
+            capture = re.fullmatch(r"assets/screens/(v0\.\d+\.\d+)/[a-z0-9-]+\.png", src)
+            if (
+                not capture
+                and src != header
+                and not re.fullmatch(rf"assets/screens/{lang}/[^/\\:\x00]+\.png", src)
+            ):
                 errors.append(f"{where}: invalid gallery path")
                 continue
             target = root / src
@@ -150,15 +170,24 @@ def check(root: Path) -> list[str]:
             if not size:
                 errors.append(f"{where}: invalid PNG")
                 continue
-            names[lang].add(target.name)
             digest = hashlib.sha256(data).digest()
-            if digest in seen:
+            if capture:
+                if not released(root, capture[1], src, digest) or href != src:
+                    errors.append(f"{where}: link the full-size, verified release capture")
+                if src in examples[lang]:
+                    errors.append(f"{where}: duplicate example on the same page")
+                examples[lang].add(src)
+            else:
+                names[lang].add(target.name)
+            if digest in seen and (not capture or seen[digest] != src):
                 errors.append(f"{where}: duplicate of {seen[digest]}")
             seen[digest] = src
             if problem := display_error(attrs, size, href == src):
                 errors.append(f"{where}: {problem}")
         if len(names[lang]) < 6:
             errors.append(f"{page}: expected at least 6 distinct screenshots")
+    if diff := examples["en"] ^ examples["ja"]:
+        errors.append(f"release examples differ: {sorted(diff)}")
     if diff := names["en"] ^ names["ja"]:
         errors.append(f"gallery names differ: {sorted(diff)}")
     return errors
