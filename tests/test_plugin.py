@@ -72,12 +72,14 @@ def test_manifest_and_site_scoped_script():
         # A single non-identifying palette preference. No post, token or user data.
         storage = [line.strip() for line in script.splitlines() if "localStorage" in line]
         assert storage == [
+            "const language = window.localStorage.getItem(languageKey);",
+            "window.localStorage.setItem(languageKey, language);",
             "const saved = window.localStorage.getItem(paletteKey);",
             "window.localStorage.setItem(paletteKey, choice);",
         ]
         assert "const paletteKey = pluginId +" in script
-        assert '["violet", "すみれ"' in script
-        assert '["native", "Mattermost標準"' in script
+        assert '["violet", tr("すみれ", "Violet")' in script
+        assert '["native", tr("Mattermost標準", "Mattermost")' in script
         assert script.count("fetch(") == script.count("/api/v4/") == 1
         assert "/api/v4/channels/" in script
         for setting in (

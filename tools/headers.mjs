@@ -20,6 +20,7 @@ const versions = new Map([
   ["v0.1.8", ["Chat diagrams", lavender, "chat"]],
   ["v0.1.9", ["Team skills", mint, "heart"]],
   ["v0.1.10", ["Personal plans", coral, "tick"]],
+  ["v0.1.11", ["Two languages", lavender, "chat"]],
 ]);
 const symbols = {
   tick: '<path d="m-19 0 13 13 25-28"/>',
@@ -43,7 +44,7 @@ const smile = `<path d="M44 55q5 7 11 0" fill="none" stroke="${navy}" stroke-wid
 const star = (x, y, scale, color) => `<g color="${color}" transform="translate(${x} ${y}) scale(${scale})">${symbols.sparkle}</g>`;
 function header(version, copy, accent, mark) {
   const release = Boolean(version);
-  const title = release ? `Ghost Company ${version} — ${copy}` : "Ghost Company — One human CEO. Four AI ghosts.";
+  const title = release ? `Ghost Company ${version} — ${copy}` : `Ghost Company — ${copy}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="408" viewBox="0 0 1440 408" role="img" aria-labelledby="title">
 <title id="title">${title}</title>
 <defs>
@@ -76,6 +77,7 @@ ${ghost(1148,266,2.06,8,"#FFFFFF",smile)}
 const dest = join(root, "assets");
 mkdirSync(dest, { recursive: true });
 writeFileSync(join(dest, "readme-header.svg"), header("", "One human CEO. Four AI ghosts.", mint, "heart"));
+writeFileSync(join(dest, "readme-header-ja.svg"), header("", "社長はひとり、社員は4人のAI。", mint, "heart"));
 for (const [version, data] of versions) {
   writeFileSync(join(dest, `release-header-${version}.svg`), header(version, ...data));
 }

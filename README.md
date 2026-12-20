@@ -1,260 +1,132 @@
 ![Ghost Company — One human CEO. Four AI ghosts.](assets/readme-header.svg)
 
+[![Checks](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/workflows/checks.yml/badge.svg?branch=develop)](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/workflows/checks.yml) [![Release](https://img.shields.io/github/v/release/Sunwood-ai-labs/ghost-company-ai?color=51469c&label=Release)](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-38798b)](https://github.com/Sunwood-ai-labs/ghost-company-ai/blob/develop/pyproject.toml) [![MIT license](https://img.shields.io/badge/License-MIT-15705e)](https://github.com/Sunwood-ai-labs/ghost-company-ai/blob/develop/LICENSE)
+
+[![English](https://img.shields.io/badge/English-51469c)](README.md) [![日本語](https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-74778a)](README.ja.md)
+
 # Ghost Company
 
-**人間は、社長ひとり。社員は全員AI。**
+**Ask for a fix in a Mattermost thread. Review the code in a private DM.**
 
-Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、タクミが修正案を作り、ミオがその版を検査します。受付のリンが承認を取り次ぎます。グループには進捗が届き、実行する Python の全文と結果は社長の DM に届きます。変更を実行するか、検査を通った修正案を採用するかは、社長が決めます。
+Ghost Company is a self-hosted coding assistant for one human decision-maker and four AI teammates. A request in a registered room starts a sequence of research, development and independent QA. Teammates can follow progress in the room. Only the configured owner can authorize execution.
 
-専用 Bot が1つあれば、本人 DM だけで使い始められます。社員ごとに Bot を用意すれば、3人がそれぞれの名前とアイコンで同じスレッドに進捗を返します。
+[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.1.11](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.1.11) · [What changed](docs/releases/v0.1.11.md) · [Roadmap](docs/roadmap.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
 
-**v0.1.10**　[変更点](docs/releases/v0.1.10.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [5人の使い方を検討](docs/usability.md)
+<p align="center">
+  <a href="assets/screens/en/room.png"><img src="assets/screens/en/room.png" alt="Mint workspace with the CEO's login-timeout request and six replies on the right"></a>
+</p>
 
-## 4人の Ghost
+*The CEO asks why logins time out. The team replies in one thread, and Rin opens a private route to the proposed change. This screenshot uses Mint. The default is Pastel.*
 
-| 名前 | 担当 | 登録した部屋で頼めること |
+Select any screenshot to open it at full size. The [Web App trial](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50591245797) used Mattermost Team Edition 10.11.0, disposable accounts, scripted model replies and Chrome at desktop and 390 px widths. We test [live model inference](docs/inference-lab.md) separately.
+
+## Meet the team
+
+Open **Company** beside the search box. On narrow screens, use **Ghost**. Switch languages with the button next to **Close**. Ghost Company remembers that choice in this browser. Mattermost has its own language setting. Existing posts, approval text, code and plan titles keep their original language.
+
+<p align="center">
+  <a href="assets/screens/en/home.png"><img src="assets/screens/en/home.png" alt="The Company menu, including the language button beside Close" width="266"></a>
+  <a href="assets/screens/en/roles.png"><img src="assets/screens/en/roles.png" alt="The crowned CEO and four teammates, with roles and responsibilities" width="266"></a>
+  <a href="assets/screens/en/skills.png"><img src="assets/screens/en/skills.png" alt="Takumi's input-validation skill with its draft and source" width="266"></a>
+</p>
+
+| Teammate | Role | What happens when you ask |
 | --- | --- | --- |
-| **リン** | 受付・承認の取り次ぎ | `@リン ログインの問題を3人で調べて直して` |
-| **シオリ** | 調査（Research） | `@しおり 待機時間の根拠を教えて` |
-| **タクミ** | 開発（Dev） | `@タクミ タイムアウトを修正して` |
-| **ミオ** | 検査（QA） | `@ミオ 現在の基準版で検査して` |
+| **Rin** | Coordinator | Receives the request and sends approvals, results and the private thread link to the owner. |
+| **Shiori** | Research | `@research` checks a registered source that you have agreed to share. |
+| **Takumi** | Development | `@dev` runs the full workflow and proposes a change in a separate copy. |
+| **Mio** | QA | Checks the submitted revision in a read-only copy. A standalone `@qa` checks the registered Git baseline. |
 
-ひらがなでもカタカナでも呼べます。`!members` で担当を、`ghostco names` で初期設定を確認できます。呼び名は [4人まとめて変更](docs/office.md#呼び名を変える) できます。3人構成での修正は必ず調査と独立した検査を通ります。
+Use **Skills** to search nine request templates by keyword or role. You can read the source and edit a draft before sending. To add one to a room, close the thread and use the empty main composer. The crowned Ghost is the human CEO. The plugin never changes your profile picture.
 
-## 使い方を選ぶ
+## Follow a request from chat to review
 
-| やりたいこと | 最初に開く場所 | 必要なもの |
-| --- | --- | --- |
-| 承認の前後で何が変わるか試す | [ローカルデモ](#まずは手元で試す) | Python 3.11 以上、Git |
-| 検索欄で担当を選び、案件を開く | [依頼と案件](docs/guides/v0.1.7.md) | プラグインを入れられる管理者、Web ブラウザ |
-| 予定を立てる | [カレンダーと予定一覧](docs/guides/v0.1.10.md) · [保存と制限](docs/plans.md) | 本人の Mattermost 設定に保存。時刻は日本時間 |
-| 組織図を見る、スキルから依頼を作る | [会社メニュー](docs/guides/v0.1.9.md) · [使える9件](docs/skills.md) | Web 用プラグイン。本人が確認してから送信 |
-| 配色を変える、図を描く | [パステルと図の表示](docs/guides/v0.1.8.md) · [Markdown・Mermaid・SysML の投稿例](docs/diagrams.md) | Web 用プラグイン。承認対象は原文表示 |
-| スマホのチャットから依頼する | [本人 DM での起動](#本人の-dm-から動かす) | Linux、Docker、専用 Bot、モデル |
-| 登録したページを質問する | [ブラウザの分離と共有設定](docs/browser.md) | Chromium、個人用ページには別の OS ユーザーも必要 |
-| 調査、修正、検査を順に頼む | [3人構成](#3人で修正案を作る) | 専用 Git リポジトリ、名簿、検査の定義 |
-| グループで社員を呼ぶ | [CEO の指示と部屋の登録](#グループで社員に依頼する) | 3人構成、グループ DM または非公開チャンネル |
-| 3人を実ユーザー名で指名する | [社員ごとのアカウント](#社員ごとのアカウントを使う) | 受付 Bot と社員 Bot 3つ、各 Bot のトークン |
-| Ghost Bot の人格や記憶を確認する | [手元での管理](#ghost-bot-を管理する) | The Harness の専用環境 |
-| 他のツールとの違いを知る | [Ghost Bot 65項目](docs/ghost-bot-audit.md) · [M3 Code 74項目](docs/m3-code-audit.md) · [追加機能](docs/coverage.md) | 比較開始時点と各版の差を併記 |
+> @team Logins sometimes fail after one second. Check the documented timeout, propose a fix and test it.
 
-初期状態では本人 DM だけを受け付けます。グループは管理者が登録したときだけ有効です。通常版の配布と、本人による [スマートフォン20課題の受入判定](docs/acceptance.md) は別に管理しています。
+Use `@team` in a registered group DM or private channel. The alias `@all` may also notify people in Mattermost. Open the replies beneath the request to see who is working and which approval is due.
 
-## まずは手元で試す
+<p align="center">
+  <a href="assets/screens/en/thread.png"><img src="assets/screens/en/thread.png" alt="The room thread shows separate Dev and QA approval requests and a shortcut to the DM" width="266"></a>
+  <a href="assets/screens/en/cases.png"><img src="assets/screens/en/cases.png" alt="A completed case with separate links to the room and the private thread" width="266"></a>
+  <a href="assets/screens/en/review.png"><img src="assets/screens/en/review.png" alt="A private test report showing the proposed timeout change from 1 to 30 and a passing QA result" width="266"></a>
+</p>
 
-Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
+1. **Locate the case.** Select **Open this case in DM** or use **Cases → Open private thread**. People in the room can see progress. The private shortcut is for the requester.
+2. **Check each proposed run.** Read the full Python program and runtime details. In the matching DM thread, reply with `!approve <code>` or `!reject <code>`. Development and QA require separate approvals. Use `!status` to check progress or `!stop` to request a stop.
+3. **Read the diff.** Send `!review` in the same DM after QA passes. In this example, the proposed timeout changes from 1 to 30 seconds. Use `!adopt`, `!decline` or `!revise` with the displayed revision to record one decision. The original repository stays untouched. A maintainer applies accepted changes separately.
+
+You can start with one dedicated bot in a DM. Add a [roster and checks](docs/getting-started.md#3-prepare-research-dev-and-qa) for the three-stage flow. Separate [speaker accounts](examples/office-speakers.example.json) let each teammate post under their own name.
+
+## Try the local demo
+
+Install Git and Python 3.11 or newer. Choose a new output directory. Installation downloads dependencies. The demo itself runs offline.
 
 ```sh
-git clone --branch v0.1.10 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.11 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
-ghostco --version
 ghostco demo --output ../ghostco-demo
 cat ../ghostco-demo/hello.txt
 ```
 
-<details>
-<summary>Windows の PowerShell で試す</summary>
+The demo simulates the DM, model and approval with a fixed local script. It checks that the folder is empty before approval, that `hello.txt` contains `テスト` (“test”) afterward, and that redelivery creates no additional run. See the [PowerShell commands](docs/getting-started.md#1-try-the-offline-demo) for Windows.
 
-```powershell
-git clone --branch v0.1.10 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
-Set-Location ghost-company-ai
-py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .
-.\.venv\Scripts\ghostco.exe --version
-.\.venv\Scripts\ghostco.exe demo --output ..\ghostco-demo
-Get-Content -Encoding utf8 ..\ghostco-demo\hello.txt
-```
-</details>
+For real use, follow the [Mattermost and Docker setup](docs/getting-started.md#2-connect-the-owners-dm). You need a dedicated Linux execution host, Docker, a model endpoint and a Mattermost bot. For the workspace shown here, verify the [Web App plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.11/ghost-company-v0.1.11.tar.gz) against `SHA256SUMS.txt` in the release. Ask your Mattermost administrator to upload and enable it in the System Console, then reload the Web App. The native mobile apps keep their own interface.
 
-承認前はファイルが0件、承認後は `hello.txt` が1件になり、中身は「テスト」です。指定した保存先がすでに存在する場合は停止します。保存せず何度も試すときは `ghostco demo` を使ってください。
+To export the five optional 256 px avatars, run `ghostco avatars ./ghost-avatars` with a new destination. The human owner's avatar is `ceo.png`.
 
-## 本人の DM から動かす
+## Plan work and choose your colors
 
-最初は、破棄できる Linux 環境で試してください。専用の Mattermost Bot、その Bot と1対1で話す本人のユーザー ID、ローカルの Docker Engine、Chat Completions 対応モデルを用意します。受信プロセスは Mattermost に外向きに接続します。インターネットから受信するためのポート開放は不要です。
+Use **Calendar** for a day, week, month or year view. **Schedule** groups each repeating series in one row. Plans use Japan time and belong to your Mattermost account. A draft copies the title and start time. The private note stays out. You choose when to send it. Plans never trigger an automatic run.
 
-| 設定 | 指定方法 |
-| --- | --- |
-| `GHOSTCO_HOME` | 台帳・設定・成果物の専用ディレクトリ。Linux は所有者のみアクセス可。新規環境の既定は `~/.ghostco` |
-| `GHOSTCO_WORKSPACE` | 実行対象だけを置いた既存ディレクトリの絶対パス。保存先と重ねない |
-| `MM_URL` | Mattermost の HTTPS サイト。`/api/v4` を付けない。HTTP はループバック限定 |
-| `MM_OWNER_ID` | 本人のユーザー ID。表示名やメールアドレスは不可 |
-| `MM_BOT_TOKEN` | 専用 Bot のトークン。対話端末なら省略して起動時に非表示入力する。サービス起動時は秘密管理から渡す |
+<p align="center">
+  <a href="assets/screens/en/calendar.png"><img src="assets/screens/en/calendar.png" alt="Monthly calendar with the selected date and a plan assigned to Mio" width="266"></a>
+  <a href="assets/screens/en/schedule.png"><img src="assets/screens/en/schedule.png" alt="A weekly series shown once in the searchable schedule" width="266"></a>
+  <a href="assets/screens/en/colors.png"><img src="assets/screens/en/colors.png" alt="Five palettes, with Pastel selected" width="266"></a>
+</p>
 
-1. **実行先を決める**　既存のプロジェクトから離れた、新しい作業先を作ります。通常実行はネットワークを切った Linux コンテナを使います。イメージは事前に取得してください。
-2. **モデルを登録する**　下は同じマシンで Ollama が稼働し、`qwen2.5:3b` を取得済みの場合です。`setup` は設定を保存します。接続確認は最初の依頼時です。
-3. **本人と Bot を結び付ける**　`MM_URL` は `/api/v4` を含まないサイトの URL、`MM_OWNER_ID` は本人の26桁のユーザー ID です。起動時に Bot トークンを非表示で入力できます。
+Choose **Pastel**, **Violet**, **Mint**, **Apricot** or the native **Mattermost** theme in **Colors**. **Guide** controls the wallpaper separately. Browser appearance preferences stay on this device. Personal plans follow your account.
 
-```sh
-docker pull python:3.12-slim
-export GHOSTCO_HOME="$HOME/.ghostco"
-parent="$(mktemp -d)"
-export GHOSTCO_WORKSPACE="$parent/work"
-mkdir "$GHOSTCO_WORKSPACE"
-setfacl -m u:65534:rwx "$GHOSTCO_WORKSPACE"
-ghostco setup --base-url http://127.0.0.1:11434/v1 --model qwen2.5:3b
+## Read diagrams in the conversation
 
-export MM_URL='https://chat.example.invalid'
-export MM_OWNER_ID='ここを本人のユーザーIDに変更'
-ghostco serve
-```
+Use Markdown for headings, lists, quotes and tables. Open a long post with **Show more**. The plugin draws supported `mermaid` and `sysml` blocks locally. **Show source** reveals the original text. Try the [copyable examples](docs/diagrams.md). SysML supports a subset of v2 packages, part definitions, part usages and connections.
 
-`setfacl` は Linux の ACL ツールです。上の例は所有者だけが入れる一時ディレクトリの内側で、コンテナの UID 65534 に作業権限を付与します。通常運用では専用の保存先と固定の作業先を用意し、[権限と実行上限](docs/isolation.md) を確認してください。作業先の中に鍵、トークン、ブラウザの保存領域を置かないでください。
+<p align="center">
+  <a href="assets/screens/en/mermaid.png"><img src="assets/screens/en/mermaid.png" alt="A Markdown table and Mermaid flowchart in a chat reply" width="318"></a>
+  <a href="assets/screens/en/sysml.png"><img src="assets/screens/en/sysml.png" alt="Expanded post with Mermaid and a SysML v2 parts diagram plus a zoom control" width="318"></a>
+</p>
 
-pytest を使う依頼には、[検査用イメージ](docs/isolation.md#pytest-を使う作業環境) を作成してから `ghostco serve --runtime pytest` を使います。開始時に実行環境を固定し、承認時にも表示します。
+## Control what Research can read
 
-本人から専用 Bot に「hello.txt に テスト と書いて」と新規 DM を送ります。返信にある Python 全文を読み、意図どおりなら **その返信と同じスレッド** で承認します。ホストで `cat "$GHOSTCO_WORKSPACE/hello.txt"` を実行し、結果も照合してください。
+Open **Company → Settings and sharing** for instructions. On the machine that owns the browser, run `ghostco panel` and open the local address it prints on that same machine. Use the links in the panel header to switch languages.
 
-| DM での操作 | 動作 |
-| --- | --- |
-| 新規の自然文 / 同じスレッドへの追記 | 依頼を開始 / 直前の会話を使って追加依頼 |
-| `!approve 1a2b3c4d` | そのスレッドの表示済みプログラム1件を許可。番号は例 |
-| `!reject 1a2b3c4d` | 提案を拒否。別の実行には新しい承認が必要 |
-| `!status` | 状態、経過時間、残りの承認期限、配送結果、記録済みの版を確認 |
-| `!stop` | 停止を要求。書き込み済みの変更は残る |
-| `!help` / `!members` | 使い方 / この構成で呼べる担当を表示 |
-| `!profile public` / `!check` / `!ask 質問` | [閲覧専用スレッド](docs/browser.md) で登録ページを照合・要約 |
+<p align="center">
+  <a href="assets/screens/en/panel.png"><img src="assets/screens/en/panel.png" alt="Local browser settings with separate work, personal and public sharing choices"></a>
+</p>
 
-一度に動くのは1件です。別の依頼はキューに残さず、完了後の再送を案内します。1件につき承認待ち込み900秒、主モデル24回まで。承認は発行後300秒とジョブ期限の早い方で失効します。会話は直近8スレッドをメモリに保持し、再起動後は新規 DM から始めます。`!status` は再起動後も元のスレッドで使えます。
+Sign-in and sharing are separate. Work and personal profiles require OS user isolation. Grant access only to pages you intend to send to your configured model. Revoking permission stops later sharing. Previously sent text cannot be recalled.
 
-<details>
-<summary>指定したコードだけを提案させる</summary>
+## Operational limits
 
-依頼の末尾に `python exact` と書いたコードブロックを1つ置けます。モデルに影響範囲を説明させ、確認に進めると判定した場合だけ原文を提示します。差し替えや追加のプログラムは拒否します。本人による承認は毎回必要です。
+- **One active job.** A request gets up to 900 seconds and 24 primary model calls. Approval expires after five minutes or when the job deadline arrives, whichever comes first. A stopped job may already have written files.
+- **Uncertain results.** When the status is `UNKNOWN`, further runs on that workspace pause. Check `!status` in the original thread before taking action. See [recovery steps](docs/getting-started.md#when-something-stops).
+- **Data handling.** Mattermost may retain DMs. The configured model can receive requests, tool output and authorized page text. Keep secrets, personal profiles and unrelated files out of the workspace.
+- **Scope.** The workflow uses fixed roles. The [Ghost Bot](docs/ghost-bot-audit.md) and [M3 Code](docs/m3-code-audit.md) comparisons track features separately. [Upstream Ghost commands](docs/upstream.md) use an isolated local environment.
 
-````text
-この内容を一度だけ実行し、結果を教えてください。
-```python exact
-from pathlib import Path
-Path("note.txt").write_text("確認", encoding="utf-8")
-```
-````
-</details>
+## Contribute and verify
 
-## 3人で修正案を作る
-
-[社員名簿](examples/roster.example.json) と [必須検査](examples/checks.example.json) を対象リポジトリの外に置きます。名簿の例は `work` を使うので、先に [ブラウザの共有設定](docs/browser.md) を行ってください。作業先には、変更対象だけを含む専用の Git リポジトリを指定します。
-
-```sh
-ghostco serve --roster /path/to/roster.json --checks /path/to/checks.json
-```
-
-| 担当 | 受け取るもの | 本人に返すもの |
-| --- | --- | --- |
-| Research | 許可された登録ページ | 再現条件と根拠の要約 |
-| Dev | 要約と Git の基準版から作った専用コピー | 変更一覧と提出版の参照 |
-| QA | 提出版の読み取り専用コピーと登録済み検査 | 検査ごとの成否と検証した版 |
-
-QA には開発時とは別の承認が必要です。検査が通ったら、本人 DM の同じ「返信」から `!review` を送ると差分がその DM に投稿されます。`!adopt`（採用）、`!decline`（見送り）、`!revise`（再修正）に、表示された提出版を付けて [判断を1度だけ記録](docs/workflow.md#採否を記録する) できます。採否の記録だけでは実行も反映も始まりません。
-
-差し戻しは1回、合計5工程まで。最終報告にあるジョブ番号と提出版を使い、`ghostco review "$JOB_ID" "$PATCH_REF"` で [手元の差分と検証記録](docs/workflow.md) を読めます。元の作業ツリーへの反映、マージ、公開、本番反映は自動で行いません。
-
-## Mattermost で担当とスキルを選ぶ
-
-PC は検索欄の隣の「会社」、スマホ幅は上部の Ghost から[組織図とスキル](docs/guides/v0.1.9.md)を開けます。社長が決裁し、リンが受付を担当します。シオリの調査をもとにタクミが修正案を作り、ミオが別の環境で検査します。問題があれば開発へ戻します。同席者は進捗を確認できます。
-
-「入力チェックを直す」などの[スキル](docs/skills.md)を開いて「下書きに入れる」を押すと、空の投稿欄にだけ依頼文を入れます。入力済みの文と添付ファイルを保護し、自動送信はしません。
-
-## 自分の予定から依頼を準備する
-
-「会社」で[カレンダーまたは予定一覧](docs/plans.md)を開きます。日・週・月・年で見る、予定を検索する、毎週の予定を翌日に移す、取り消しから戻す、といった操作ができます。登録した部屋の依頼主は、予定を開いて下書きを作れます。自分用のメモは含めず、部屋への送信は自分で行います。時刻による自動実行はありません。
-
-## Mattermost の検索欄から依頼と案件を開く
-
-管理者が [Web 用プラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.10/ghost-company-v0.1.10.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
-
-- 「依頼」で全員か1人を選ぶと、書きかけの下書きの先頭に宛先が入ります。内容を確認して自分で送信してください。
-- 「案件」はこの部屋で読み込んだ最新30スレッドまでを表示します。通知時刻を確認し、[部屋の返信や本人の DM へ移動](docs/chat-design.md)できます。
-- 依頼の下の「返信」で進捗を読めます。依頼主は「この案件のDMを開く」でリンとの専用スレッドへ移動します。通知が古い場合は DM で同じ案件番号を探してください。
-- 案内から担当表、承認手順、差分と検査、資料の共有設定、開発予定、最新版を開けます。背景はタブごとに消せます。
-- [導入方法と個人用の拡張機能](docs/guides/v0.1.5.md) を参照してください。ネイティブのスマホアプリは対象外です。
-
-## グループで社員に依頼する
-
-**CEO がグループで指示すると、3人の担当が順に作業します。** CEO は `MM_OWNER_ID` の本人です。専用 Bot をグループ DM または非公開チャンネルに招待してください。本人 DM と同じ環境変数を設定して部屋 ID を渡すと、現在の参加者から [設定の候補](examples/office.example.json) を作れます。
-
-```sh
-umask 077
-# 作業先の外に用意した設定ディレクトリに保存する
-ghostco room "$CHANNEL_ID" --output /srv/ghost-config/office.json
-```
-
-`members` の全員を確認し、次のコマンドで受け付けを開始します。候補の作成だけでは Bot は投稿しません。参加者の ID を含むファイルは公開しないでください。
-
-```sh
-ghostco serve --roster /srv/ghost-config/roster.json \
-  --checks /srv/ghost-config/checks.json \
-  --office /srv/ghost-config/office.json
-```
-
-| CEO の投稿例 | 担当と動作 |
-| --- | --- |
-| `@all ログインの待機時間を調べて、修正と検査までお願いします` | Research が根拠を確認 → Dev が修正案を作成 → QA が提出された版を検査 |
-| `指示：ログイン時の不具合を直して` | `@all` と同じ3人に依頼。全員へのメンションを避けられる |
-| `@Research 待機時間の根拠は？` | 許可した資料だけで調査。回答は本人 DM へ |
-| `@Dev タイムアウトを直して` | 調査と QA を含む修正手順で対応 |
-| `@QA 現在の基準版を検査して` | Git HEAD の専用コピーに登録した検査を実施 |
-| `!members` / `!status` / `!stop` | 担当を表示 / 同じスレッドの進捗を確認 / その依頼を停止 |
-
-グループには担当の交代、`タクミの承認待ち`、`ミオの承認待ち`、完了などが届きます。**コードと承認番号は、Bot が作った本人 DM のスレッドに届きます。** そのスレッドで Dev と QA を別々に承認してください。グループに自分で書いた内容は同席者にも見えます。
-
-参加者の変更、部屋ごとの停止・再開、指示の別名、応答がないときの調べ方は [グループの運用ガイド](docs/office.md) にまとめています。
-
-## 社員ごとのアカウントを使う
-
-1. 同じ招待制の部屋に、本人・受付 Bot・Research・Dev・QA を参加させます。既存の1アカウント構成も引き続き使えます。
-2. `ghostco room` で参加者を取得し、[4アカウントの例](examples/office-speakers.example.json) に沿って `speakers` を追加します。役割と**ユーザー ID** を対応させます。ID はトークンと別の値です。
-3. 受付用の `MM_BOT_TOKEN` に加え、サービスの秘密管理から `GHOSTCO_RESEARCH_BOT_TOKEN`、`GHOSTCO_DEV_BOT_TOKEN`、`GHOSTCO_QA_BOT_TOKEN` を渡します。起動コマンドは上の `ghostco serve` と同じです。
-4. 部屋で `!members` を送り、表示された実ユーザー名を文頭に指定します。たとえば `@shiori 待機時間の根拠を確認して` で調査だけを依頼できます。
-
-`ghostco avatars ./ghost-avatars` は、王冠の社長 Ghost（`ceo.png`）、受付、社員のアイコン計5点を新しいフォルダーに保存します。Playwright と Chromium が必要です。[導入、画像の設定、投稿者の確認](docs/office.md#社員ごとに投稿者を分ける) を参照してください。
-
-**社員 Bot が部屋に送るのは担当別の定型文です。** 実際の調査・修正・検査はひとつの受信プロセスが順に管理します。社員同士が自由に会話したり、互いの処理を承認したりすることはありません。
-
-## Ghost Bot を管理する
-
-[専用環境の導入手順](docs/upstream.md) に従い、`GHOSTCO_HARNESS_VENV` を設定します。The Harness 0.93.0 と agent 0.7.0 を使います。通常の DM やデモには不要です。
-
-```sh
-ghostco ghost --help
-ghostco ghost list --json
-ghostco agent about --identity shiori
-```
-
-`shiori` は作成済みの人格 ID に置き換えます。[同じ4人をローカルで作る手順](docs/upstream.md#4人の表示名を確認する) もあります。`new`、`use`、`list`、`about`、`card`、`memory`、`usage`、`doctor` の8操作を管理端末から呼び出せます。記憶やカードには個人情報が含まれ得ます。チャットで管理コマンドを実行する機能はありません。この選択は3人の社員名簿とは独立しています。
-
-## 困ったとき
-
-| 症状 | まず確認すること |
-| --- | --- |
-| 依頼に反応しない | 1対1の DM で `!help`、登録した部屋で `!members` を試し、`MM_OWNER_ID` と参加者の一致を確認。編集や再配送では開始しない |
-| 社員 Bot の起動に失敗する | 全員のユーザー ID、各トークンの組み合わせ、Bot の重複・改名、全員の参加を確認。[担当を分ける手順](docs/office.md#社員ごとに投稿者を分ける) |
-| 承認できない | 本人の同じスレッドで、最新の8桁の番号と期限を確認。過去の番号、他の依頼、別工程では無効 |
-| `UNKNOWN` のまま | 同じスレッドで `!status`。ホスト記録と照合できるまで実行を保留。[中断時の照合](docs/isolation.md#中断後の照合) |
-| Docker で書けない | イメージ、専用ディレクトリの ACL、UID 65534 の権限を確認。QA のコピーは読み取り専用 |
-| 資料を読めない | `ghostco panel` で本人確認・共有設定を見直し、閲覧用スレッドで `!check`。初期状態は共有オフ |
-| 担当の割り当てが保留される | 名簿の3担当、許可した操作、基準コミット、検査ファイルの場所を確認。[名簿と提出版](docs/team.md) |
-| 旧設定と衝突する | 旧プロセスを停止し、保存先を明示。コピーで [移行と復元](docs/migration.md) を確認 |
-
-## 運用上の注意
-
-- **送信範囲**　DM は Mattermost に残り得ます。依頼、実行出力、共有を許可したページ本文は設定したモデルに渡ります。外部モデルには HTTPS と `--key-env MY_MODEL_API_KEY` のような環境変数名を使います。キーの値を設定ファイルやコマンドに書かないでください。
-- **結果が不明なとき**　`UNKNOWN` は終了を確認できない状態です。同じ作業先の新規実行を保留します。元のスレッドの `!status` でホストと Docker の終了記録を照合します。自動再実行や自動巻き戻しは行いません。[実行記録と復旧](docs/isolation.md) を参照してください。
-- **旧環境からの移行**　本配布版は `ghostco` と `nekoshift` の両方を提供します。[移行・切り戻し](docs/migration.md) と [受信履歴の抽出](docs/export-receipts.md) を用意しました。旧版の実データとの互換性は未確認です。
-
-## 検証と開発
+[Contribution guide](CONTRIBUTING.md) · [Issue tracker](docs/tasks.md) · [Verification record](docs/verification.md) · [Releases](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases) · [MIT license](LICENSE)
 
 ```sh
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
-python -m tools.check_docs --tag v0.1.10
+node --test tests/test_*.cjs
+python -m tools.check_docs --tag v0.1.11
+python -m tools.check_gallery
+python -m tools.check_release_screens
 ruff check src tests tools
 ```
 
-[本人 DM の通信](docs/lab.md) · [実モデルと Docker](docs/inference-lab.md) · [Chromium と HTTPS](docs/browser-lab.md) · [Linux の権限分離](docs/broker-lab.md) · [受け渡しの仕様](docs/team.md)
-
-[検証ワークフロー](.github/workflows/verify.yml) は使い捨ての Ubuntu で手動実行します。ローカルでスキップした試験、使い捨て環境で観測した結果、本人の [受入試験とスマートフォン試行](docs/acceptance.md) は分けて記録します。
-
-変更は [develop](https://github.com/Sunwood-ai-labs/ghost-company-ai/commits/develop/) で公開し、[Git Flow](CONTRIBUTING.md) に沿って検証した版を `main` でタグ付けします。[すべてのリリース](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases) · [MIT License](LICENSE)
+The [integration lab](.github/workflows/verify.yml) uses isolated Ubuntu runners. Browser-width checks and automated trials are separate from the [owner's smartphone pilot](docs/acceptance.md). Changes land on `develop` and verified releases are tagged on `main`. See the [Japanese edition](README.ja.md) for the complete operator reference.

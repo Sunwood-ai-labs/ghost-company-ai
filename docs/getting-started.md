@@ -1,0 +1,142 @@
+# Getting started with Ghost Company
+
+Start with a local file you can inspect. Then connect one Mattermost bot and try rejecting a proposal before you approve one. Add a private room only after the owner DM works.
+
+This guide targets `v0.1.11`. To check out the source, run `git clone --branch v0.1.11 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git` and enter `ghost-company-ai`. Some CLI messages and bot replies are in Japanese.
+
+## 1. Try the offline demo
+
+Use Python 3.11 or newer and Git. Installation may download dependencies. The demo itself needs no account, model, Docker daemon or network connection.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+ghostco --version
+ghostco demo --output ../ghostco-demo
+cat ../ghostco-demo/hello.txt
+```
+
+On Windows, use PowerShell from the same source directory.
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\ghostco.exe --version
+.\.venv\Scripts\ghostco.exe demo --output ..\ghostco-demo
+Get-Content -Encoding utf8 ..\ghostco-demo\hello.txt
+```
+
+The demo simulates the DM, model and approval. It runs a fixed program locally and checks for an empty directory before approval, one file containing `テスト` (“test”) afterward, and zero extra runs when the request arrives again. The output directory must be new. Use `ghostco demo` without `--output` to repeat the test in temporary storage.
+
+## 2. Connect the owner’s DM
+
+For the remaining steps, use a disposable Linux host with the package installed, a local Docker Engine, the ACL tools and a dedicated Mattermost bot. The receiver connects outbound. You can use the built-in chat commands without a web plugin.
+
+Use a fresh private home for settings, records and source copies. Keep the workspace separate. An approved program can read its contents, so leave out credentials, sockets, browser profiles and unrelated projects. Requests, output and authorized page text can reach the model. Mattermost can retain DMs.
+
+The example assumes Ollama already serves `qwen2.5:3b` locally. Check the image source and digest before use. Replace both Mattermost values with your HTTPS site root without `/api/v4` and the human owner’s 26-character user ID (lowercase letters and digits).
+
+```sh
+umask 077
+docker pull python:3.12-slim
+export GHOSTCO_HOME="$HOME/.ghostco-trial"
+parent="$(mktemp -d)"
+export GHOSTCO_WORKSPACE="$parent/work"
+mkdir "$GHOSTCO_WORKSPACE"
+setfacl -m u:65534:rwx "$GHOSTCO_WORKSPACE"
+ghostco setup --base-url http://127.0.0.1:11434/v1 --model qwen2.5:3b
+export MM_URL='https://chat.example.invalid'
+export MM_OWNER_ID='<owner-user-id>'
+ghostco serve
+```
+
+Enter the dedicated bot token at the hidden prompt. For unattended use, supply `MM_BOT_TOKEN` through a secret manager. For a remote Chat Completions endpoint, use HTTPS and pass an environment variable name such as `--key-env MY_MODEL_API_KEY` to `setup`. Keep the key value out of commands and files. Setup saves the configuration. The first model request tests connectivity.
+
+### Check the approval boundary
+
+1. As the owner, send `!help` in a one-to-one DM with the bot. Look for the command list. Start a new top-level message saying “Write the UTF-8 text テスト to hello.txt in the working directory.”
+2. Read the entire proposed Python program and the runtime. In a second terminal, set `GHOSTCO_WORKSPACE` to the same absolute path and check that `test ! -e "$GHOSTCO_WORKSPACE/hello.txt"` succeeds.
+3. Reply **in the proposal’s DM thread** with `!reject 1a2b3c4d`, replacing the example with the displayed code. Check `!status` and confirm the file is still absent.
+4. Send a fresh request. If the program does exactly what you intend, reply there with `!approve` followed by a space and the new eight-digit hexadecimal code. Compare the bot’s report with `cat "$GHOSTCO_WORKSPACE/hello.txt"` on the host. Reject unexpected code, including unrelated reads.
+
+Each approval covers one program. It expires after 300 seconds or at the job deadline, whichever comes first. One job can run at a time, with 900 seconds including approvals and up to 24 primary model calls. Busy requests do not queue. Send `!stop` in the original thread to request cancellation. Writes may survive.
+
+Docker mounts the workspace at `/work` and runs as UID/GID 65534 with a read-only root filesystem and loopback networking only. The host does not pull missing images or fall back to local Python. For pytest, build from the source directory with `docker build -t ghostco-pytest:3.12 - < Dockerfile.pytest` and add `--runtime pytest` when starting `ghostco serve`. Review tests and fixtures as executable code. See [Docker limits and recovery](isolation.md).
+
+## 3. Prepare Research, Dev and QA
+
+Stop the idle receiver with Ctrl+C before changing modes. Keep the same shell, home and Mattermost settings. Choose a dedicated, non-sensitive Git repository with a committed baseline. Replace the path below. Team jobs copy regular files from `HEAD` and omit uncommitted changes, links and submodules. The baseline limit is 4,096 files and 32 MiB.
+
+```sh
+export GHOSTCO_WORKSPACE='/absolute/path/to/trial-repository'
+git -C "$GHOSTCO_WORKSPACE" rev-parse HEAD
+git -C "$GHOSTCO_WORKSPACE" status --short
+config="$(mktemp -d)"
+cp examples/roster.example.json "$config/roster.json"
+cp examples/checks.example.json "$config/checks.json"
+```
+
+Keep the configuration directory outside the repository and writable only by the administrator. Use durable private paths for ongoing service. Review the [roster](../examples/roster.example.json) and [checks](../examples/checks.example.json) before startup. The sample check expects a root-level `settings.json` with numeric `login_timeout_seconds` equal to 30. Adapt it to the project. Each check should verify the required behavior independently and exit nonzero on failure.
+
+### Choose what Research can read
+
+Sharing starts off. The sample roster selects `work`, a registered GitHub notifications page. For a public trial, change Research’s `profile_id` in the copied roster to `public`. This opens only `https://example.com/`. It can demonstrate reading a page, but cannot supply evidence about a private project. Insufficient evidence can stop a job before Dev starts.
+
+```sh
+python -m pip install '.[browser]'
+python -m playwright install chromium
+ghostco panel --port 8765
+```
+
+Run as a non-root user with Chromium sandboxing enabled. On the same host open `http://127.0.0.1:8765/`, sign in as `admin` with the password printed in the terminal and save permission to share the public page text. Keep the panel local and its output private. Stop the panel after saving. Start the team receiver from the same shell.
+
+```sh
+ghostco serve --roster "$config/roster.json" --checks "$config/checks.json"
+```
+
+Send `!profile public` in a new owner DM. Reply in that thread with `!check` and then `!ask What is this page for?`. Check the answer against the page. A profile selection in a DM does not change the roster. After a policy change, start a new thread.
+
+For `work` or `personal`, follow [private browser setup](browser.md) first. Use separate non-root Linux accounts for the browser and trusted Research process, a fresh browser profile, manual sign-in and a separate sharing grant. Set `GHOSTCO_BROWSER_UID` on the receiver to the browser account’s numeric UID. Keep Dev and QA away from both accounts and their sessions. Never copy a personal profile. Revocation cannot recall text already sent to a model.
+
+## 4. Register one private room
+
+Stop the idle team receiver. Invite the owner and coordinator bot to a private channel (`P`) or group DM (`G`). Public channels are unsupported. Replace the channel ID and run the following in the same shell.
+
+```sh
+export CHANNEL_ID='<mattermost-channel-id>'
+ghostco room "$CHANNEL_ID" --output "$config/office.json"
+```
+
+This reads membership without posting or inviting anyone. The output file must be new. Compare the channel ID, type and **every** member ID with Mattermost and the [room example](../examples/office.example.json). Keep this file private. Start the receiver only after you approve the list.
+
+```sh
+ghostco serve --roster "$config/roster.json" \
+  --checks "$config/checks.json" --office "$config/office.json"
+```
+
+As the owner, post `!members` and check the roles. Then send `!qa Run the baseline checks` to test the committed version. Open the coordinator’s new DM thread and inspect the check before approving it. Compare the reported result with the committed input. A failing baseline can be the expected result.
+
+| Start a new room post with | What happens |
+| --- | --- |
+| `!research` | Research reads the registered source and sends findings privately. |
+| `!team` or `!dev` | Research gathers evidence, Dev edits a private copy and QA checks the submitted version. |
+| `!qa` | QA checks a read-only copy of Git HEAD. |
+
+For a relevant registered source, try `!team Investigate the login timeout, update settings.json to match the documented value and run the checks.` The room sees your request and progress. Keep sensitive details out of it. Only `MM_OWNER_ID` can direct work, stop it or approve execution. Use the matching coordinator DM for code, approval codes and results. Approve each Dev program and each QA check separately. QA uses a separate read-only copy. One rework cycle is allowed.
+
+After QA passes, send `!review` in that DM thread to post the diff there. To keep the diff local, copy the full job and patch references from `!status` into `JOB_ID` and `PATCH_REF` and run `ghostco review "$JOB_ID" "$PATCH_REF"` under the same account and home. Compare the tested version and the changes. Record one decision with `!adopt`, `!decline` or `!revise` followed by the full `P…` reference. Adoption leaves the original repository untouched. Apply reviewed changes manually. A revision needs a fresh request.
+
+## 5. Add the Web App interface
+
+Download the [v0.1.11 plugin and checksums](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.1.11). Check the archive against the published digest before enabling it in the Mattermost System Console. Reload Mattermost Web and open **Company** beside search, or **Ghost** at the top of a narrow screen. In Japanese, the first shortcut after search is the Company button. The control beside Close switches languages. The [screenshots](../README.md) show each step, including the separate language setting in the local browser panel.
+
+Use `ghostco avatars ./ghost-avatars` to export the coordinator, Research, Dev, QA and crowned CEO avatars into a new directory. Each PNG is 256 pixels square. The command only writes files. Apply a profile picture to its intended account in Mattermost if you want to use it.
+
+## When something stops
+
+- **Room silent** — Check `!help` in the owner DM. Check the room type and exact membership. After a join or departure, generate a new candidate, review it and restart. Use `!pause` and `!resume` for new requests in that room. Omitting `--office` disables groups.
+- **Docker cannot write** — Check the selected image and UID 65534 access to the dedicated directory. Keep QA read-only.
+- **Unknown outcome** — Leave the workspace on hold. Send `!status` in the original owner DM thread. Have the administrator match the recorded full container ID and `ghostco-<run_id>` name, inspect the exit status and check the files. Preserve evidence before cleanup. A recovered exit code cannot establish which files changed. Never resubmit while the state remains `UNKNOWN`. There is no automatic retry or rollback.
+
+See [room operations and optional employee bots](office.md), [team constraints](team.md), [checks and decisions](workflow.md) and the [project overview](../README.md).

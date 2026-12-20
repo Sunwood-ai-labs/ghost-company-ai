@@ -1,9 +1,13 @@
 * { box-sizing: border-box }
 :root { color: #191934; background: #f7f7fc; font: 15px/1.65 system-ui, "Yu Gothic UI", sans-serif; accent-color: #5741bd }
-body { margin: 0 }
+body { margin: 0; overflow-wrap: anywhere }
 header { background: #161630; color: white }
 nav, main { width: min(92%, 968px); margin: 0 auto }
 nav { display: flex; align-items: center; gap: 12px; padding: 14px 0; font-size: 20px; letter-spacing: -.02em }
+.languages { display: flex; flex-wrap: wrap; gap: 4px; font-size: 14px }
+.languages a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; color: white; text-underline-offset: 4px }
+.languages a[aria-current] { background: #393960; border-radius: 8px; text-decoration: none; font-weight: 700 }
+.languages a:focus-visible { outline-color: white }
 nav svg { width: 52px; height: 40px }
 nav span { margin-left: auto; color: #cccaff; font-size: 13px; letter-spacing: .04em }
 main { padding: 38px 0 }
@@ -14,7 +18,7 @@ form { padding: 26px 28px; display: grid; align-items: start; grid-template-colu
 .restriction { padding: 14px 28px; color: #734223; background: #fff7ef; border-bottom: 1px solid #efdfcf }
 .restriction a { display: flex; align-items: center; width: fit-content; min-height: 44px; color: #4630a6; text-underline-offset: 3px }
 form + form { border-top: 1px solid #dedfeb }
-h2 { font-size: 19px; margin: 0 0 4px; display: flex; align-items: center; gap: 14px }
+h2 { flex-wrap: wrap; font-size: 19px; margin: 0 0 4px; display: flex; align-items: center; gap: 14px }
 small, .url { font-size: 13px; color: #464765 }
 .url { display: block; word-break: break-all; font-family: ui-monospace, Consolas, monospace }
 small { display: inline-block; margin-top: 4px }
@@ -22,7 +26,7 @@ em { font: 600 12px/1.5 system-ui, sans-serif; padding: 3px 10px; border-radius:
 em.active { color: #24563e; background: #ddf6e6 }
 em.blocked { color: #903900; background: #fff0e6 }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px }
-button, input { font: inherit; color: inherit }
+button, input { max-width: 100%; font: inherit; color: inherit }
 button { border: 1px solid #cecfdf; border-radius: 8px; background: #fff; padding: 7px 15px; cursor: pointer; min-height: 44px; font-weight: 600; font-size: 14px }
 button:hover { background: #efedfc }
 button[value=save] { background: #5540b9; border-color: #5540b9; color: white }
@@ -40,9 +44,11 @@ footer { color: #40405b; font-size: 14px; padding-left: 12px; border-left: 3px s
 @media(max-width:720px) {
   main { padding: 22px 0 }
   nav { font-size: 17px; gap: 6px; flex-wrap: wrap; padding: 9px 0 }
+  .languages { margin-left: auto }
   nav span { font-size: 12px }
   nav svg { width: 44px }
   form { grid-template-columns: minmax(0, 1fr) }
+  input[type=checkbox] { flex-shrink: 0 }
   .actions { gap: 12px }
   .actions label { min-height: 44px; display: inline-flex; align-items: center }
   .restriction { padding: 10px 14px }

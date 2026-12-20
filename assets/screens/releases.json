@@ -1,0 +1,85 @@
+{
+  "v0.1.0": {
+    "run": 50554721313,
+    "images": {
+      "assets/screens/v0.1.0/profiles.png": "e440b78fc187a1f16be1df168117230cdb5c7f75e33f57d1372ccbb67e599a7d"
+    }
+  },
+  "v0.1.1": {
+    "run": 50556298918,
+    "images": {
+      "assets/screens/v0.1.1/room.png": "53d685512f65fe79cd2ade2289ae18ef0e72832aefb554cf290dbf0ec988ee0f"
+    }
+  },
+  "v0.1.2": {
+    "run": 50557162368,
+    "images": {
+      "assets/screens/v0.1.2/approval-stages.png": "6cb57026258e05bdec4b4f719225aeb54938db95a5315033be068a34f764b235"
+    }
+  },
+  "v0.1.3": {
+    "run": 50559212949,
+    "images": {
+      "assets/screens/v0.1.3/authors.png": "faff8cda0037a9faeea75d31e7e70dd5a1f21969a4d16c1111356cbf3fe18bef"
+    }
+  },
+  "v0.1.4": {
+    "run": 50564577294,
+    "images": {
+      "assets/screens/v0.1.4/names.png": "6e05702b8c78ab6369b8e906fd20e385dd630278dd2ffd76d246d83cbeb26b35"
+    }
+  },
+  "v0.1.5": {
+    "run": 50568255153,
+    "images": {
+      "assets/screens/v0.1.5/guide.png": "4d62ed21b3c8056d0d71b94b7b047ef07e54769668aa101fef7560c4168a367f"
+    }
+  },
+  "v0.1.6": {
+    "run": 50571279437,
+    "images": {
+      "assets/screens/v0.1.6/case.png": "0744c9c636cf04c97d11919512306943e9887f9dcaa2adb98b822bb168d4edf0",
+      "assets/screens/v0.1.6/review.png": "97bc18e43c1ac6f3197008bf844d323b2df2413bf555a914d62b354224837e66"
+    }
+  },
+  "v0.1.7": {
+    "run": 50576157279,
+    "images": {
+      "assets/screens/v0.1.7/draft.png": "a5079a5523ca735d617bdd9c36992cc133c92d123861e177121de3d34a4e0c09",
+      "assets/screens/v0.1.7/assign.png": "7b8f720516fd1caa07fd3d25c1e0672c3852df2bf31944b49d8192098d57a1ca",
+      "assets/screens/v0.1.7/cases.png": "f41d6d1bd28e3d4d3f6c5c131de0cfee052b88c19da7ba52b4934c5f46d6fcc7"
+    }
+  },
+  "v0.1.8": {
+    "run": 50582750884,
+    "images": {
+      "assets/screens/v0.1.8/pastel.png": "299ae1ecd8d4ea1036b49142ac3f87356cca6e4aceb7b7f20781ca8d0bd54f54",
+      "assets/screens/v0.1.8/colors.png": "2a55f823902d456784fdba31b3df98b96ba7d20221fdd07a83edef8210c6c4dd",
+      "assets/screens/v0.1.8/diagrams.png": "7ea770584bd8631c4ce76b6bf922d65138bc4f1f2339294c6947187b9d2f24e5"
+    }
+  },
+  "v0.1.9": {
+    "run": 50586930356,
+    "images": {
+      "assets/screens/v0.1.9/company.png": "bd5569c17c3e3a17eb88e6ea3292cdf15f0ccb615c9ffff7a21583de26df6a85",
+      "assets/screens/v0.1.9/roles.png": "2c7c98440c5b459e24bc9786f463810bb448bd80768739fcc0dea705a4391d50",
+      "assets/screens/v0.1.9/skills.png": "7dd28be0076a8719bba413fef78a55d7ac28b848bed607148f411784f5344d3c"
+    }
+  },
+  "v0.1.10": {
+    "run": 50589692455,
+    "images": {
+      "assets/screens/v0.1.10/calendar.png": "4eaa92ae6b1b440cd34192baacd4aaf330c8168c909c2c20c94a18b0c9f4a491",
+      "assets/screens/v0.1.10/schedule.png": "0d9551814070d0cef2ba9f66afac078daeed80a0df4b34b288276cd73171afea"
+    }
+  },
+  "v0.1.11": {
+    "run": 50591245797,
+    "images": {
+      "assets/screens/v0.1.11/english.png": "baaf74854e8c2e83cfc8efad8b0b4b017fddc28ed8d6325cb66a052967d50468",
+      "assets/screens/v0.1.11/japanese.png": "a9b4a00caa522473b531a529a8cfbf765eba40114a24c6fcb8b6c2e58f2c7b2b",
+      "assets/screens/v0.1.11/workspace.png": "dcf1995596aa874a9aae60e28eb25cd16b8dc2426806654f8595e032962e5ade",
+      "assets/screens/v0.1.11/source.png": "dff8fd5b54e5f4188e2a76dde17003968d87a7ba958c34be220ff1c7317a5435"
+    }
+  }
+}

@@ -65,3 +65,10 @@ def test_release(repo):
     (repo / "docs/releases/v0.3.1.md").touch()
     (repo / "README.md").write_text("# Start\nv0.3.1", encoding="utf-8")
     assert check(repo, "v0.3.1") == []
+
+
+def test_translation_targets_and_release_version(repo):
+    (repo / "README.ja.md").write_text("[導入](missing.md)", "utf-8")
+    assert "README.ja.md:1: missing.md missing target" in check(repo)
+    (repo / "README.ja.md").write_text("v0.4.10", "utf-8")
+    assert "README.ja.md must mention v0.4.1" in check(repo, "v0.4.1")

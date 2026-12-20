@@ -17,10 +17,11 @@
 | [#28](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/28) | CEO | Web | v0.1.9 | 確認済み | 組織図と本人役のチャットで同じ王冠のGhostを表示し本人だけの承認を維持する | [資料](../tests/test_avatars.py) |
 | [#27](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/27) | NOTICE | Web | v0.1.9 | 確認済み | 送信を無効のままメール未設定の帯だけを消し日英両方の撮影を検査する | [資料](../tests/test_lab_workspace.py) |
 | [#26](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/26) | CHECKS | 運用 | v0.1.9 | 確認済み | pushと公開時に別々に試験し配布物の再導入を確認する | [資料](../.github/workflows/checks.yml) |
-| [#23](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/23) | LOCALE | Web | v0.1.11 | 進行中 | 英語と日本語を切り替えられる。投稿と承認対象は書き換えない | [資料](../docs/roadmap.md) |
-| [#24](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/24) | GALLERY | 文書 | v0.1.11 | 進行中 | 英語のREADMEと日本語版に公開用の実画面を掲載し相互に移動できる | [資料](../docs/roadmap.md) |
+| [#23](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/23) | LOCALE | Web | v0.1.11 | 確認済み | 英語と日本語を切り替えられる。投稿と承認対象は書き換えない | [資料](../docs/roadmap.md) |
+| [#30](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/30) | RELEASEUI | 文書 | v0.1.11 | 確認済み | 画面変更のある版に対応する実画面・説明・原寸リンクを掲載し公開先でも照合する | [資料](../tools/check_release_screens.py) |
+| [#24](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/24) | GALLERY | 文書 | v0.1.11 | 確認済み | 英語のREADMEと日本語版に公開用の実画面を掲載し相互に移動できる | [資料](../docs/roadmap.md) |
 | [#5](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/5) | CAL | Web | v0.1.10 | 確認済み | 日付と一覧から本人の予定を作成・編集・移動・取消・復元できる | [資料](../docs/plans.md) |
-| [#29](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/29) | WHEEL | 運用 | v0.1.10 | 検証待ち | 配布物と追跡ファイルをバイト単位で比較し破損と混入を検出する | [資料](../tools/check_wheel.py) |
+| [#29](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/29) | WHEEL | 運用 | v0.1.10 | 確認済み | 配布物と追跡ファイルをバイト単位で比較し破損と混入を検出する | [資料](../tools/check_wheel.py) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | SOLO | 受入担当 | v0.2.0 | 検証待ち | AT-01〜16 全件合格かつ本人のスマホで20件中17件以上成功 | [資料](../docs/acceptance.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | CORE | 実行基盤 | v0.2.0 | 一部 | 停止・再起動・承認競合を実運用条件で再現し二重実行を防ぐ | [資料](../docs/verification.md) |
 | [#6](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/6) | DM | 通信 | v0.2.0 | 一部 | 本人アカウントの元スレッドで依頼と承認を完結できる | [資料](../docs/office.md) |
