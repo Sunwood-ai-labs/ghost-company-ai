@@ -247,7 +247,7 @@ async def exercise(mm, transport, repo, qa):
     from tools.lab_speakers import request_review
 
     await request_review(
-        mm, mm.group, root, dm_root, refs, '+{"login_timeout_seconds"：30}', explicit_page=True
+        mm, mm.group, root, dm_root, refs, '+{"login_timeout_seconds":30}', explicit_page=True
     )
     return root
 

@@ -119,7 +119,7 @@ class TouchPreview(IsolatedAsyncioTestCase):
         self.dialog = Mock(count=AsyncMock(return_value=0), wait_for=AsyncMock())
         self.page.locator.side_effect = {
             f'#threadViewerScrollContainer [id$="{TICKET["id"]}"]': card,
-            ".gc-drive:visible": self.dialog,
+            "section.gc-library:visible": self.dialog,
         }.__getitem__
         self.preview = AsyncMock()
         self.preview.inner_text.return_value = SOURCE
@@ -128,7 +128,7 @@ class TouchPreview(IsolatedAsyncioTestCase):
         self.version = AsyncMock(return_value=str(FILE["version"]))
         self.dialog.locator.side_effect = {
             'pre[data-drive="preview"]': self.preview,
-            ".gc-library h3": SimpleNamespace(inner_text=self.name),
+            "h3": SimpleNamespace(inner_text=self.name),
             '[data-drive="version"]': SimpleNamespace(input_value=self.version),
         }.__getitem__
         self.phone = Phone(self.mm, self.page)

@@ -231,8 +231,14 @@ class Acceptance(unittest.TestCase):
                         post["props"]["ghostco_kind"] = "result"
                 else:
                     self.assertNotIn(name, body["message"])
-                    answer = "不明" if fault == "history" else name.replace(".", "．")
-                    post = reply(None, answer)
+                    answer = "不明" if fault == "history" else name
+                    detail = (
+                        "DONE　J-" + ("a" if fault == "reused" else "b") * 32 + "\nDev　" + answer
+                    )
+                    if fault == "follow_inline":
+                        post = reply(None, answer)
+                    else:
+                        post = reply("result", "作業が完了しました。", [store("報告.txt", detail)])
                     if fault == "receipt":
                         reply(None, "受付　依頼")
                     if fault == "double":
@@ -281,6 +287,8 @@ class Acceptance(unittest.TestCase):
             "double",
             "receipt",
             "follow_file",
+            "follow_inline",
+            "reused",
         ):
             with self.subTest(fault=fault), self.assertRaises(ValueError):
                 self.probe(fault)

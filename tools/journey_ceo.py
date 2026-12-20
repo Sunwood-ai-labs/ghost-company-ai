@@ -36,7 +36,7 @@ async def _capture(ui, mm, output, name, tickets):
     # Mask only synthetic vote strings, then restore the exact text before continuing.
     page = ui.page
     if name != "02-answer":
-        require(not await page.locator(".gc-drive:visible").count())
+        require(not await page.locator("section.gc-library:visible").count())
     restore = await page.evaluate_handle(
         """tickets => {
         const saved = [];

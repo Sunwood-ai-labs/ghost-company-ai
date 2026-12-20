@@ -200,8 +200,15 @@ def exercise(
                     and not msg.startswith("受付")
                 )
                 if stage == "followup":
-                    require(not kind and "ghostco_drive" not in props)
-                    require(msg.strip().replace("．", ".") == name)
+                    require(
+                        kind == "result"
+                        and "ghostco_drive" in props
+                        and msg == "作業が完了しました。"
+                        and nonce not in msg
+                    )
+                    (detail,) = documents(client, owner, bot, channel, post)
+                    echo = re.fullmatch(r"DONE　J-([a-f0-9]{32})\nDev　" + re.escape(name), detail)
+                    require(echo and echo[1] != job_id)
                     found.append(True)
                     continue
                 if stage == "approval":

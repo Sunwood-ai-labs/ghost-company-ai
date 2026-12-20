@@ -224,10 +224,10 @@ async def exercise(mm, cfg, channel, speakers, ui):
         await capture(mm, channel, root, Path(dest), speakers=speakers)
     await ui.send("!usage", topic)
     receipt, usage = await receive("モデル呼び出し")
-    tally = await ui.visible(receipt, "モデル呼び出し")
-    if receipt["props"].get("ghostco_drive"):
-        await ui.visible(receipt, "資料を開く")
-        tally = usage
+    await ui.visible(receipt, "利用量と費用")
+    require(receipt["props"].get("ghostco_drive"))
+    await ui.visible(receipt, "資料を開く")
+    tally = usage
     n, rows = ledger.call_history(job.job_id)
     require(n == 3 and [r["role"] for r in rows] == ["research", "dev", "dev"])
     require("合計3回" in tally and "research 1回" in tally and "dev 2回" in tally)
@@ -259,7 +259,7 @@ async def exercise(mm, cfg, channel, speakers, ui):
     async with ui.page.expect_request(f"{mm.site}/labteam/pl/{receipt['id']}", timeout=10000):
         await dialog.locator('[data-private="case"]').tap()
     await ui.page.locator("#reply_textbox:visible").wait_for(timeout=12000)
-    await ui.visible(receipt, "モデル呼び出し")
+    await ui.visible(receipt, "利用量と費用")
     phase("tapped Owner tools and returned to the same private usage report")
 
     # Acceptance records are independent of both execution approvals.

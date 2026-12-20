@@ -56,6 +56,31 @@ _DECIDE = re.compile(r"!(adopt|decline|revise) (P[0-9a-f]{63})")
 _CHOICES = {"adopt": "採用", "decline": "見送り", "revise": "再修正"}
 
 
+def _concise_answer(question: str, answer: str) -> str:
+    """Quote a single, unqualified value already present in a prose answer."""
+    if _DOCUMENT.search(answer) or re.search(
+        r"[!\n？?！]|未定|不明|候補|予定|可能性|確定して|おそらく|推測|多分|たぶん|かもしれ|または|あるいは|ではな|でなく|以外|変更|中止|取り消|誤り|らしい|ようです|と考え|と思い|でしょう",
+        answer,
+    ):
+        return answer
+    value = answer.strip()
+    if re.search(r"日付(?:だけ|のみ)", question):
+        date = re.fullmatch(
+            r"(?:[^\d。！？?、,]{1,40}(?:は|[:：])\s*)?((?:\d{4}年)?\d{1,2}月\d{1,2}日)(?:です|となります|になります)?[。．.]?",
+            value,
+        )
+        if date:
+            return date[1]
+    if label := re.search(r"([一-龥]{1,6})名(?:だけ|のみ)", question):
+        name = re.fullmatch(
+            rf"{label[1]}名?(?:は|[:：])\s*([^\s。．、,;:：<>]{{1,60}}?)(?:です|となります|になります)?[。．.]?",
+            value,
+        )
+        if name and not re.search(r"か|また|もしくは|[/／・]|と(?:[一-龥]{2,})", name[1]):
+            return name[1]
+    return answer
+
+
 def _ticket(scope: Scope) -> str:
     """A display hint only. Rely on the full room and root for routing."""
     digest = hashlib.sha256(f"{scope.channel}/{scope.root}".encode()).hexdigest().upper()
@@ -86,7 +111,7 @@ def _review_page(patch: str, text: str, page: int, choice: str) -> str:
         )
     return (
         f"変更と検査　{page}/{pages}　QA 合格・未反映\n"
-        "一部の記号は表示用に全角にしています。\n"
+        "縦線の右側に変更内容を示します。\n"
         + body
         + "\n\n"
         + action
@@ -485,6 +510,7 @@ class Run:
                 )
                 if proposal.code is not None:
                     raise Halt("FAILED", "回答だけを求める依頼で実行の提案を拒否しました。")
+                proposal = replace(proposal, summary=_concise_answer(text, proposal.summary))
             else:
                 proposal = await self.propose(instructions, messages)
             if verbatim and not turn and proposal.code != verbatim:

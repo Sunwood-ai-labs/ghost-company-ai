@@ -327,14 +327,14 @@ async def open_record(page, post, body):
         f'#threadViewerScrollContainer [id$="{post["id"]}"] button[data-gc-file="{fid}"]'
     ).filter(has_text="資料を開く")
     await button.click()
-    preview = page.locator('.gc-drive [data-drive="preview"]:visible')
+    preview = page.locator('section.gc-library [data-drive="preview"]:visible')
     await preview.wait_for()
     require(await preview.text_content() == body)
     return preview
 
 
 async def close_record(page):
-    drive = page.locator(".gc-drive:visible")
+    drive = page.locator("section.gc-library:visible")
     if await drive.count():
         await page.keyboard.press("Escape")
         await drive.wait_for(state="hidden")

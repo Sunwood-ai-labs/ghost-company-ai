@@ -357,7 +357,7 @@ async def exercise(mm, settings, channel, speakers, qa, browser):
             require(not re.search(r"[a-z0-9]{26}|[a-f0-9]{8}", text))
 
     check_room(posts)
-    await request_review(mm, channel, root, topic, refs, '+{"login_timeout_seconds"：30}')
+    await request_review(mm, channel, root, topic, refs, '+{"login_timeout_seconds":30}')
     if destination := os.environ.get("GHOSTCO_SCREEN_DIR"):
         from tools.lab_office_screen import capture
 

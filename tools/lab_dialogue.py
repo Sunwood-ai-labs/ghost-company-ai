@@ -15,6 +15,7 @@ from pathlib import Path
 import httpx
 from aiohttp import web
 
+from ghostco.mattermost import format_message
 from tools.acceptance import require
 from tools.lab_inference import MODEL, completions, ollama, run_cli
 from tools.lab_mattermost import lab
@@ -152,14 +153,19 @@ async def dialogue(mm, answers):
                     require(not (reply["type"] or reply["delete_at"] or reply["edit_at"]))
                     body = reply["message"]
                     require(len(body) <= 120 and not FORBIDDEN.search(body))
-                    require(answers[n] in body)
+                    quoted = body.strip(" 。.．")
+                    print(
+                        f"Observed DM {n + 1} raw={len(answers[n])} shown={len(body)} quoted={quoted in answers[n]} date={bool(DATE.search(body))}",
+                        flush=True,
+                    )
                     if n == 0:
-                        require(DATE.search(answers[n]))
+                        require(body == format_message(answers[n]) and DATE.search(body))
                     elif n == 1:
-                        require(DATE.fullmatch(body.strip(" 。.．")))
+                        require(DATE.fullmatch(quoted) and quoted in answers[n])
                     else:
                         require(
-                            "若葉会議室" in answers[n]
+                            quoted == "若葉会議室"
+                            and quoted in answers[n]
                             and "青葉" not in body
                             and not DATE.search(body)
                         )

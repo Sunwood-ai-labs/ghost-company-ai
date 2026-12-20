@@ -253,7 +253,7 @@ class Phone:
         await button.wait_for()
         require(await button.get_attribute("data-gc-file") == ref["id"])
         require("資料を開く" in await button.inner_text())
-        dialog = self.page.locator(".gc-drive:visible")
+        dialog = self.page.locator("section.gc-library:visible")
         require(not await dialog.count())
         await button.tap()
         await dialog.wait_for()
@@ -261,7 +261,7 @@ class Phone:
             preview = dialog.locator('pre[data-drive="preview"]')
             await preview.wait_for()
             await preview.scroll_into_view_if_needed()
-            require(await dialog.locator(".gc-library h3").inner_text() == ref["name"])
+            require(await dialog.locator("h3").inner_text() == ref["name"])
             require(
                 await dialog.locator('[data-drive="version"]').input_value() == str(ref["version"])
             )

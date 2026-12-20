@@ -34,7 +34,7 @@ function linkedRow(rows,ref) {
 
 // Documents stay in the Mattermost service. Discard the view on room or account change.
 function openDrive({content,put,make,work,entities,current,c,lang,fail},target) {
-    const ui = put(content,"section","","gc-library gc-drive");
+    const ui = put(content,"section","","gc-library");
     const here = () => ui.isConnected && work.open && current() &&
         entities().channels.channels[c.id]?.id === c.id && !entities().channels.channels[c.id].delete_at;
     const own = entities().users.currentUserId;

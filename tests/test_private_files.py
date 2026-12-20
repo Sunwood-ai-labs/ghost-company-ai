@@ -165,3 +165,36 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([m[2] for m in self.dm.sent], ["今日の会場は青葉会議室です。"])
         self.assertEqual(self.dm.sent[0][3], {"ghostco_kind": "answer", "ghostco_reader": OWNER})
         self.assertFalse(self.dm.store.rows)
+
+    async def test_just_one_field_is_quoted_from_the_answer(self):
+        for n, (question, reply, want) in enumerate(
+            [
+                ("日付だけ教えて", "受付開始は8月11日です。", "8月11日"),
+                ("会社名だけ教えて", "会社名：北村商事", "北村商事"),
+                ("会場名だけ短く教えて", "会場は梅会館です。", "梅会館"),
+                ("開催日を一文で教えて", "次回は8月11日です。", "次回は8月11日です。"),
+                ("日付だけ教えて", "5月5日か5月6日です。", "5月5日か5月6日です。"),
+                ("日付だけ教えて", "4月2日かもしれません。", "4月2日かもしれません。"),
+                (
+                    "日付だけ教えて",
+                    "当初の4月2日は変更されました。",
+                    "当初の4月2日は変更されました。",
+                ),
+                (
+                    "会場名だけ教えて",
+                    "会場は未定です。候補は梅会館です。",
+                    "会場は未定です。候補は梅会館です。",
+                ),
+                ("会場名だけ教えて", "会場は未定です。", "会場は未定です。"),
+                ("会場名のみ教えて", "会場は月の間か松の間です。", "会場は月の間か松の間です。"),
+                ("日付だけ教えて", "仮の予定は3月21日です。", "仮の予定は3月21日です。"),
+                ("日付だけ教えて", "誤りは2月2日です。", "誤りは2月2日です。"),
+            ]
+        ):
+            with self.subTest(question=question, reply=reply):
+                self.model.propose.side_effect = [Proposal(reply)]
+                await self.router.handle(
+                    Post(ROOT if not n else str(n) * 26, CHANNEL, ROOT, question)
+                )
+                await asyncio.wait_for(self.router.active.task, 3)
+                self.assertEqual(self.dm.sent[-1][2], want)
