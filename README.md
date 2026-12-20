@@ -10,7 +10,7 @@
 
 Ghost Company is a self-hosted coding assistant for one human decision-maker and four AI teammates. A request in a registered room starts a sequence of research, development and independent QA. Teammates can follow progress in the room. Only the configured owner can authorize execution.
 
-[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.1.13](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.1.13) · [What changed](docs/releases/v0.1.13.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
+[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.2.0](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.2.0) · [What changed](docs/releases/v0.2.0.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
 
 <p align="center">
   <a href="assets/screens/en/room.png"><img src="assets/screens/en/room.png" alt="Mint workspace with the CEO's login-timeout request and six replies on the right"></a>
@@ -69,12 +69,16 @@ Use `@team` in a registered group DM or private channel. The alias `@all` may al
 
 You can start with one dedicated bot in a DM. Add a [roster and checks](docs/getting-started.md#3-prepare-research-dev-and-qa) for the three-stage flow. Separate [speaker accounts](examples/office-speakers.example.json) let each teammate post under their own name.
 
+## What happens if the last message never arrives?
+
+Reply with `!status` in the original DM. Check the job state, the delivery status and the recorded file changes before sending a new request. In the [recovery test](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50610697373/job/156166173135), the server rejected the last message. After a restart, the bot reported both the completed job and the failed delivery. The file contained exactly one append.
+
 ## Try the local demo
 
 Install Git and Python 3.11 or newer. Choose a new output directory. Installation downloads dependencies. The demo itself runs offline.
 
 ```sh
-git clone --branch v0.1.13 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.2.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -85,7 +89,7 @@ cat ../ghostco-demo/hello.txt
 
 The demo simulates the DM, model and approval with a fixed local script. It checks that the folder is empty before approval, that `hello.txt` contains `テスト` (“test”) afterward, and that redelivery creates no additional run. See the [PowerShell commands](docs/getting-started.md#1-try-the-offline-demo) for Windows.
 
-For real use, follow the [Mattermost and Docker setup](docs/getting-started.md#2-connect-the-owners-dm). You need a dedicated Linux execution host, Docker, a model endpoint and a Mattermost bot. For the workspace shown here, verify the [Web App plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.13/ghost-company-v0.1.13.tar.gz) against `SHA256SUMS.txt` in the release. Ask your Mattermost administrator to upload and enable it in the System Console, then reload the Web App. The native mobile apps keep their own interface.
+For real use, follow the [Mattermost and Docker setup](docs/getting-started.md#2-connect-the-owners-dm). You need a dedicated Linux execution host, Docker, a model endpoint and a Mattermost bot. For the workspace shown here, verify the [Web App plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.2.0/ghost-company-v0.2.0.tar.gz) against `SHA256SUMS.txt` in the release. Ask your Mattermost administrator to upload and enable it in the System Console, then reload the Web App. The native mobile apps keep their own interface.
 
 To export the five optional 256 px avatars, run `ghostco avatars ./ghost-avatars` with a new destination. The human owner's avatar is `ceo.png`.
 
@@ -135,7 +139,7 @@ Sign-in and sharing are separate. Work and personal profiles require OS user iso
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.1.13
+python -m tools.check_docs --tag v0.2.0
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools

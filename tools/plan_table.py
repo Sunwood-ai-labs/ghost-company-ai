@@ -11,8 +11,12 @@ from tools.check_plan import ISSUES, PLANS
 def meter(done: int, total: int) -> str:
     if not total:
         return "—"
-    n = 10 * done // total
-    return "■" * n + "·" * (10 - n)
+    # Eighths of a cell distinguish individual tasks in a compact mobile bar.
+    whole, eighths = divmod(80 * done // total, 8)
+    partial = "▏▎▍▌▋▊▉"[eighths - 1] if eighths else ""
+    bar = ("█" * whole + partial).ljust(10, "·")
+    tenths = 1000 if done == total else min(999, round(1000 * done / total))
+    return f"{bar} {tenths / 10:g}%"
 
 
 def progress(tasks: list[dict[str, str]]) -> list[str]:
@@ -68,7 +72,9 @@ def table(root: Path) -> str:
     for t in read("templates/acceptance.csv"):
         if int(t["試験ID"][3:]) <= 16:
             refs["SOLO"].append(t["試験ID"])
+            refs["SOLOLAB"].append(t["試験ID"])
         refs["CREW"].append(t["試験ID"])
+        refs["CREWLAB"].append(t["試験ID"])
     pilot = read("tracking/pilot-links.csv")
     expected = read("templates/pilot.csv")
     if [r["id"] for r in pilot] != [r["ID"] for r in expected]:
@@ -164,6 +170,10 @@ def table(root: Path) -> str:
                 "`python -m tools.plan_table --check` で照合します。"
             ),
             "4. 実際に試した環境、公開版、残った差を Issue に残します。確認条件を満たしたものだけを閉じます。",
+            (
+                "5. `python -m tools.check_milestones` で GitHub の公開マイルストーンと所属する Issue・PR の件数を照合します。"
+                "読み取り専用です。差があれば終了コード1、取得・形式エラーは2を返します。"
+            ),
             "",
         ]
     )
