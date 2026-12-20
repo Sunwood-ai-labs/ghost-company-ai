@@ -39,3 +39,20 @@ COST,17,実行基盤,v0.1.13,確認済み,案件別の実測値と推定額を�
 MIGRATE,18,移行担当,v0.1.13,確認済み,旧版の形式を特定できた範囲で移行と復元を検証し古い許可を復活させない,docs/upgrade-lab.md
 CLIENT,19,Web,未定,一部,未対応画面を分類しスマホ実機の操作と通知を確認する,docs/clients.md
 SCOPE,19,設計,対象外,対象外,権限の迂回や任意端末の操作など採用しない機能を明記する,docs/clients.md
+MODELS,40,開発環境,v0.3.1,計画,GLMとOpenCodeの無料モデルを登録し応答元と利用区分を確認する,docs/roadmap.md
+CE01,41,社長,v0.3.2,計画,CE-01　通勤中に開発を指名し本人DMで開発と検査を1回ずつ許可する,docs/personas/ceo.md
+CE02,41,社長,v0.3.2,計画,CE-02　2人宛ての曖昧な依頼を調査だけに絞り余計な作業を防ぐ,docs/personas/ceo.md
+CE03,41,社長,v0.3.2,計画,CE-03　別案件への誤承認から正しい会話に戻り二重実行を防ぐ,docs/personas/ceo.md
+NE01,42,新入社員,v0.3.2,計画,NE-01　品質担当を探し現在のGit基準版で検査できる範囲を説明する,docs/personas/newcomer.md
+NE02,42,新入社員,v0.3.2,計画,NE-02　閉じたスレッドから最新の進捗を見つけ元の案件へ戻る,docs/personas/newcomer.md
+NE03,42,新入社員,v0.3.2,計画,NE-03　同席者が読める内容と依頼主だけが許可できる操作を見分ける,docs/personas/newcomer.md
+LD01,43,開発責任者,v0.3.2,計画,LD-01　似た2案件から先に頼んだ修正を特定し正しいDMを開く,docs/personas/lead.md
+LD02,43,開発責任者,v0.3.2,計画,LD-02　再提出版の差分の2ページ目まで読み検査外の変更を見つける,docs/personas/lead.md
+LD03,43,開発責任者,v0.3.2,計画,LD-03　他案件と旧版を拒否し採用した版だけを別の作業先に展開する,docs/personas/lead.md
+OP01,44,運用担当,v0.3.2,計画,OP-01　日付をまたぐ予定を取り消して重複なく復元する,docs/personas/ops.md
+OP02,44,運用担当,v0.3.2,計画,OP-02　元の部屋の下書きを保ち別室で予定から送信前の依頼を用意する,docs/personas/ops.md
+OP03,44,運用担当,v0.3.2,計画,OP-03　共有手順を探し同じPCで撤回後に旧会話と新規会話の読み取りを拒否する,docs/personas/ops.md
+AX01,45,キーボード利用者,v0.3.2,計画,AX-01　キーボードで会社メニューを閉じ元の位置にフォーカスを戻す,docs/personas/access.md
+AX02,45,キーボード利用者,v0.3.2,計画,AX-02　拡大状態で言語と配色を切り替えて元に戻す,docs/personas/access.md
+AX03,45,キーボード利用者,v0.3.2,計画,AX-03　図と原文をキーだけで往復し描画できない図の原文も読む,docs/personas/access.md
+UXFIX,46,Web,v0.3.2,計画,使いづらい箇所を修正し同じ条件で15件を再試験して画面と結果を公開する,docs/roadmap.md

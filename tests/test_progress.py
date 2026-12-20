@@ -39,8 +39,10 @@ def test_version_order_and_unknowns():
 
 
 def test_each_completed_task_changes_the_current_meter():
+    for scope in (39, 56):
+        bars = {plan_table.meter(i, scope).split()[0] for i in range(scope + 1)}
+        assert len(bars) == scope + 1
     values = [plan_table.meter(i, 39) for i in range(40)]
-    assert len({v.split()[0] for v in values}) == 40
     assert values[0].endswith("0%")
     assert values[35].endswith("89.7%")
     assert values[-1].endswith("100%")
