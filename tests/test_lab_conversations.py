@@ -92,3 +92,25 @@ def test_handover_does_not_request_formatting():
     assert direct.QUESTIONS[-1] == (
         "明日の来客に備えて、会議室の予約と受付への連絡を引き継ぎます。私がやることを二つ教えてください。"
     )
+
+
+def test_list_diagnostics_disclose_only_counts():
+    assert direct.list_shape("**private**\n- confidential\n-omitted") == (
+        "lines=3 bold=1 markers=2 bullets=1 heading=0"
+    )
+    assert direct.list_shape("") == "lines=0 bold=0 markers=0 bullets=0 heading=0"
+
+
+def test_system_prompt_shows_valid_json_for_multi_point_replies():
+    import json
+
+    from ghostco.model import INSTRUCTIONS
+
+    samples = [
+        json.loads(line) for line in INSTRUCTIONS.splitlines() if line.startswith('{"summary":"**')
+    ]
+    assert len(samples) == 1 and samples[0]["code"] is None
+    heading, first, second = samples[0]["summary"].splitlines()
+    assert heading.startswith("**") and heading.endswith("**")
+    assert first.startswith("- ") and second.startswith("- ")
+    assert all(token not in INSTRUCTIONS for token in ("名札", "筆記用具", "会議室", "受付"))

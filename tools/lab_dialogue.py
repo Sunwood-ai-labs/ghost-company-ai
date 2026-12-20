@@ -73,6 +73,17 @@ def handover_list(body: str) -> bool:
     ) == [(False, True), (True, False)]
 
 
+def list_shape(body: str) -> str:
+    """Return structural counters only. Do not put chat text in a public job log."""
+    lines = [line.rstrip() for line in body.splitlines() if line.strip()]
+    return (
+        f"lines={len(lines)} bold={int(bool(re.fullmatch(r'[*][*][^*]+[*][*]', lines[0] if lines else '')))} "
+        f"markers={sum(line.startswith(('-', '+', '*', '・', '•')) for line in lines[1:])} "
+        f"bullets={sum(line.startswith(('- ', '+ ', '* ')) for line in lines[1:])} "
+        f"heading={int(bool(lines and lines[0].startswith('#')))}"
+    )
+
+
 def check_history(payload, answers):
     n = len(answers)
     require(n < len(QUESTIONS) and payload["model"] == MODEL)
@@ -187,6 +198,7 @@ async def dialogue(mm, answers):
     seen = {p["id"] for p in await mm.posts()}
     root = ""
     pairs = []
+    lists = []
     for n, text in enumerate(QUESTIONS):
         parent = root if n == 1 else ""
         owner = await mm.post(text, root=parent)
@@ -225,7 +237,10 @@ async def dialogue(mm, answers):
                         require(DATE.fullmatch(quoted) and quoted in answers[n])
                     elif n in {3, 4}:
                         check = packing_list if n == 3 else handover_list
-                        require(check(body) and body == answers[n])
+                        require(body == answers[n])
+                        ok = check(body)
+                        lists.append(ok)
+                        print(f"List {n + 1} {list_shape(body)} valid={ok}", flush=True)
                         require(
                             reply["props"]["ghostco_kind"] == "answer" and not reply.get("file_ids")
                         )
@@ -238,7 +253,7 @@ async def dialogue(mm, answers):
                         )
                     pairs.append((owner, reply))
                     print(
-                        f"PASS DM turn={n + 1} chars={len(body)} date={bool(DATE.search(body))}",
+                        f"Observed delivery turn={n + 1} chars={len(body)} date={bool(DATE.search(body))}",
                         flush=True,
                     )
                     seen.add(reply["id"])
@@ -246,6 +261,7 @@ async def dialogue(mm, answers):
                 await asyncio.sleep(0.5)
             else:
                 raise TimeoutError
+    require(lists == [True, True])
     if os.getenv("GHOSTCO_SCREEN_DIR"):
         await capture(mm, root, pairs[1], "dialogue-followup")
         await capture(mm, pairs[2][0]["id"], pairs[2], "dialogue-separate")
