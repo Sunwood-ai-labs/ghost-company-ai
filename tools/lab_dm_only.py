@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ghostco.config import Settings
 from ghostco.host import Host
-from ghostco.ledger import Ledger
+from ghostco.ledger import Ledger, Scope
 from ghostco.model import Proposal
 from ghostco.router import Router
 from tools.acceptance import approval
@@ -78,6 +78,23 @@ class Session(ObservedTransport):
         super().__init__(mm)
         self.received = {}
         self.barrier = asyncio.Event()
+        self.dm_channel = mm.dm
+        self.dm_root = None
+        self.rejections = 0
+
+    async def _deliver(self, channel, root, message, props=None):
+        if self.dm_root is not None and message.startswith("```\nDONE　J-"):
+            # Retain the verified recipient and root. Only this final request is
+            # deliberately malformed so the real server rejects it before storing.
+            check(channel == self.dm_channel and root == self.dm_root, "wrong failure scope")
+            self.dm_root = None
+            try:
+                return await super()._deliver(channel, root, "")
+            except RuntimeError as error:
+                if "(400)" in str(error):
+                    self.rejections += 1
+                raise
+        return await super()._deliver(channel, root, message, props)
 
     async def _posted(self, event):
         post = await super()._posted(event)
@@ -221,11 +238,66 @@ async def exercise(mm, folder):
     )
 
 
+async def lost_result(mm, folder):
+    """A real rejection affects only delivery. Reload and query the same DM."""
+    folder.mkdir()
+    work = prepare_workspace(folder)
+    result = work / "count.txt"
+    cfg = Settings(folder / "home", work, mm.site, mm.owner, mm.token)
+    host = cfg.home / "host" / "host.sqlite3"
+
+    async def thread():
+        return [
+            p["message"]
+            for p in await mm.posts(mm.dm)
+            if p["root_id"] == root and p["user_id"] == mm.bot and not p["type"]
+        ]
+
+    async with listen(mm, cfg) as (transport, router):
+        root = (await mm.post(REQUEST))["id"]
+        scope = Scope(mm.site, mm.owner, mm.dm, root)
+
+        async def prompt():
+            items = [p for p in await thread() if "!approve " in p]
+            return items[0] if len(items) == 1 else None
+
+        ticket = approval(await until(prompt, 20), SOURCE)
+        check(not result.exists() and router.active is not None, "unexpected early effect")
+        task = router.active.task
+        transport.dm_root = root
+        await mm.post("!approve " + ticket, root=root)
+        await asyncio.wait_for(asyncio.shield(task), 75)
+        check(transport.rejections == 1 and len(await thread()) == 3, "no delivery failure")
+        event = transport.received[root]
+        job = router.ledger.latest(scope)
+        check(
+            job.state == "DONE" and job.delivery_ok is False and job.delivery_kind == "result",
+            "missing failed delivery receipt",
+        )
+    async with listen(mm, cfg) as (fresh, router):
+        await fresh.replay(router, event)
+        await mm.post("!status", root=root)
+
+        async def status():
+            return [m for m in await thread() if f"J-{job.job_id} DONE" in m]
+
+        items = await until(status, 20)
+        check(
+            len(items) == 1 and "配送 result 失敗" in items[0] and "追加 count.txt" in items[0],
+            "status lost delivery or changes",
+        )
+        check(len(await thread()) == 4 and result.read_bytes() == b"once", "unexpected repeat")
+        check_records(cfg.ledger, host, finished=True)
+    print("PASS DM result HTTP=400 restart=1 status=DONE delivery=failed append=1", flush=True)
+
+
 async def main():
     os.environ["NO_PROXY"] = os.environ["no_proxy"] = "127.0.0.1"
     with tempfile.TemporaryDirectory(prefix="dm-only-") as folder:
-        async with lab() as mm, asyncio.timeout(170):
-            await exercise(mm, Path(folder).resolve())
+        async with lab() as mm, asyncio.timeout(265):
+            base = Path(folder).resolve()
+            await exercise(mm, base)
+            await lost_result(mm, base / "failed-delivery")
 
 
 if __name__ == "__main__":

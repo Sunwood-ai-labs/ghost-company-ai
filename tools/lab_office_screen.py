@@ -13,6 +13,7 @@ from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
 
 from ghostco.avatars import badges
+from tools.lab_accessibility import exercise as check_keyboard
 
 
 class _Failure(RuntimeError):
@@ -611,6 +612,11 @@ async def _workspace(page, mm, targets, path):
         print("Phone search", details, flush=True)
         if not details or details[0] < 106 or details[1] > 1 or not details[3]:
             raise _Failure("office_phone_search")
+        try:
+            access = await check_keyboard(page)
+        except AssertionError as exc:
+            raise _Failure(str(exc)) from None
+        print("PASS keyboard", access["width"], "tabs=5 restored=1 named=1", flush=True)
         await action.tap(timeout=3000)
     else:
         geometry = await page.evaluate("""() => {
