@@ -1267,6 +1267,9 @@ async def _english_gallery(page, mm, path, control, target):
         "e=>e.scrollWidth>e.clientWidth+1"
     ):
         raise _Failure("office_runtimes_en")
+    setup_guide = dialog.locator('details[data-command="!models"] a')
+    if "Read setup instructions" not in await setup_guide.inner_text():
+        raise _Failure("office_runtimes_bilingual_guide")
     await shot("runtimes")
     await models.click()
     await dialog.locator('details[data-command="!consult"] summary').click()

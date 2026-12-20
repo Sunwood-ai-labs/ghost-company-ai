@@ -130,3 +130,52 @@ def test_reject_paid_before_prompt(monkeypatch):
             oc.complete("opencode/unsupported", [{"role": "user", "content": "MUST_NOT_SEND"}])
         )
     assert len(calls) == 1 and "MUST_NOT_SEND" not in str(calls)
+
+
+@pytest.mark.parametrize(
+    ("code", "message"),
+    [
+        ("limited", "Free usage limit reached"),
+        ("limited", "status 429 too many requests"),
+        ("authentication", "Unauthorized"),
+        ("network", "TLS certificate error"),
+        ("unavailable", "service unavailable (503)"),
+        ("unavailable", "unexpected token k9-PRIVATE"),
+    ],
+)
+def test_retry_is_terminal_without_exposing_provider_details(code, message):
+    with pytest.raises(oc.ProviderStopped) as info:
+        oc._event(
+            {
+                "type": "session.status",
+                "properties": {
+                    "sessionID": "ses_demo123",
+                    "status": {"type": "retry", "message": message},
+                },
+            },
+            "ses_demo123",
+        )
+    assert info.value.code == code and "PRIVATE" not in str(info.value)
+
+
+def test_session_events_are_bound_to_an_exact_id():
+    sid = "ses_own123"
+    payload = {
+        "type": "session.status",
+        "properties": {"sessionID": "ses_elsewhere", "status": {"type": "idle"}},
+    }
+    assert not oc._event(payload, sid)
+    payload["properties"]["sessionID"] = sid
+    assert oc._event(payload, sid)
+    for kind in ("permission.asked", "question.asked", "session.error"):
+        with pytest.raises(oc.ProviderStopped):
+            oc._event({"type": kind, "properties": {"sessionID": sid}}, sid)
+
+
+@pytest.mark.parametrize("field", ["input", "output"])
+@pytest.mark.parametrize("invalid", [True, -1, "1"])
+def test_bad_authoritative_usage_is_rejected(field, invalid):
+    data = transcript()
+    data["messages"][1]["info"]["tokens"][field] = invalid
+    with pytest.raises(ValueError):
+        parse(data)

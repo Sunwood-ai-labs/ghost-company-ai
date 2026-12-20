@@ -118,7 +118,8 @@ function companyPages({lang, content, put, make, show, items, c, team, portrait,
             put(title,"strong",label);
             const body=put(details,"div","","gc-skill-body");
             put(body,"p",note);
-            link(body,tr("手順を読む ↗","Read instructions in Japanese ↗"),"blob/develop/docs/"+doc+".md");
+            const help = doc === "harnesses" ? "Read setup instructions ↗" : "Read instructions in Japanese ↗";
+            link(body,tr("手順を読む ↗",help),"blob/develop/docs/"+doc+".md");
         }
     }
     function settings() {

@@ -48,6 +48,15 @@ class External(Agent):
             if not isinstance(payload, dict) or payload.get("model") != expected:
                 raise ValueError
             return payload
+        except opencode.ProviderStopped as exc:
+            issue = {
+                "limited": "利用制限 / Provider limit reached",
+                "authentication": "認証エラー / Authentication failed",
+                "network": "通信エラー / Connection error",
+                "permission": "権限外の操作 / Tool request refused",
+                "unavailable": "応答を確認できません / Provider unavailable",
+            }[exc.code]
+            raise ModelError(f"OpenCode {issue}。別のモデルへの転送はありません。") from None
         except (OSError, ValueError, RuntimeError, RecursionError):
             pass
         raise ModelError(
@@ -148,6 +157,29 @@ def install(home: Path, spec: dict, *, previous: dict | None = None):
         temporary.unlink(missing_ok=True)
 
 
+def _prerequisites(target):
+    """Report missing local dependencies only. Never forward paths, keys or probe input."""
+    if target == "setup":
+        return ""
+    provider = target.split("/", 1)[0]
+    if provider in ("zai", "zhipu", "claude-glm"):
+        key = {"zai": "ZAI_API_KEY", "zhipu": "ZHIPU_API_KEY", "claude-glm": "ZAI_CODING_API_KEY"}[
+            provider
+        ]
+        if not re.fullmatch(r"[!-~]+", os.getenv(key, "")):
+            return "  [認証未設定 / Missing credentials]"
+    try:
+        if provider == "opencode":
+            opencode._binary()
+        elif provider == "claude-glm":
+            from . import claude_glm
+
+            claude_glm._binary()
+    except (ValueError, OSError, RuntimeError):
+        return "  [CLI未設定 / CLI unavailable]"
+    return ""
+
+
 class Registry:
     def __init__(self, home: Path, parent: Model | None, spec: dict):
         self.home = home
@@ -206,7 +238,10 @@ class Registry:
             lines.append(f"{names.name(title)} ({role})  {self._alias(role)}  {self.label(role)}")
         lines.append("接続一覧 / Connections")
         for alias, target in self._spec["instances"].items():
-            lines.append(f"{alias}  {target}")
+            lines.append(f"{alias}  {target}{_prerequisites(target)}")
+        lines.append(
+            "設定の確認のみ。接続未検証。/ Local configuration only, not a connection test."
+        )
         lines.extend(
             [
                 "!models set dev 登録名 / Select a listed connection.",

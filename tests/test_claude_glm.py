@@ -56,6 +56,33 @@ class TestClaudeGLM(unittest.IsolatedAsyncioTestCase):
         self.launch = self.enterContext(patch.object(asyncio, "create_subprocess_exec"))
         self.enterContext(patch.object(driver, "_binary", return_value="synthetic.exe"))
 
+    def test_native_empty_subagent_counters(self):
+        counters = {
+            "spawned": 0,
+            "requested": {"foreground": 0, "background": 0, "unset": 0},
+            "by_type": {},
+            "refused": {"depth_limit": 0, "concurrency_limit": 0, "budget": 0},
+            "killed": {"parent": 0, "user": 0, "system": 0},
+        }
+        data = receipt(subagent_stats=counters, terminal_reason="completed", safety_stops=0)
+        self.assertEqual(driver._parse(data, MODEL, KEY)["model"], MODEL)
+        for invalid in (1, True, None, "0", [], {"nested": 1}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                driver._parse(
+                    receipt(subagent_stats={"requested": {"foreground": invalid}}), MODEL, KEY
+                )
+
+    def test_native_incomplete_routes_are_rejected(self):
+        for fields in (
+            {"terminal_reason": "cancelled"},
+            {"safety_stops": 1},
+            {"queued_turn_count": 1},
+            {"api_error_status": 429},
+            {"modelUsage": {MODEL: {**STATS, "canonicalModel": "another"}}},
+        ):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                driver._parse(receipt(**fields), MODEL, KEY)
+
     async def test_isolation(self):
         proc = process(receipt())
         self.launch.return_value = proc

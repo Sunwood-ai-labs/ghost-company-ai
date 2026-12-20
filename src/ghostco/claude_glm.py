@@ -80,6 +80,13 @@ def _unique(pairs):
     return obj
 
 
+def _unused(counters) -> bool:
+    # Recent CLI versions include the whole counter tree even when no child ran.
+    return isinstance(counters, dict) and all(
+        (type(n) is int and n == 0) or _unused(n) for n in counters.values()
+    )
+
+
 def _check_fields(value, key: str) -> None:
     if isinstance(value, str):
         if key in value:
@@ -90,7 +97,10 @@ def _check_fields(value, key: str) -> None:
     elif isinstance(value, dict):
         for name, item in value.items():
             field = name.lower().replace("_", "")
-            if field == "servertooluse":
+            if field == "subagentstats":
+                if not _unused(item):
+                    raise ValueError
+            elif field == "servertooluse":
                 if not isinstance(item, dict) or any(
                     type(n) is not int or n != 0 for n in item.values()
                 ):
@@ -126,6 +136,10 @@ def _parse(raw: bytes, model: str, key: str) -> dict:
         or data["subtype"] != "success"
         or data["is_error"] is not False
         or data["stop_reason"] != "end_turn"
+        or data.get("terminal_reason", "completed") != "completed"
+        or data.get("safety_stops", 0) != 0
+        or data.get("queued_turn_count", 0) != 0
+        or data.get("api_error_status") is not None
         or type(data["num_turns"]) is not int
         or data["num_turns"] != 1
         or not isinstance(usage, dict)
@@ -149,7 +163,7 @@ def _parse(raw: bytes, model: str, key: str) -> dict:
     ):
         raise ValueError
     stats = usage[model]
-    if stats.get("webSearchRequests", 0) != 0:
+    if stats.get("canonicalModel", model) != model or stats.get("webSearchRequests", 0) != 0:
         raise ValueError
     aggregate = data.get("usage", {})
     if any(aggregate.get("server_tool_use", {}).values()) or aggregate.get("tool_use"):

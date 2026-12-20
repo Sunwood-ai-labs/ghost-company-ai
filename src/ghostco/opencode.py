@@ -6,11 +6,15 @@ import asyncio
 import json
 import os
 import re
+import secrets
 import shutil
 import signal
+import socket
 import subprocess
 import tempfile
 from pathlib import Path
+
+import httpx
 
 from .free_catalog import available
 
@@ -100,9 +104,7 @@ def environment(directory: Path, model: str) -> dict[str, str]:
     return env
 
 
-async def _invoke(
-    directory: Path, env: dict[str, str], args: tuple[str, ...], *, prompt: bytes = b""
-) -> str:
+async def _invoke(directory: Path, env: dict[str, str], args: tuple[str, ...]) -> str:
     executable = _binary()
     options = (
         {"creationflags": subprocess.CREATE_NO_WINDOW}
@@ -114,21 +116,11 @@ async def _invoke(
         *args,
         cwd=directory,
         env=env,
-        stdin=subprocess.PIPE,
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         **options,
     )
-
-    async def send():
-        try:
-            if prompt:
-                process.stdin.write(prompt)
-                await process.stdin.drain()
-        except (ConnectionResetError, BrokenPipeError):
-            pass
-        finally:
-            process.stdin.close()
 
     async def read():
         output = bytearray()
@@ -141,25 +133,25 @@ async def _invoke(
                 break
         raise ValueError("Unexpected OpenCode response size")
 
-    tasks = [asyncio.create_task(send()), asyncio.create_task(read())]
     try:
-        _, result = await asyncio.gather(*tasks)
+        result = await read()
         if await process.wait() != 0:
-            raise ValueError("OpenCode exited without a verified answer")
+            raise ValueError("Could not read the OpenCode catalog")
         return result
     finally:
-        for task in tasks:
-            task.cancel()
-        if process.returncode is None:
-            try:
-                if os.name == "nt":
-                    process.kill()
-                else:
-                    os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            await asyncio.wait_for(process.communicate(), 5)
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await _stop(process)
+
+
+async def _stop(process):
+    if process.returncode is None:
+        try:
+            if os.name == "nt":
+                process.kill()
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        await asyncio.wait_for(process.communicate(), 5)
 
 
 def _zero(value):
@@ -201,6 +193,8 @@ def unpack(receipt: object, session_id: str, model: str) -> dict:
         if not content or len(content) > 64000:
             raise ValueError
         usage = response["tokens"]
+        if any(type(usage[k]) is not int or usage[k] < 0 for k in ("input", "output")):
+            raise ValueError
         return {
             "model": model,
             "usage": {"prompt_tokens": usage["input"], "completion_tokens": usage["output"]},
@@ -210,24 +204,161 @@ def unpack(receipt: object, session_id: str, model: str) -> dict:
         raise ValueError("Cannot confirm the OpenCode model, cost or completion") from None
 
 
-def _session(events: str) -> str:
-    ids = set()
-    for line in events.splitlines():
-        event = json.loads(line)
-        if not isinstance(event, dict) or event.get("type") not in {
-            "step_start",
-            "step_finish",
-            "text",
-            "reasoning",
-        }:
-            raise ValueError("Unexpected OpenCode turn")
-        sid = event.get("sessionID")
-        if not isinstance(sid, str) or not _SID.fullmatch(sid):
-            raise ValueError("OpenCode session unavailable")
-        ids.add(sid)
-    if len(ids) != 1:
-        raise ValueError("Ambiguous OpenCode session")
-    return ids.pop()
+class ProviderStopped(ValueError):
+    """Only fixed classifications may leave the isolated agent process."""
+
+    def __init__(self, code):
+        if code not in {"limited", "authentication", "network", "unavailable", "permission"}:
+            code = "unavailable"
+        super().__init__(code)
+        self.code = code
+
+
+def _failure(status):
+    action = status.get("action")
+    reason = action.get("reason") if isinstance(action, dict) else None
+    message = str(status.get("message", ""))[:2048].lower()
+    if reason in ("free_tier_limit", "account_rate_limit") or re.search(
+        r"\b429\b|rate.lim|too many requests|usage limit|quota|free tier", message
+    ):
+        return ProviderStopped("limited")
+    if re.search(r"\b40[13]\b|unauthori[sz]ed|authentication|invalid api key", message):
+        return ProviderStopped("authentication")
+    if re.search(
+        r"certificate|tls|network|econn|timed? ?out|fetch failed|unreachable|dns", message
+    ):
+        return ProviderStopped("network")
+    return ProviderStopped("unavailable")
+
+
+def _event(event, sid):
+    kind = event["type"]
+    fields = event.get("properties", {})
+    if fields.get("sessionID") != sid:
+        return False
+    if kind == "session.status":
+        status = fields["status"]
+        if status["type"] == "retry":
+            raise _failure(status)
+        return status["type"] == "idle"
+    if kind == "session.error":
+        raise _failure(fields.get("error", {}).get("data", {}))
+    if kind in ("permission.asked", "question.asked"):
+        raise ProviderStopped("permission")
+    return False
+
+
+async def _json(client, method, path, **kwargs):
+    data = bytearray()
+    async with client.stream(method, path, **kwargs) as resp:
+        resp.raise_for_status()
+        async for block in resp.aiter_bytes(chunk_size=65536):
+            data.extend(block)
+            if len(data) > _MAX_OUTPUT:
+                raise ValueError("Unexpected OpenCode response size")
+    return json.loads(data)
+
+
+async def _events(stream, sid):
+    # Bound both a single SSE record and the total data consumed before the deadline.
+    size = 0
+    line = b""
+    async for block in stream.aiter_bytes():
+        size += len(block)
+        if size > _MAX_OUTPUT * 4:
+            raise ValueError("OpenCode event stream exceeded the limit")
+        parts = (line + block).split(b"\n")
+        line = parts.pop()
+        if len(line) > _MAX_OUTPUT:
+            raise ValueError("Oversized OpenCode event")
+        for part in parts:
+            if part.startswith(b"data:") and _event(json.loads(part[5:]), sid):
+                return
+    raise ValueError("OpenCode event stream ended early")
+
+
+async def _turn(client, model, prompt):
+    deny = [{"permission": "*", "pattern": "*", "action": "deny"}]
+    session = await _json(
+        client, "POST", "/session", json={"title": "Ghost Company", "permission": deny}
+    )
+    sid = session["id"]
+    if not _SID.fullmatch(sid) or session["permission"] != deny:
+        raise ValueError("OpenCode did not confirm the session restrictions")
+    base = f"/session/{sid}"
+    request = {
+        "agent": "ghostco",
+        "model": {"providerID": "opencode", "modelID": model.split("/", 1)[1]},
+        "parts": [{"type": "text", "text": prompt}],
+    }
+    async with client.stream("GET", "/event") as stream:
+        if (
+            stream.status_code != 200
+            or stream.headers.get("content-type", "").split(";")[0] != "text/event-stream"
+        ):
+            raise ValueError("OpenCode cannot report session events")
+        response = await client.post(base + "/prompt_async", json=request)
+        if response.status_code != 204:
+            raise ValueError("OpenCode did not accept the prompt")
+        await _events(stream, sid)
+    messages = await _json(client, "GET", base + "/message")
+    if (
+        not isinstance(messages, list)
+        or len(messages) != 2
+        or any(m["info"]["sessionID"] != sid for m in messages)
+    ):
+        raise ValueError("Unexpected OpenCode conversation")
+    return unpack({"info": session, "messages": messages}, sid, model)
+
+
+async def _serve(root, env, model, prompt):
+    # The CLI hides automatic provider retries. Observe the native local event stream
+    # instead. The process and entire profile live for exactly one call.
+    key = secrets.token_urlsafe(32)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    origin = f"http://127.0.0.1:{port}"
+    options = (
+        {"creationflags": subprocess.CREATE_NO_WINDOW}
+        if os.name == "nt"
+        else {"start_new_session": True}
+    )
+    proc = await asyncio.create_subprocess_exec(
+        str(_binary()),
+        "serve",
+        "--hostname",
+        "127.0.0.1",
+        "--port",
+        str(port),
+        cwd=root,
+        env={**env, "OPENCODE_SERVER_USERNAME": "opencode", "OPENCODE_SERVER_PASSWORD": key},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        **options,
+    )
+    try:
+        line = await asyncio.wait_for(proc.stdout.readline(), 10)
+        if (
+            line.strip() != f"opencode server listening on {origin}".encode()
+            or proc.returncode is not None
+        ):
+            raise ValueError("Could not verify OpenCode startup")
+        async with httpx.AsyncClient(
+            base_url=origin, trust_env=False, follow_redirects=False, timeout=85
+        ) as client:
+            health = "/global/health"
+            if (await client.get(health)).status_code != 401:
+                raise ValueError("OpenCode server must reject anonymous access")
+            client.auth = ("opencode", key)
+            if (await _json(client, "GET", health)).get("healthy") is not True:
+                raise ValueError("OpenCode unavailable")
+            return await _turn(client, model, prompt)
+    except (KeyError, TypeError, IndexError, AttributeError, httpx.HTTPError):
+        raise ValueError("Invalid OpenCode session") from None
+    finally:
+        await _stop(proc)
 
 
 async def _catalog(root, env):
@@ -259,23 +390,4 @@ async def complete(model: str, messages: list[dict[str, str]]) -> dict:
             ).encode()
             if len(prompt) > 256000:
                 raise ValueError("Input too long")
-            events = await _invoke(
-                root,
-                env,
-                (
-                    "run",
-                    "--pure",
-                    "--format",
-                    "json",
-                    "--agent",
-                    "ghostco",
-                    "--model",
-                    model,
-                    "--title",
-                    "Ghost Company",
-                ),
-                prompt=prompt,
-            )
-            sid = _session(events)
-            exported = await _invoke(root, env, ("export", sid))
-            return unpack(json.loads(exported), sid, model)
+            return await _serve(root, env, model, prompt.decode())

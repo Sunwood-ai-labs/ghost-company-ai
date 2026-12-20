@@ -52,7 +52,24 @@ Send these commands as separate messages to the coordinator. Replace `engineerin
 
 Use a fresh DM root for the consultation. Reply there with `!usage` for per-role calls, reported token counts and estimates when prices are known. Use `!stop` to cancel pending work. The receiver does not retract data already sent. With the service stopped, the equivalent local selection is `ghostco harness set dev engineering`.
 
-OpenCode must list the exact model under the OpenCode provider with zero input and output costs and no nonzero auxiliary price. The exported session must confirm the provider, model, agent, zero cost and one text-only turn. Claude Code must report the requested GLM model in its single result. Standard GLM calls check the response model. These are checks of provider receipts. They cannot independently attest the underlying model weights.
+OpenCode must list the exact model under the OpenCode provider with zero input and output costs and no nonzero auxiliary price. The session transcript must confirm the provider, model, agent, zero cost and one text-only turn. Claude Code must report the requested GLM model in its single result. Standard GLM calls check the response model. These are checks of provider receipts. They cannot independently attest the underlying model weights.
+
+## How to verify the route
+
+The owner sees a warning next to any connection with a missing local executable or credential. An unmarked row only confirms the local prerequisites. A successful `harness check` also requires a reply with the expected content, model identity and tool restrictions.
+
+OpenCode uses its native [local server](https://github.com/anomalyco/opencode/blob/127bdb30784d508cc556c71a0f32b508a3061517/packages/opencode/src/cli/cmd/serve.ts) in a temporary profile, with a random loopback port and a per-call password. The receiver checks that anonymous access is refused, creates one tool-denied session and listens for that session’s events. A request for permission, retry or model switch stops the call. The process exits and the profile is removed. The receiver never initiates another attempt. A provider or CLI may have internal retries before reporting an event.
+
+For the native transport checks, install the test dependencies and the desired CLI locally. From a source checkout, run `python -B -m tools.lab_runtime_clients --runtime both`. Use `opencode` or `claude` instead of `both` to test one. The two model endpoints are loopback fixtures. The test uses a disposable credential and synthetic prompt. It spends no inference quota. The CLIs may refresh their own metadata.
+
+| Run on 2026-12-20 | Observation |
+| --- | --- |
+| [Disposable Mattermost service](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50617037492/job/156186041710) | Owner DM switches, existing conversation routing, three parallel roles and guest rejection passed with scripted model replies. |
+| OpenCode CLI 1.18.3 and Claude Code on Windows | Both native clients sent one text request each to local fixtures with no tools. The OpenCode fixture also returned HTTP 429. The receiver stopped after one request. |
+| OpenCode live catalog and research request | Ten entries passed the current price checks. The live `opencode/mimo-v2.6-flash-free` request reported the free usage limit after 3.55 seconds. There was no live answer. Earlier probes of three other models timed out before the event check was added. |
+| GLM | The GLM 5.4 route was enrolled. The receiver had no GLM credential. The local CLI test confirms message handling only. |
+
+These observations apply to the tested environment. Never assume the same models or prices remain available.
 
 ---
 

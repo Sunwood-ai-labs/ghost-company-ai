@@ -42,6 +42,10 @@ for (const lang of ["en","ja"]) {
             assert.ok(body.includes(term),term);
         }
         assert.ok(body.includes(lang==="ja"?"本人用ツール":"Owner tools"));
+        const runtimeGuide=nodes.find(n=>n.href?.endsWith("/docs/harnesses.md"));
+        assert.equal(runtimeGuide.label,lang==="ja"?"手順を読む ↗":"Read setup instructions ↗");
+        const skillGuide=nodes.find(n=>n.href?.endsWith("/docs/skillbook.md"));
+        assert.equal(skillGuide.label,lang==="ja"?"手順を読む ↗":"Read instructions in Japanese ↗");
         assert.deepEqual(opened,["desk"]);
         nodes.find(n=>n.tag==="button" && n.label.includes(ticket)).action();
         assert.deepEqual(opened,["desk",ticket]);

@@ -121,3 +121,30 @@ def test_external_file_edit_cannot_overwrite_routing(tmp_path):
     with pytest.raises(ValueError):
         registry.select("single", "daily")
     assert json.loads(path.read_text())["default"] == "local"
+
+
+def test_registry_distinguishes_missing_requirements_from_connectivity(tmp_path, monkeypatch):
+    monkeypatch.delenv("ZAI_API_KEY", raising=False)
+    monkeypatch.setenv("GHOSTCO_OPENCODE_BIN", str(tmp_path / "absent-PRIVATE.exe"))
+    hr.install(tmp_path, SPEC)
+    reg = hr.Registry.load(tmp_path, legacy())
+    preview = reg.describe()
+    assert "Missing credentials" in preview and "CLI unavailable" in preview
+    assert "PRIVATE" not in preview
+    monkeypatch.setenv("ZAI_API_KEY", "test-private-key")
+    assert "Missing credentials" not in reg.describe()
+    assert "test-private-key" not in reg.describe()
+    assert "not a connection test" in reg.describe()
+
+
+def test_busy_provider_stops_without_passing_raw_error(tmp_path):
+    hr.install(tmp_path, SPEC)
+    reg = hr.Registry.load(tmp_path, legacy())
+    with (
+        patch(
+            "ghostco.opencode.complete", side_effect=hr.opencode.ProviderStopped("limited")
+        ) as api,
+        pytest.raises(ModelError, match="利用制限"),
+    ):
+        asyncio.run(reg.client("single").propose("test", []))
+    assert api.await_count == 1
