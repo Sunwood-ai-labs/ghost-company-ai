@@ -262,8 +262,9 @@ function mountWorkspace(registry, store, openGuide, logo) {
     });
     work.addEventListener("close", () => { if (!work.open) forget(); });
     let section = "home";
-    function show(which) {
+    function show(which, refreshed) {
         section = which;
+        content.removeAttribute("aria-busy");
         const c = channel();
         const items = activeCases(c);
         const uid = entities().users.currentUserId;
@@ -295,22 +296,40 @@ function mountWorkspace(registry, store, openGuide, logo) {
             };
             const inThread = allowed(c) && (!items[0] || items[0].post.props.ghostco_owner === uid) &&
                 matchMedia("(max-width: 768px)").matches && !!doc.querySelector("#sidebar-right.is-open");
-            const latest = items.find(item => entry(entities(),item.post.id));
+            const epoch = scope;
+            const owned = () => scope === epoch && epoch() && section === which;
+            const lookup = which === "desk" && allowed(c) && isId(uid);
+            if (lookup && refreshed === undefined) {
+                content.setAttribute("aria-busy","true");
+                recentOwner(entities(),c.id).then(item => {
+                    if (owned()) show("desk", item);
+                }).catch(() => {
+                    if (owned()) {
+                        show("desk",null);
+                        fail(tr("案件を取得できませんでした。受付のDMを確認してください。","Could not load cases. Check your coordinator DM."));
+                    }
+                });
+            }
+            const latest = lookup ? refreshed : items.find(item => entry(entities(),item.post.id));
             const ownerCase = latest ? {ticket:latest.ticket} : null;
             const openOwner = async event => {
-                if (!latest || !scope() || !entry(entities(),latest.post.id)) return;
+                if (!latest || !owned() || (!lookup && !entry(entities(),latest.post.id))) return;
                 const btn = event.currentTarget;
                 btn.disabled = true;
                 try {
-                    if (await openPrivate(store,latest.post.id)) return;
+                    if (await openPrivate(store,latest.post.id,lookup ? c.id : null)) return;
                 } catch { /* Keep private post identifiers out of error messages. */ }
+                if (!owned()) return;
                 btn.disabled = false;
                 fail(tr("受付のDMで案件番号を探し、返信を開いてください。", "Find the case number in your coordinator DM and open the replies."));
             };
             const options = {content, put, make, show, items, c, team:team.map(displayName), portrait, canDraft:writable(),
                 ownerCase, openOwner,
                 inThread, insert, project, guide:showGuide, work, fail, entities, current:scope, lang:work.lang};
-            if (which === "calendar" || which === "schedule") openPlanner(options, which);
+            if (lookup && refreshed === undefined) {
+                const busy = put(content, "p", tr("この部屋の案件を確認しています…","Checking recent cases in this room…"), "gc-note");
+                busy.setAttribute("role", "status");
+            } else if (which === "calendar" || which === "schedule") openPlanner(options, which);
             else {
                 const pages = companyPages(options);
                 if (Object.hasOwn(pages,which)) pages[which]();

@@ -13,7 +13,7 @@
 .gc-figure {margin:10px 0; width:100%; max-width:760px; border:1px solid #c7c7e4; border-radius:12px; background:#fff; color:#272445; overflow:hidden;}
 .gc-figure figcaption {display:flex; align-items:center; justify-content:space-between; gap:12px; background:#f2f1ff; padding:2px 14px; min-height:46px; font-weight:650; font-size:14px;}
 .gc-figure button {min-height:44px; font:inherit; border:0; background:none; color:#474197; text-decoration:underline; text-underline-offset:3px; padding:0 6px;}
-.gc-figure button:focus-visible {outline:3px solid #5147ad;outline-offset:-4px;}
+.gc-figure:focus-visible, .gc-figure button:focus-visible {outline:3px solid #5147ad;outline-offset:-4px;}
 .gc-figure iframe {border:none; display:block; width:100%; background:white;}
 .gc-figure iframe[hidden] {display:none;}
 .gc-figure pre, .gc-figure p {margin:0; padding:12px 14px; color:#252344; background:#fff;}

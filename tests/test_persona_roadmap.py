@@ -29,7 +29,8 @@ def test_each_story_has_one_ticket_and_a_runnable_plan():
             assert f"]({plan})" in results and f"]({ISSUES}{issue})" in results
             assert row["acceptance"].startswith(key + "　")
             assert len(re.findall(rf"^## {key}\b", guide, re.MULTILINE)) == 1
-            (result,) = [r for r in results.splitlines() if r.startswith(f"| {prefix}-")]
+            # An incident can repeat an ID in a separate table. Require the full case range.
+            (result,) = [r for r in results.splitlines() if r.startswith(f"| {prefix}-01〜03 |")]
             assert "/actions/runs/" in result and "/job/" in result
     for issue, target in [(40, "v0.3.1"), (46, "v0.3.2")]:
         (row,) = [r for r in tasks if r["issue"] == str(issue)]

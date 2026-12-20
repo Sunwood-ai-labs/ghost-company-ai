@@ -10,7 +10,7 @@
 
 Ghost Company is a self-hosted coding assistant for one human decision-maker and four AI teammates. A request in a registered room starts a sequence of research, development and independent QA. Teammates can follow progress in the room. Only the configured owner can authorize execution.
 
-[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.3.1](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.3.1) · [What changed](docs/releases/v0.3.1.md) · [Employee runtimes](docs/harnesses.md) · [Five user journeys](docs/roadmap.md#v030-公開後の利用シナリオ) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
+[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.3.2](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.3.2) · [What changed](docs/releases/v0.3.2.md) · [Employee runtimes](docs/harnesses.md) · [15 browser tests across five roles](docs/journey-results.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
 
 <p align="center">
   <a href="assets/screens/en/room.png"><img src="assets/screens/en/room.png" alt="Mint workspace with the CEO's login-timeout request and six replies on the right"></a>
@@ -78,7 +78,7 @@ Reply with `!status` in the original DM. Check the job state, the delivery statu
 Install Git and Python 3.11 or newer. Choose a new output directory. Installation downloads dependencies. The demo itself runs offline.
 
 ```sh
-git clone --branch v0.3.1 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.3.2 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -89,7 +89,7 @@ cat ../ghostco-demo/hello.txt
 
 The demo simulates the DM, model and approval with a fixed local script. It checks that the folder is empty before approval, that `hello.txt` contains `テスト` (“test”) afterward, and that redelivery creates no additional run. See the [PowerShell commands](docs/getting-started.md#1-try-the-offline-demo) for Windows.
 
-For real use, follow the [Mattermost and Docker setup](docs/getting-started.md#2-connect-the-owners-dm). You need a dedicated Linux execution host, Docker, a model endpoint and a Mattermost bot. For the workspace shown here, verify the [Web App plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.3.1/ghost-company-v0.3.1.tar.gz) against `SHA256SUMS.txt` in the release. Ask your Mattermost administrator to upload and enable it in the System Console, then reload the Web App. The native mobile apps keep their own interface.
+For real use, follow the [Mattermost and Docker setup](docs/getting-started.md#2-connect-the-owners-dm). You need a dedicated Linux execution host, Docker, a model endpoint and a Mattermost bot. For the workspace shown here, verify the [Web App plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.3.2/ghost-company-v0.3.2.tar.gz) against `SHA256SUMS.txt` in the release. Ask your Mattermost administrator to upload and enable it in the System Console, then reload the Web App. The native mobile apps keep their own interface.
 
 To export the five optional 256 px avatars, run `ghostco avatars ./ghost-avatars` with a new destination. The human owner's avatar is `ceo.png`.
 
@@ -139,7 +139,7 @@ Sign-in and sharing are separate. Work and personal profiles require OS user iso
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.3.1
+python -m tools.check_docs --tag v0.3.2
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools
