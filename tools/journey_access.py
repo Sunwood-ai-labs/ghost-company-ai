@@ -281,10 +281,24 @@ class Journey:
         self.step("flowchart-semantics")
         shape = await graph.evaluate(
             """s=> {
-                const labels = Array.from(s.querySelectorAll("g.node"), node => node.textContent.trim());
-                const arrows = Array.from(s.querySelectorAll('path[marker-end]'), l => l.id);
-                return [labels.includes('タクミの修正'), labels.includes('ミオの検査'), arrows.length,
-                  arrows.some(x=>/^L[_-]B[_-]C[_-]/.test(x)), labels.length];
+                const nodes = [...s.querySelectorAll("g.node")];
+                const label = id => nodes.find(n => n.dataset.id === id)?.textContent.trim();
+                // Bundled Mermaid 13 draws arrowheads as separate paths inside each edge.
+                const arrows = [...s.querySelectorAll("g.edge")].filter(edge => {
+                    const line = edge.querySelector("path:not(.marker)");
+                    const heads = edge.querySelectorAll("path.marker");
+                    if (!line || !line.getTotalLength() || heads.length !== 1) return false;
+                    const box = heads[0].getBBox();
+                    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+                    const distance = p => Math.hypot(p.x - x, p.y - y);
+                    const end = distance(line.getPointAtLength(line.getTotalLength()));
+                    return box.width > 0 && box.height > 0 &&
+                        end <= Math.hypot(box.width, box.height) &&
+                        end < distance(line.getPointAtLength(0));
+                }).map(edge => edge.dataset.ast);
+                return [label("B") === "タクミの修正", label("C") === "ミオの検査", arrows.length,
+                    label("A") === "シオリの調査" && arrows.includes("e:A>B") &&
+                    arrows.includes("e:B>C"), nodes.length];
             }""",
             timeout=2000,
         )

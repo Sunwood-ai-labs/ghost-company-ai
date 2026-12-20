@@ -94,7 +94,7 @@ async def exercise(mm, page, room_url, output):
             company = page.locator(
                 "#global-header .gc-home:visible, button.gc-pocket:visible"
             ).first
-            rhs = page.locator("#rhsContainer:visible, .sidebar--right:visible").first
+            rhs = page.locator("#threadViewerScrollContainer:visible")
             replies = page.locator("#reply_textbox:visible").first
             channel = page.locator("#postListScrollContainer")
 
@@ -120,10 +120,13 @@ async def exercise(mm, page, room_url, output):
                 await trigger.tap()
                 await replies.wait_for(timeout=8000)
                 await _dismiss(page)
-                await _row(rhs, parent).wait_for()
+                # The thread header renders a root copy without the channel post ID.
+                await rhs.get_by_text(parent["message"], exact=True).first.wait_for()
 
             async def close_thread():
-                await page.locator("#rhsCloseButton").tap()
+                await page.locator(
+                    '#rhsCloseButton:visible, #sidebar-right [aria-label="Close"]:visible, #sidebar-right [aria-label="Close thread"]:visible'
+                ).first.tap()
                 await at_room()
 
             async def home():

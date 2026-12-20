@@ -198,15 +198,23 @@ async def prepare(mm, ledger, channel, label, edits, proposals):
 
 
 async def evidence(page, mm, output, name):
-    # Hide the whole approval message (including votes) even if only partly on screen.
-    await (
-        page.locator("pre, .post-message__text, .post-message")
-        .filter(has_text=re.compile(r"!(?:approve|reject)\s+[a-f0-9]{8}"))
-        .evaluate_all("nodes => nodes.forEach(n => n.style.visibility='hidden')")
-    )
-    require(
-        not re.search(r"!(?:approve|reject)\s+[a-f0-9]{8}", await page.locator("body").inner_text())
-    )
+    # Votes and previews can be outside the Markdown message wrapper.
+    approval_text = re.compile(r"!(?:approve|reject)\s+[a-f0-9]{8}", re.IGNORECASE)
+    posts = page.locator("pre, .post-message__text, .post-message, .post")
+    matches = posts.filter(has_text=approval_text).or_(page.get_by_text(approval_text))
+    await matches.evaluate_all("""nodes => {
+        for (const node of nodes) {
+            const target = node.closest('.post') || node;
+            if (target === document.body || target === document.documentElement ||
+                target.querySelector('#threadViewerScrollContainer, #postListScrollContainer'))
+                continue;
+            for (const el of [target, ...target.querySelectorAll('*')])
+                el.style.setProperty('visibility', 'hidden', 'important');
+        }
+    }""")
+    if approval_text.search(await page.locator("body").inner_text()):
+        print("FAIL LD evidence approval text still visible", flush=True)
+        require(False)
     await _shot(page, mm, output / f"ld-{name}.png")
 
 
