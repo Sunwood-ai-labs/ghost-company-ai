@@ -1,0 +1,63 @@
+button.gc-thread-help {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 46px; min-height: 44px; border: 0; padding: 0 6px; margin: 0 4px;
+    font: 700 14px/1.3 system-ui, sans-serif; color: var(--link-color, #4333ab);
+    background: transparent; text-decoration: underline; text-underline-offset: 3px;
+}
+button.gc-thread-help:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+#ghostco-guide {
+    box-sizing: border-box;
+    width: min(540px, calc(100vw - 24px));
+    max-width: none;
+    max-height: 90vh;
+    max-height: 90dvh;
+    padding: 0;
+    margin: auto;
+    border: 1px solid #c7c8da;
+    border-radius: 18px;
+    color: #22223d;
+    background: #fff;
+    font: 15px/1.65 system-ui, sans-serif;
+    text-align: left;
+    overscroll-behavior: contain;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    scroll-padding-top: 78px;
+    box-shadow: 0 18px 54px #100d3150;
+}
+#ghostco-guide::backdrop { background: #12122880; }
+#ghostco-guide .gc-head, #ghostco-guide a, #ghostco-guide label {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+#ghostco-guide .gc-head {
+    position: sticky; top: 0; z-index: 1; padding: 10px 18px; background: #191936; color: #fff;
+}
+#ghostco-guide h2, #ghostco-guide h3 { margin: 0; font: 700 19px/1.4 system-ui, sans-serif; color: inherit; }
+#ghostco-guide h3 { font-size: 17px; }
+#ghostco-guide button {
+    font: inherit; min-height: 44px; border: 1px solid #c7c8da; border-radius: 10px;
+    padding: 6px 12px; color: #fff; background: #333359; cursor: pointer;
+}
+#ghostco-guide .gc-main { padding: 18px 20px 20px; }
+#ghostco-guide p { margin: 6px 0 14px; }
+#ghostco-guide nav, #ghostco-guide ul {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    margin: 10px 0 14px; padding: 0; list-style: none;
+}
+#ghostco-guide li { margin: 0; font-weight: 600; }
+#ghostco-guide a {
+    min-height: 46px; padding: 6px 10px; border-radius: 9px; background: #f1efff; color: #39268b;
+    text-decoration: underline; text-underline-offset: 3px; font-weight: 600;
+}
+#ghostco-guide a:hover { background: #e0dcff; }
+#ghostco-guide label {
+    min-height: 46px; justify-content: flex-start; margin: 0; gap: 10px; cursor: pointer;
+    padding-top: 4px; border-top: 1px solid #d9daea;
+}
+#ghostco-guide input { width: 20px; height: 20px; margin: 0; accent-color: #5041be; }
+#ghostco-guide small { display: block; color: #3d3e58; font-size: 14px; }
+#ghostco-guide :focus-visible { outline: 3px solid #0474b3; outline-offset: 2px; }
+#ghostco-guide button:focus-visible { outline-color: #90eace; }
+@media (max-width: 370px) {
+    #ghostco-guide nav, #ghostco-guide ul { grid-template-columns: 1fr; }
+}

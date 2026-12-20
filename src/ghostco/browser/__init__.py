@@ -48,10 +48,12 @@ class Browser:
         return result
 
 
-def panel(home: Path, port: int = 8765, research_uid: int | None = None) -> None:
+def panel(
+    home: Path, port: int = 8765, research_uid: int | None = None, *, plain: bool = False
+) -> None:
     from .management import run
 
-    run(home, port, research_uid)
+    run(home, port, research_uid, plain=plain)
 
 
 __all__ = ["Browser", "BrowserError", "Selection", "panel"]

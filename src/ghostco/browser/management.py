@@ -15,16 +15,18 @@ LOGO = Path(__file__).with_name("ghost-company.svg").read_text(encoding="utf-8")
 
 
 class Panel:
-    def __init__(self, engine: Engine, port: int):
+    def __init__(self, engine: Engine, port: int, *, plain: bool = False):
+        self.plain = plain
         self.engine = engine
         self.host = f"127.0.0.1:{port}"
         self.nonce = secrets.token_urlsafe(20)
         self.password = secrets.token_urlsafe(24)
 
     def form(self):
+        flag = " data-plain" if self.plain else ""
         parts = [
             (
-                '<!doctype html><html lang="ja"><meta charset="utf-8">'
+                f'<!doctype html><html lang="ja"{flag}><meta charset="utf-8">'
                 '<meta name="viewport" content="width=device-width, initial-scale=1">'
                 "<title>登録ページの管理 | Ghost Company</title>"
             ),
@@ -36,7 +38,11 @@ class Panel:
         isolated = self.engine.isolated()
         if not isolated:
             parts.append(
-                '<p class="restriction">OSの権限分離が必要です。この環境で共有できるのは公開ページだけです。</p>'
+                '<p class="restriction">OSの権限分離が必要です。この環境で共有できるのは公開ページだけです。'
+                "仕事用・個人用を使うには、管理者にLinuxでブラウザ担当と調査担当の"
+                "別々のユーザーを用意してもらってください。"
+                '<a href="https://github.com/Sunwood-ai-labs/ghost-company-ai/blob/develop/docs/browser.md" '
+                'target="_blank" rel="noopener noreferrer">管理者向けの設定手順（GitHub）</a></p>'
             )
         descriptions = {
             "work": "仕事用・専用プロファイル",
@@ -76,10 +82,15 @@ class Panel:
                 parts.append('<button name="op" value="revoke">共有を撤回</button>')
             parts.append("</div></div></form>")
         parts.append(
-            "</section><footer>設定を変えた後は新規 DM でプロファイルを選び直してください。"
-            "公開ページなら <code>!profile public</code> を送ります。"
-            + (" 手動ログイン後はタブを閉じてください。" if isolated else "")
-            + "</footer></main></html>"
+            "</section><footer><strong>共有を撤回しても、送信済みの本文は取り消せません。</strong>"
+            + ("<p>手動ログイン後はタブを閉じてください。</p>" if isolated else "")
+            + "<p>再共有するには「本文をモデルに共有」にチェックを入れて保存します。</p>"
+            "<ol><li>設定を変えた後は新規 DM でプロファイルを選び直してください。"
+            '<div class="commands"><code>!profile public</code><code>!profile work</code>'
+            "<code>!profile personal</code></div></li>"
+            "<li>同じスレッドで <code>!check</code> を送ると、登録URLを確認します。"
+            "仕事用・個人用では、ログイン中のGitHub IDも登録内容と照合します。</li></ol>"
+            "</footer></main></html>"
         )
         return "".join(parts)
 
@@ -98,11 +109,13 @@ class Panel:
 
     async def handle(self, reader, writer):
         status, content = "403 Forbidden", "操作を拒否しました。"
+        mime = "text/html; charset=utf-8"
         try:
             async with asyncio.timeout(5):
                 raw = (await reader.readuntil(b"\r\n\r\n")).decode("ascii").split("\r\n")
                 method, path, version = raw[0].split()
-                require(path == "/" and version == "HTTP/1.1" and method in ("GET", "POST"))
+                require(version == "HTTP/1.1" and method in ("GET", "POST"))
+                require(path in {"/", "/ghost-office.png"})
                 headers = {}
                 for line in raw[1:-2]:
                     name, value = line.split(":", 1)
@@ -112,6 +125,12 @@ class Panel:
                 auth = "Basic " + base64.b64encode(f"admin:{self.password}".encode()).decode()
                 if not secrets.compare_digest(headers.get("authorization", ""), auth):
                     status = "401 Unauthorized"
+                    return
+                if path == "/ghost-office.png":
+                    require(method == "GET" and not self.plain)
+                    content = Path(__file__).with_name("ghost-office.png").read_bytes()
+                    mime = "image/png"
+                    status = "200 OK"
                     return
                 if method == "POST":
                     require(headers["origin"] == f"http://{self.host}")
@@ -138,20 +157,29 @@ class Panel:
                 "401 Unauthorized": 'WWW-Authenticate: Basic realm="Ghost Company"\r\n',
                 "303 See Other": "Location: /\r\n",
             }.get(status, "")
+            payload = content if isinstance(content, bytes) else content.encode()
             writer.write(
                 (
                     f"HTTP/1.1 {status}\r\n{extra}Connection: close\r\n"
-                    "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n"
-                    f"Content-Security-Policy: default-src 'none'; style-src 'nonce-{self.nonce}'; form-action 'self'; frame-ancestors 'none'\r\n"
-                    f"\r\n{content}"
+                    f"Content-Type: {mime}\r\nContent-Length: {len(payload)}\r\n"
+                    "X-DNS-Prefetch-Control: off\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\n"
+                    f"Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'nonce-{self.nonce}'; form-action 'self'; frame-ancestors 'none'\r\n"
+                    "\r\n"
                 ).encode()
+                + payload
             )
-            writer.close()
+            try:
+                async with asyncio.timeout(5):
+                    await writer.drain()
+            except (ConnectionError, TimeoutError):
+                pass
+            finally:
+                writer.close()
 
 
-async def _run(home: Path, port: int, research_uid: int | None):
+async def _run(home: Path, port: int, research_uid: int | None, *, plain: bool = False):
     require(1 <= port <= 65535)
-    panel = Panel(Engine(home), port)
+    panel = Panel(Engine(home), port, plain=plain)
     server = await asyncio.start_server(panel.handle, "127.0.0.1", port, limit=8192)
     async with server, asyncio.TaskGroup() as tasks:
         if research_uid is not None:
@@ -160,5 +188,5 @@ async def _run(home: Path, port: int, research_uid: int | None):
         await server.serve_forever()
 
 
-def run(home: Path, port: int, research_uid: int | None):
-    asyncio.run(_run(home, port, research_uid))
+def run(home: Path, port: int, research_uid: int | None, *, plain: bool = False):
+    asyncio.run(_run(home, port, research_uid, plain=plain))

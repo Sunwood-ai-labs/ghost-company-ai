@@ -107,7 +107,13 @@ def containers() -> Iterator[str]:
             "-e",
             "MM_LOGSETTINGS_ENABLEDIAGNOSTICS=false",
             "-e",
-            "MM_PLUGINSETTINGS_ENABLE=false",
+            f"MM_PLUGINSETTINGS_ENABLE={str(bool(os.getenv('GHOSTCO_SCREEN_DIR'))).lower()}",
+            "-e",
+            f"MM_PLUGINSETTINGS_ENABLEUPLOADS={str(bool(os.getenv('GHOSTCO_SCREEN_DIR'))).lower()}",
+            "-e",
+            "MM_PLUGINSETTINGS_ENABLEMARKETPLACE=false",
+            "-e",
+            "MM_PLUGINSETTINGS_AUTOMATICPREPACKAGEDPLUGINS=false",
         )
         yield local_site(docker("port", mm, "8065/tcp"))
 
@@ -216,12 +222,39 @@ class Lab:
         return [result["posts"][key] for key in result["order"]]
 
 
+async def install_webapp(instance: Lab) -> None:
+    from ghostco.plugin import ID, bundle
+
+    check(
+        re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", instance.site)
+        and str(instance.client.base_url).rstrip("/") == instance.site
+        and instance.admin,
+        "lab plugin destination",
+    )
+    response = await instance.client.post(
+        "/api/v4/plugins",
+        headers={"Authorization": "Bearer " + instance.admin},
+        files={"plugin": ("ghost-company.tar.gz", bundle(), "application/gzip")},
+        timeout=25,
+    )
+    if not response.is_success:
+        print("Lab plugin upload status", response.status_code, flush=True)
+        raise RuntimeError("lab plugin upload failed")
+    check(response.json()["id"] == ID, "lab plugin identity")
+    await instance.api(f"/plugins/{ID}/enable", method="POST")
+    apps = await instance.api("/plugins/webapp")
+    check(any(p["id"] == ID for p in apps), "lab webapp unavailable")
+    print("PASS Mattermost Web App plugin enabled on disposable server", flush=True)
+
+
 @asynccontextmanager
 async def lab() -> AsyncIterator[Lab]:
     with containers() as site:
         async with httpx.AsyncClient(base_url=site, trust_env=False, timeout=8) as client:
             instance = Lab(site, client)
             await instance.setup()
+            if os.getenv("GHOSTCO_SCREEN_DIR"):
+                await install_webapp(instance)
             yield instance
 
 

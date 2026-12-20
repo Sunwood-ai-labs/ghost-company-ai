@@ -1,0 +1,23 @@
+/* Limit the pattern to the two scroll surfaces. Never dim text or controls. */
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+    #postListScrollContainer.post-list__dynamic,
+    #threadViewerScrollContainer.post-list__dynamic--RHS {
+        --ghostco-veil: rgba(var(--center-channel-bg-rgb, 255, 255, 255), .92);
+        background-image:
+            linear-gradient(var(--ghostco-veil), var(--ghostco-veil)),
+            url("__GHOST_WALLPAPER__") !important;
+        background-size: 100% 100%, 472px auto !important;
+        background-repeat: no-repeat, repeat !important;
+        background-position: 0 0, center top !important;
+    }
+    /* Retain the user's theme hue while keeping form hints readable. */
+    #post-create-textarea::placeholder, #reply_textbox::placeholder,
+    #reply_textbox .DraftEditor-root .public-DraftEditorPlaceholder-root,
+    #post_textbox .DraftEditor-root .public-DraftEditorPlaceholder-root {
+        color: rgba(var(--center-channel-color-rgb, 63, 67, 80), .86) !important;
+        opacity: 1 !important;
+    }
+    #threadViewerScrollContainer.post-list__dynamic--RHS {
+        background-size: 100% 100%, 356px auto !important;
+    }
+}

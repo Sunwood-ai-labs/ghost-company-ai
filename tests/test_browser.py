@@ -94,6 +94,63 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("共有不可", form)
             self.assertNotIn("OSの権限分離", form)
 
+    async def test_panel_guides_setup_and_resharing(self):
+        panel = Panel(self.engine, 8765)
+        guide = "https://github.com/Sunwood-ai-labs/ghost-company-ai/blob/develop/docs/browser.md"
+        for isolated in (False, True):
+            with patch.object(self.engine, "isolated", return_value=isolated):
+                page = panel.form()
+            if isolated:
+                self.assertNotIn(guide, page)
+            else:
+                self.assertIn("管理者", page)
+                self.assertIn("Linux", page)
+                self.assertIn("別々のユーザー", page)
+                self.assertEqual(page.count(guide), 1)
+                self.assertIn(f'<a href="{guide}" target="_blank" rel="noopener noreferrer">', page)
+            self.assertIn("送信済みの本文は取り消せません", page)
+            self.assertIn("新規 DM", page)
+            for key in ("public", "work", "personal"):
+                self.assertIn(f"<code>!profile {key}</code>", page)
+            self.assertIn("同じスレッドで <code>!check</code>", page)
+            self.assertIn("登録URL", page)
+            self.assertIn("ログイン中のGitHub ID", page)
+
+    async def test_pattern_is_local_authenticated_and_optional(self):
+        from importlib.resources import files
+
+        import httpx
+
+        for plain in (False, True):
+            panel = Panel(self.engine, 1, plain=plain)
+            server = await asyncio.start_server(panel.handle, "127.0.0.1", 0)
+            panel.host = f"127.0.0.1:{server.sockets[0].getsockname()[1]}"
+            async with (
+                server,
+                httpx.AsyncClient(
+                    base_url=f"http://{panel.host}", trust_env=False, timeout=3
+                ) as client,
+            ):
+                url = "/ghost-office.png"
+                self.assertEqual((await client.get(url)).status_code, 401)
+                client.auth = ("admin", panel.password)
+                html = await client.get("/")
+                self.assertEqual(html.status_code, 200)
+                self.assertEqual(html.headers.get("x-dns-prefetch-control"), "off")
+                self.assertIn("img-src 'self'", html.headers["content-security-policy"])
+                self.assertEqual('lang="ja" data-plain' in html.text, plain)
+                image = await client.get(url)
+                if plain:
+                    self.assertEqual(image.status_code, 403)
+                else:
+                    self.assertEqual(image.headers["content-type"], "image/png")
+                    self.assertEqual(
+                        image.content,
+                        files("ghostco.browser").joinpath("ghost-office.png").read_bytes(),
+                    )
+                self.assertEqual((await client.post(url)).status_code, 403)
+                self.assertEqual((await client.get("/else.png")).status_code, 403)
+
     async def test_panel_auth_and_origin(self):
         panel = Panel(self.engine, 1)
         server = await asyncio.start_server(panel.handle, "127.0.0.1", 0)

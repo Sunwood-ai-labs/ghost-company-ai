@@ -12,9 +12,10 @@ p { margin: 0; color: #54546f }
 section { background: white; border: 1px solid #dedfeb; border-radius: 16px; margin: 24px 0 18px; overflow: hidden }
 form { padding: 26px 28px; display: grid; align-items: start; grid-template-columns: minmax(210px, .9fr) 1.45fr; gap: 12px 32px }
 .restriction { padding: 14px 28px; color: #734223; background: #fff7ef; border-bottom: 1px solid #efdfcf }
+.restriction a { display: flex; align-items: center; width: fit-content; min-height: 44px; color: #4630a6; text-underline-offset: 3px }
 form + form { border-top: 1px solid #dedfeb }
 h2 { font-size: 19px; margin: 0 0 4px; display: flex; align-items: center; gap: 14px }
-small, .url, footer { font-size: 13px; color: #60617a }
+small, .url { font-size: 13px; color: #464765 }
 .url { display: block; word-break: break-all; font-family: ui-monospace, Consolas, monospace }
 small { display: inline-block; margin-top: 4px }
 em { font: 600 12px/1.5 system-ui, sans-serif; padding: 3px 10px; border-radius: 30px; color: #4a4a68; background: #efeff6 }
@@ -29,22 +30,43 @@ button[value=save]:hover { background: #392982 }
 button[value=revoke] { color: #8d331e }
 input[type=text] { width: min(180px, 100%); border: 1px solid #b9bbd0; border-radius: 7px; padding: 6px 10px }
 input[type=checkbox] { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px }
-:focus-visible { outline: 3px solid #ff8d56; outline-offset: 3px }
+:focus-visible { outline: 3px solid #4934a8; outline-offset: 3px }
 label { font-weight: 500 }
-footer { padding-left: 12px; border-left: 3px solid #a9a0ec }
+footer ol { margin: 6px 0 0; padding-left: 1.5em }
+footer p { margin-top: 6px; color: inherit }
+.commands { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px }
+code { background: #efedfc; color: #392982; padding: 2px 6px; border-radius: 4px; white-space: nowrap }
+footer { color: #40405b; font-size: 14px; padding-left: 12px; border-left: 3px solid #a9a0ec }
 @media(max-width:720px) {
   main { padding: 22px 0 }
-  nav { font-size: 17px; gap: 6px }
+  nav { font-size: 17px; gap: 6px; flex-wrap: wrap; padding: 9px 0 }
   nav span { font-size: 12px }
   nav svg { width: 44px }
   form { grid-template-columns: minmax(0, 1fr) }
   .actions { gap: 12px }
   .actions label { min-height: 44px; display: inline-flex; align-items: center }
-  .restriction { padding: 14px 20px }
+  .restriction { padding: 10px 14px }
   form > div:has(> input[type=hidden]:only-child) { display: none }
-  form { gap: 8px; padding: 16px 20px }
-  footer { font-size: 14px }
+  form { gap: 6px; padding: 12px 14px }
+  h2 { flex-wrap: wrap; gap: 6px 10px }
+  code { white-space: normal; overflow-wrap: anywhere }
+  .commands { flex-wrap: wrap; align-items: start }
   button { min-width: 72px }
   input[type=text] { font-size: 16px }
   section { margin-top: 18px }
+}
+
+/* Only the decorative layer is translucent. The form, header and focus ring stay opaque. */
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+  html:not([data-plain]) body { isolation: isolate }
+  html:not([data-plain]) main > :is(p, footer) { color: #40405b }
+  html:not([data-plain]) body::before {
+    content: "";
+    position: fixed;
+    inset: 68px 0 0;
+    z-index: -1;
+    pointer-events: none;
+    background: url("/ghost-office.png") center top / clamp(340px, 46vw, 548px) auto repeat;
+    opacity: .10;
+  }
 }
