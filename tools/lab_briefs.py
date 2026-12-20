@@ -1,6 +1,8 @@
 """Inspect real owner DM replies in the disposable lab's installed web app."""
 
 import re
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from playwright.async_api import async_playwright, expect
 
@@ -11,7 +13,7 @@ from tools.lab_mattermost import Lab, local_site
 from tools.lab_office_screen import _prepare_user, lab_chrome, lab_session
 
 
-async def _check(page, mm, post, expected, output, model):
+async def _thread(page, mm, post):
     pid = post["id"]
     require(re.fullmatch("[a-z0-9]{26}", pid) is not None)
     require(post["user_id"] == mm.bot and post["channel_id"] == mm.dm)
@@ -19,10 +21,14 @@ async def _check(page, mm, post, expected, output, model):
     thread = page.locator("#threadViewerScrollContainer")
     await enter_site(page, thread)
     await walkthrough(page)
+    await page.evaluate("document.fonts.ready.then(() => true)")
+    return thread.locator(f'[id$="{pid}"].post-message__text')
+
+
+async def _check(page, mm, post, expected, output, model):
+    parent = await _thread(page, mm, post)
     layout = expected.layout
-    node = thread.locator(
-        f'[id$="{pid}"].post-message__text ~ .gc-rich.gc-brief.gc-{layout}:visible'
-    )
+    node = parent.locator("xpath=..").locator(f".gc-rich.gc-brief.gc-{layout}:visible")
     await expect(node).to_have_count(1)
     await page.evaluate("document.fonts.ready.then(() => true)")
     await node.scroll_into_view_if_needed()
@@ -88,7 +94,122 @@ async def _check(page, mm, post, expected, output, model):
         await _capture(mm, page, output / f"office-brief-{layout}-en.png")
 
 
-async def capture(mm, screens, output, model):
+async def _ordinary(page, mm, post, output):
+    source = await _thread(page, mm, post)
+    reply = source.locator("xpath=..").locator(".gc-rich:visible")
+    await expect(reply).to_have_count(1)
+    await expect(source).to_be_hidden()
+    await expect(reply.locator("strong")).to_have_text("Room plan")
+    await expect(reply.locator("li")).to_have_text(["Reserve 12 seats.", "Bring an HDMI adapter."])
+    await expect(reply.locator("code")).to_have_text("HDMI")
+    await expect(reply.locator("blockquote")).to_have_text("Confirm the room with the organizer.")
+    await expect(reply.locator("a,button,pre,iframe,.gc-chat-command")).to_have_count(0)
+    await expect(reply).to_have_attribute("lang", "en")
+    await expect(reply).to_be_in_viewport(ratio=0.98)
+    require((await mm.api(f"/posts/{post['id']}"))["message"] == post["message"])
+    await _capture(mm, page, output / "office-brief-answer-en.png")
+
+
+async def _keyboard(mm, page, output):
+    # Exercise a real member's mixed post. Never turn execution records into examples.
+    lines = ["  column " + "x" * 140, "", *(f"    row {i:02d}" for i in range(26))]
+    code = "\n".join(lines)
+    root = await mm.post("Keyboard inspection", channel=mm.group, token=mm.other)
+    post = await mm.post(
+        "```text\n" + code + "\n```\n\n```mermaid\nflowchart LR\nA --> B\n```",
+        root["id"],
+        channel=mm.group,
+        token=mm.other,
+    )
+    require(post["channel_id"] == mm.group and post["user_id"] == mm.third)
+    await page.goto(
+        f"{mm.site}/labteam/pl/{post['id']}", wait_until="domcontentloaded", timeout=15000
+    )
+    thread = page.locator("#threadViewerScrollContainer")
+    await enter_site(page, thread)
+    article = thread.locator(f'[id$="{post["id"]}"].post-message__text ~ .gc-rich:visible')
+    region = article.locator(":scope > pre[tabindex='0']")
+    await expect(region).to_have_count(1)
+    await expect(region).to_have_accessible_name(re.compile("Code block|コードブロック"))
+    require(await region.text_content() == code)
+    # Start one Tab stop beyond the region and enter it using the keyboard.
+    toggle = article.locator("figure button")
+    await toggle.focus()
+    await page.keyboard.press("Shift+Tab")
+    await expect(region).to_be_focused()
+    require(
+        await region.evaluate("""el => el.matches(':focus-visible') &&
+        getComputedStyle(el).outlineStyle !== 'none' &&
+        el.scrollWidth > el.clientWidth && el.scrollHeight > el.clientHeight""")
+    )
+    await page.keyboard.press("ArrowRight")
+    await page.keyboard.press("ArrowDown")
+    await page.wait_for_function(
+        """() => {
+        const el = document.activeElement;
+        return el.matches('pre:focus-visible') && el.scrollTop > 0 && el.scrollLeft > 0;
+    }""",
+        timeout=3000,
+    )
+    require(
+        await region.evaluate("""el => {
+        const r = new Range(), s = getSelection();
+        r.selectNodeContents(el); s.removeAllRanges(); s.addRange(r);
+        try { return s.toString() === el.textContent &&
+            document.documentElement.scrollWidth <= innerWidth+1; }
+        finally { s.removeAllRanges(); }
+    }""")
+    )
+    await _capture(mm, page, output / "office-brief-keyboard.png")
+    await page.keyboard.press("Tab")
+    await expect(toggle).to_be_focused()
+    print("PASS mixed post code focus, scroll both axes and select verbatim", flush=True)
+
+
+async def _access(pw, mm, post, output, identifier):
+    from tools.lab_journeys import magnified, zoom
+
+    with TemporaryDirectory() as folder:
+        context = await magnified(pw, Path(folder))
+        try:
+            await lab_session(mm, context)
+            page = context.pages[0]
+            page.set_default_timeout(10000)
+            source = await _thread(page, mm, post)
+            await zoom(context, page)
+            card = source.locator("xpath=..").locator(".gc-saved:visible")
+            code = card.locator("code").filter(has_text=identifier)
+            await expect(code).to_have_text(identifier)
+            await code.evaluate("e=>e.scrollIntoView({block:'center'})")
+            await expect(code).to_be_in_viewport(ratio=0.98)
+            require(
+                await code.evaluate("""el => {
+                const r = new Range(), s = getSelection();
+                r.selectNodeContents(el);
+                s.removeAllRanges(); s.addRange(r);
+                try {
+                    return s.toString() === el.textContent &&
+                        document.documentElement.scrollWidth <= innerWidth + 1 &&
+                        r.getClientRects().length > 1 &&
+                        [...r.getClientRects()].every(b => b.left >= 0 && b.right <= innerWidth) &&
+                        el.closest('article').scrollWidth <= el.closest('article').clientWidth + 1;
+                } finally { s.removeAllRanges(); }
+            }""")
+            )
+            command = card.locator(".gc-chat-command").filter(has_text="!models")
+            await expect(command).to_be_visible()
+            require(
+                await command.evaluate("""e=>!e.closest('button,a,[role=button]') &&
+                getComputedStyle(e).outlineStyle !== 'none'""")
+            )
+            await _capture(mm, page, output / "office-brief-zoom.png")
+            print("PASS model ID 128 characters at 200% and forced colors", flush=True)
+            await _keyboard(mm, page, output)
+        finally:
+            await context.close()
+
+
+async def capture(mm, screens, output, model, long_id):
     require(isinstance(mm, Lab) and local_site(mm.site.removeprefix("http://")) == mm.site)
     require(str(mm.client.base_url).rstrip("/") == mm.site)
     owner = await mm.api("/users/me")
@@ -117,8 +238,10 @@ async def capture(mm, screens, output, model):
                 for layout in ("saved", "directory", "warning", "menu"):
                     post, expected = screens[layout]
                     await _check(page, mm, post, expected, output, model)
+                await _ordinary(page, mm, screens["answer"], output)
             finally:
                 await browser.close()
+            await _access(pw, mm, screens["long"], output, long_id)
     finally:
         await mm.api(patch, {"locale": "ja"}, method="PUT")
         require((await mm.api("/users/me"))["locale"] == "ja")

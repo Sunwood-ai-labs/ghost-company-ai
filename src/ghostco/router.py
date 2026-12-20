@@ -8,6 +8,7 @@ import json
 import re
 from collections import OrderedDict
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -216,7 +217,6 @@ class Run:
     def __init__(self, router: Router, scope: Scope, job: Job, assignment: str = ""):
         self.assignment = assignment
         self.role = "single"
-        self.request_role = "single"
         self.routes = router.harnesses.snapshot() if getattr(router, "harnesses", None) else None
         self.router, self.scope, self.job_id = router, scope, job.job_id
         self.home, self.workspace = router.settings.home, router.settings.workspace
@@ -274,6 +274,7 @@ class Run:
             )
             else None
         )
+        failed_role = failure.role if failure and failure.role in ROLES else self.role
         ok = await self.router.reply(
             self.scope,
             text,
@@ -282,9 +283,9 @@ class Run:
             failure=(
                 briefs.fault(
                     failure,
-                    self.router.names.name(ROLES[self.request_role]),
-                    self.request_role,
-                    self.routes.alias(self.request_role) if self.routes else "",
+                    self.router.names.name(ROLES[failed_role]),
+                    failed_role,
+                    self.routes.alias(failed_role) if self.routes else "",
                 )
                 if failure is not None
                 else None
@@ -326,18 +327,24 @@ class Run:
             return self.routes.client(role or self.role)
         return self.router.model
 
+    @contextmanager
     def _meter(self, role=None, name=None):
-        self.request_role = role or self.role
+        role = role or self.role
         if self.routes:
-            name = self.routes.label(role or self.role)
+            name = self.routes.label(role)
         model = name or getattr(getattr(self.router.model, "config", None), "model", None)
-        return usage.record(
+        with usage.record(
             self.router.ledger,
             self.job_id,
-            role or self.role,
+            role,
             model if isinstance(model, str) else "unknown",
             home=self.home,
-        )
+        ):
+            try:
+                yield
+            except ProviderError as error:
+                # Parallel consultations share the Run, never a last-caller field.
+                raise ProviderError(error.reason, role=role) from None
 
     async def propose(self, instructions, messages, **options):
         self.time_left()
@@ -951,7 +958,10 @@ class Router:
                 except (OSError, ValueError, RuntimeError):
                     await self.transport.send(
                         *target,
-                        "資料を保存できませんでした。接続と空き容量を確認してください。",
+                        brief.without_details()
+                        if brief
+                        else failure
+                        or "資料を保存できませんでした。接続と空き容量を確認してください。",
                         origin=origin,
                     )
                     return False

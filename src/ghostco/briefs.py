@@ -3,6 +3,15 @@
 import re
 from dataclasses import dataclass
 
+_OPEN = (
+    "モデルIDと設定の詳細は下の本人用資料にあります。",
+    "Model IDs and setup are in the private file.",
+)
+_UNSAVED = (
+    "詳細を保存できませんでした。接続と空き容量を確認してください。",
+    "Details could not be saved. Check storage.",
+)
+
 
 @dataclass(frozen=True)
 class Brief:
@@ -24,6 +33,15 @@ class Brief:
             ):
                 raise ValueError("Unsafe control reply")
 
+    def without_details(self):
+        if self.layout != "directory" or not self.document:
+            raise ValueError("No directory details")
+        return Brief(
+            self.ja.replace(_OPEN[0], _UNSAVED[0]),
+            self.en.replace(_OPEN[1], _UNSAVED[1]),
+            self.layout,
+        )
+
     def localize(self, language: str):
         return (self.en, self.ja) if language == "en" else (self.ja, self.en)
 
@@ -40,7 +58,11 @@ def model_id(value):
         r"(?i)://|www\.|https?:|[a-f0-9]{24}", value
     ):
         return value
-    return "setup"
+    return ""
+
+
+def _identifier(value, english):
+    return f"`{value}`" if value else ("ID hidden" if english else "ID非表示")
 
 
 def models_help(problem):
@@ -88,12 +110,12 @@ def saved(name, role, alias, model, missing):
     return Brief(
         f"**{name}のモデル設定を保存しました**\n"
         f"新規の{ja_role}から適用します。ほかの担当と進行中の依頼は変わりません。\n\n"
-        f"- 接続先　`{alias}`\n- モデル　`{model}`\n\n"
+        f"- 接続先　`{alias}`\n- モデル　{_identifier(model, False)}\n\n"
         f"**接続は未確認です**\n{warning_ja}{ja_tip}\n\n"
         "全員の設定を見る　`!models`",
         f"**Saved model settings for {display(name, 'en')}**\n"
         f"Applies to new {en_role}. Other roles and ongoing work stay unchanged.\n\n"
-        f"- Connection　`{alias}`\n- Model　`{model}`\n\n"
+        f"- Connection　`{alias}`\n- Model　{_identifier(model, True)}\n\n"
         f"**Connection not tested**\n{warning_en}{en_tip}\n\n"
         "View all roles　`!models`",
         "saved",
@@ -105,27 +127,24 @@ def directory(roles, connections, document):
         language = "en" if en else "ja"
         lines = ["**Employee models**" if en else "**社員のモデル設定**"]
         for role, name, alias in roles:
-            hint = (" · Check setup" if en else "　要設定") if connections[alias][1][en] else ""
+            warning = connections[alias][1][en]
+            hint = (" · " if en else "　") + warning if warning else ""
             lines.append(f"- **{display(name, language)}** ({role})　`{alias}`{hint}")
         if not short:
             lines.append("\n**Connections**" if en else "\n**登録済みの接続先**")
             for alias, (model, warning) in connections.items():
                 hint = "　" + warning[en] if warning[en] else ""
-                lines.append(f"- `{alias}`　`{model}`{hint}")
+                lines.append(f"- `{alias}`　{_identifier(model, en)}{hint}")
         else:
-            lines.append(
-                "\nOpen the private file for model IDs and setup details."
-                if en
-                else "\nモデルIDと設定の詳細は下の本人用資料にあります。"
-            )
+            lines.append("\n" + _OPEN[en])
         lines.append("\n**Connections not tested**" if en else "\n**接続は未確認です**")
         lines.append(
-            "New requests and permitted material go to the selected service. Registered checks decide QA."
+            "New requests and allowed files go to that service. QA uses registered checks."
             if en
             else "新しい依頼と許可した資料は選択先に送られます。QAの合否は登録検査で決まります。"
         )
         lines.append(
-            "\nReplace NAME with a listed connection　`!models set dev NAME`"
+            "\nUse a listed name　`!models set dev NAME`"
             if en
             else "\n変更例　`!models set dev 登録名`"
         )
@@ -190,10 +209,10 @@ def fault(error, name, role, alias):
         detail_en += f" To test the connection, run `ghostco harness check {role}`."
     return Brief(
         f"**{title}**\n{name} ({role}){connection}\n\n"
-        f"{detail_ja}\nほかのモデルには転送していません。\n\n"
+        f"{detail_ja}\n別のモデルでの自動再試行はしていません。\n\n"
         "設定は `!models` で確認できます。変更は新しい依頼から適用されます。",
         f"**{en.rstrip('.')}**\n{display(name, 'en')} ({role}){connection}\n\n"
-        f"{detail_en}\nNo other model received this request.\n\n"
+        f"{detail_en}\nNo fallback model was used.\n\n"
         "Check settings with `!models`. Changes apply to new requests.",
         "warning",
     )

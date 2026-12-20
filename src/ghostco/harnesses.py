@@ -244,7 +244,8 @@ class Registry:
     def describe(self, names: Names = DEFAULT_NAMES):
         lines = ["社員と実行先 / Employee runtimes"]
         for role, title in ROLES.items():
-            lines.append(f"{names.name(title)} ({role})  {self.alias(role)}  {self.label(role)}")
+            label = briefs.model_id(self.label(role)) or "[ID hidden]"
+            lines.append(f"{names.name(title)} ({role})  {self.alias(role)}  {label}")
         lines.append("接続一覧 / Connections")
         for alias, target in self._spec["instances"].items():
             ja, en = _prerequisites(target)

@@ -16,7 +16,7 @@ from ghostco.config import Settings
 from ghostco.host import Host
 from ghostco.ledger import Ledger, Scope
 from ghostco.mattermost import Mattermost, Post
-from ghostco.model import Model, ModelConfig, Proposal
+from ghostco.model import Model, ModelConfig, Proposal, ProviderError
 from ghostco.router import Router
 
 ROOT = "r" * 26
@@ -115,7 +115,33 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("127.0.0.1", text)
         self.assertFalse(self.result.exists())
 
-    async def test_owner_gets_short_directory_and_all_ids_in_a_private_file(self):
+    async def test_parallel_provider_failure_names_the_failing_employee(self):
+        # The first task fails after the other two have entered their model calls.
+        self.model.config = ModelConfig("http://localhost:11434/v1", "demo")
+        all_started = asyncio.Event()
+        seen = []
+
+        async def respond(instructions, *args, **kwargs):
+            role = instructions.split("。")[0].split()[-1]
+            seen.append(role)
+            if len(seen) == 3:
+                all_started.set()
+            await all_started.wait()
+            if role == "research":
+                raise ProviderError("authentication")
+            return Proposal("確認します")
+
+        self.model.propose.side_effect = respond
+        await self.router.handle(Post(ROOT, CHANNEL, ROOT, "!consult 調べるポイント"))
+        await asyncio.wait_for(self.router.active.task, 5)
+        self.assertCountEqual(seen, ["research", "dev", "qa"])
+        [(_, _, body, props)] = self.dm.sent
+        self.assertIn("シオリ (research)", body)
+        self.assertIn("Shiori (research)", props["ghostco_alt"])
+        self.assertNotIn("No other model received", props["ghostco_alt"])
+        self.assertEqual(self.ledger.latest(self.scope).state, "FAILED")
+
+    def install_directory(self):
         home = self.router.settings.home
         targets = {f"connection_{n}": "setup" for n in range(20)}
         harnesses.install(
@@ -129,6 +155,22 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
         )
         model = Model(ModelConfig("http://localhost:11434/v1", "qwen2.5:3b"))
         self.router.harnesses = harnesses.Registry.load(home, model)
+
+    async def test_unavailable_private_storage_keeps_assignments_and_no_phantom_button(self):
+        self.install_directory()
+        self.dm.store.conflict = 1
+        await self.router.handle(Post(ROOT, CHANNEL, ROOT, "!models"))
+        [(_, _, body, props)] = self.dm.sent
+        self.assertIn("保存できません", body)
+        self.assertNotIn("下の本人用資料", body)
+        self.assertNotIn("ghostco_drive", props)
+        self.assertIn("could not be saved", props["ghostco_alt"])
+        for name in ("リン", "シオリ", "タクミ", "ミオ", "`connection_1`"):
+            self.assertIn(name, body)
+        self.model.propose.assert_not_awaited()
+
+    async def test_owner_gets_short_directory_and_all_ids_in_a_private_file(self):
+        self.install_directory()
         await self.router.handle(Post(ROOT, CHANNEL, ROOT, "!models"))
         [(_, _, body, props)] = self.dm.sent
         self.assertEqual(props["ghostco_reader"], OWNER)

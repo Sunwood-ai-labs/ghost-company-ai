@@ -181,6 +181,7 @@ jobs:
           if [ "$SUITE" = "crew" ]; then
             python -B -m tools.lab_crew
           elif [ "$SUITE" = "speakers" ]; then
+            python -m playwright install chromium --no-shell
             python -B -m tools.lab_speakers
           else
             python -B -m tools.lab_office

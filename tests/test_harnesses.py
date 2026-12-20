@@ -178,6 +178,19 @@ def test_directory_summary_and_exact_names_when_many_targets(tmp_path):
     assert "`engineering`" in reply.en and "ミオ" not in reply.en
 
 
+def test_directory_can_show_four_long_assignments_even_if_the_file_cannot_be_saved():
+    name, alias = "ユ" * 10, "a" * 32
+    people = [(role, name, alias) for role in hr.ROLES]
+    lines = {alias: ("q" * 192, ("ローカル接続未設定", "Local server not configured"))}
+    reply = hr.briefs.directory(people, lines, "private")
+    assert reply.document == "private"
+    for version in (reply, reply.without_details()):
+        for body in (version.ja, version.en):
+            assert len(body) <= 600 and body.count("`" + alias + "`") == 4
+            assert all(f"({role})" in body for role in hr.ROLES)
+        assert version.en.count("Local server not configured") == 4
+
+
 def test_runtime_instructions_distinguish_unknown_role_and_alias(tmp_path):
     hr.install(tmp_path, SPEC)
     reg = hr.Registry.load(tmp_path, legacy())
@@ -203,6 +216,22 @@ def test_model_labels_are_data_not_markdown(tmp_path):
         for body in (result.ja, result.en):
             assert "deadbeef" not in body and "@channel" not in body and "https://" not in body
             assert "`local`" in body
+        assert dangerous not in result.document
+        assert "`setup`" not in result.ja
+    assert "非表示" in result.ja and "hidden" in result.en
+
+
+def test_missing_prerequisites_appear_next_to_the_correct_employee(tmp_path, monkeypatch):
+    monkeypatch.delenv("ZAI_API_KEY", raising=False)
+    hr.install(tmp_path, SPEC)
+    reg = hr.Registry.load(tmp_path, legacy())
+    directory = reg.reply("!models", DEFAULT_NAMES)
+    for body, name, message in (
+        (directory.ja, "タクミ", "認証未設定"),
+        (directory.en, "Takumi", "Missing credentials"),
+    ):
+        line = next(s for s in body.splitlines() if name in s)
+        assert message in line and "`engineering`" in line
 
 
 def test_new_chat_only_and_operator_check_for_non_coordinator(tmp_path):

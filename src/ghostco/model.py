@@ -50,7 +50,8 @@ class ProviderError(ModelError):
         "unavailable": "モデルの応答を確認できませんでした。/ Provider unavailable.",
     }
 
-    def __init__(self, reason: str):
+    def __init__(self, reason: str, *, role: str = ""):
+        self.role = role
         self.reason = reason if reason in self._messages else "unavailable"
         self.notice = self._messages[self.reason]
         super().__init__(self.notice + " 他のモデルには転送していません。/ No fallback.")

@@ -11,6 +11,7 @@ from unittest.mock import patch
 from ghostco import briefs, cli, harnesses
 from ghostco.config import Settings
 from ghostco.ledger import Ledger, Scope
+from ghostco.model import ModelConfig
 from ghostco.names import DEFAULT_NAMES
 from tools.acceptance import require
 from tools.drive_evidence import record
@@ -20,9 +21,21 @@ OPEN = "opencode/zero"
 DEV = "zai/glm-5.4"
 QA = "zhipu/glm-4.5"
 ROUTES = {"research": OPEN, "dev": DEV, "qa": QA}
+LONG_ID = "office-" + "local-model-" * 10 + "q"
+ANSWER = (
+    "**Room plan**\n\n"
+    "- Reserve 12 seats.\n- Bring an `HDMI` adapter.\n\n"
+    "> Confirm the room with the organizer."
+)
 SPEC = {
     "version": 1,
-    "instances": {"free": OPEN, "pro": DEV, "check": QA, **{f"reserve{i}": DEV for i in range(16)}},
+    "instances": {
+        "free": OPEN,
+        "pro": DEV,
+        "check": QA,
+        "offline": "setup",
+        **{f"reserve{i}": DEV for i in range(16)},
+    },
     "default": "free",
     "roles": {"dev": "pro", "qa": "check"},
 }
@@ -78,6 +91,12 @@ async def _scenario(mm, settings, calls):
                         screens[expected.layout] = (p, expected)
                         return True
                     if all(marker in body for marker in markers):
+                        if body == ANSWER:
+                            require(
+                                p["message"] == ANSWER and p["props"]["ghostco_kind"] == "answer"
+                            )
+                            require(not p["props"].get("ghostco_drive") and not p.get("file_ids"))
+                            screens["answer"] = p
                         return True
             return False
 
@@ -146,7 +165,17 @@ async def _scenario(mm, settings, calls):
     if destination := os.getenv("GHOSTCO_SCREEN_DIR"):
         from tools.lab_briefs import capture
 
-        await capture(mm, screens, Path(destination).resolve(), DEV)
+        await ask("What should I prepare for the meeting?", ANSWER)
+        require(len(calls) == 7 and calls[-1] == DEV)
+        original = screens["saved"]
+        await ask(
+            "!models set dev offline",
+            expected=briefs.saved("タクミ", "dev", "offline", LONG_ID, ("", "")),
+        )
+        screens["long"] = screens["saved"][0]
+        screens["saved"] = original
+        require(len(calls) == 7 and len(LONG_ID) == 128)
+        await capture(mm, screens, Path(destination).resolve(), DEV, LONG_ID)
 
 
 async def exercise(mm, folder: Path):
@@ -160,7 +189,7 @@ async def exercise(mm, folder: Path):
 
     def response(target, model):
         calls.append(target)
-        content = json.dumps({"summary": f"LAB-{len(calls)}"})
+        content = json.dumps({"summary": ANSWER if len(calls) == 7 else f"LAB-{len(calls)}"})
         return {
             "model": model,
             "usage": {"prompt_tokens": 11, "completion_tokens": 2},
@@ -173,7 +202,7 @@ async def exercise(mm, folder: Path):
     async def opencode(model, messages):
         return response(model, model)
 
-    async with asyncio.timeout(120 if os.getenv("GHOSTCO_SCREEN_DIR") else 60):
+    async with asyncio.timeout(165 if os.getenv("GHOSTCO_SCREEN_DIR") else 60):
         folder.mkdir(mode=0o700)
         try:
             with TemporaryDirectory(dir=folder) as scratch:
@@ -181,6 +210,7 @@ async def exercise(mm, folder: Path):
                 workspace = home.parent / "work"
                 workspace.mkdir()
                 home.mkdir(mode=0o700)
+                ModelConfig("http://127.0.0.1:1/v1", LONG_ID).save(home)
                 harnesses.install(home, SPEC)
                 settings = Settings(home, workspace, mm.site, mm.owner, mm.token)
                 with (

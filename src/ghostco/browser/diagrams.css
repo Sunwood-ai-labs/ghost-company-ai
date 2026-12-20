@@ -8,7 +8,7 @@
 .gc-rich :is(th,td) {border:1px solid rgba(var(--center-channel-color-rgb),.28); padding:6px 10px; text-align:start;}
 .gc-rich th {background:rgba(var(--center-channel-color-rgb),.06);}
 .gc-rich blockquote {border-inline-start:3px solid #8680cc; padding:0 12px;}
-.gc-rich pre {padding:12px; max-height:400px; overflow:auto; font-size:14px; white-space:pre; color:inherit; background:rgba(var(--center-channel-color-rgb),.06);}
+.gc-rich pre {padding:12px; max-height:min(400px,50vh); overflow:auto; font-size:14px; white-space:pre; color:inherit; background:rgba(var(--center-channel-color-rgb),.06);}
 .gc-report-label {font-size:13px; font-weight:600; letter-spacing:.02em; margin-bottom:6px;}
 .gc-figure {margin:10px 0; width:100%; max-width:760px; border:1px solid #c7c7e4; border-radius:12px; background:#fff; color:#272445; overflow:hidden;}
 .gc-figure figcaption {display:flex; align-items:center; justify-content:space-between; gap:12px; background:#f2f1ff; padding:2px 14px; min-height:46px; font-weight:650; font-size:14px;}
