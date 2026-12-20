@@ -57,6 +57,17 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.ticket = await asyncio.wait_for(self.dm.tickets.get(), 3)
         self.assertFalse(self.path.exists())
 
+    async def test_private_single_usage_does_not_reserve_again(self):
+        await self.start()
+        await self.send("vote", "!approve " + self.ticket)
+        await asyncio.wait_for(self.task, 5)
+        await self.send("meter", "!usage")
+        self.assertIn("single 2回（成功2", self.dm.sent[-1][1])
+        self.assertIn("2回分不明", self.dm.sent[-1][1])
+        self.assertEqual(self.ledger.latest(self.scope).calls, 2)
+        await self.send("elsewhere", "!usage", "other")
+        self.assertNotIn("single 2回", self.dm.sent[-1][1])
+
     async def test_approve_and_followup(self):
         await self.start()
         await self.send("other", "!approve " + self.ticket, "wrong")

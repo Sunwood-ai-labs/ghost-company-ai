@@ -225,6 +225,43 @@ class OfficeRouterTests(unittest.IsolatedAsyncioTestCase):
         self.model.propose.assert_not_called()
         self.browser.ask.assert_not_called()
 
+    async def test_question_goes_only_to_one_member_once(self):
+        speaker = self.enable_speakers()
+        speaker.answer = AsyncMock()
+        await self.group("!ask @タクミ 何を頼める？")
+        await self.group("!ask @タクミ 何を頼める？")
+        await self.group("!ask @dev.jun !approve bbbbaaaa", pid="h" * 26)
+        self.chat.valid = False
+        await self.group("!ask @dev.jun 何を頼める？", pid="j" * 26)
+        speaker.answer.assert_awaited_once_with("Dev", C, R)
+        self.assertFalse(self.router.active or self.chat.notices or self.chat.private)
+
+    async def test_desk_does_not_cross_rooms_or_start_a_job(self):
+        self.enable_speakers()
+        self.office.bind(self.scope, D, P)
+        await self.group("!identity bind research shiori")
+        self.assertFalse(self.chat.private or self.chat.notices)
+        await self.dm("!identity bind research shiori", "1" * 26)
+        await self.dm("!identity show", "2" * 26)
+        self.assertIn("shiori", self.chat.private[-1][2])
+        await self.dm("!identity show", "3" * 26, root="3" * 26)
+        self.assertIn("未登録", self.chat.private[-1][2])
+        self.chat.valid = False
+        await self.dm("!memory add research sample private", "4" * 26)
+        self.assertNotIn("private", self.chat.private[-1][2])
+        self.assertFalse(self.router.active or self.chat.notices)
+        self.model.propose.assert_not_called()
+
+    async def test_private_tools_are_scoped_and_replay_safe(self):
+        for i, key in enumerate(("!desk", "!tools", "!rule", "!skill", "!usage")):
+            pid = str(i) * 26
+            await self.dm(key, pid, root=pid)
+            await self.dm(key, pid, root=pid)
+            self.assertEqual(len(self.chat.private), i + 1)
+            self.assertEqual(self.chat.private[-1][:2], (D, pid))
+            self.assertNotIn("新規 DM に依頼", self.chat.private[-1][2])
+        self.model.propose.assert_not_called()
+
     async def test_real_aliases_in_members_and_assignment(self):
         speakers = self.enable_speakers()
         await self.group("!members", "roster")

@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import decisions
+from . import decisions, desk, usage
 from .browser import Browser, BrowserError, Selection
 from .config import Settings
 from .host import PYTEST_IMAGE, Host, Request, Result
@@ -20,14 +20,14 @@ from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
 from .model import Model, ModelError, NextStep, Proposal, exact_source
 from .names import DEFAULT_NAMES, Names
-from .office import LABEL, Office, command, help_text
+from .office import LABEL, Office, command, help_text, targeted
 from .speakers import Speakers
 from .team import RosterError, progress
 
 HELP = """新規 DM に依頼を書き、返信で追記できます。
 !approve 番号 / !reject 番号　表示したコード1件を許可 / 拒否
 !status　直近の状態を確認　!stop　作業を停止
-!review　検査済みの差分をこのDMに表示して採否を記録
+!desk　本人用メニューと連携設定 / Owner tools\n!review　検査済みの差分をこのDMに表示して採否を記録
 !profile work|personal|public　新規DMで閲覧専用に設定
 !check　登録先を照合　!ask 質問　許可済みの本文を要約"""
 _NAMES_ONLY = re.compile(
@@ -103,6 +103,7 @@ class Pending:
 class Run:
     def __init__(self, router: Router, scope: Scope, job: Job, assignment: str = ""):
         self.assignment = assignment
+        self.role = "single"
         self.router, self.scope, self.job_id = router, scope, job.job_id
         self.home, self.workspace = router.settings.home, router.settings.workspace
         self.case_id = (
@@ -131,6 +132,7 @@ class Run:
             )
 
     async def stage(self, role: str, detail: str):
+        self.role = role.lower()
         await self.say(f"{detail}　担当 {self.router.names.label(role)}")
         if self.assignment:
             await self.guard_room()
@@ -180,21 +182,31 @@ class Run:
             final=final,
         )
 
+    def _meter(self, role=None, name=None):
+        model = name or getattr(getattr(self.router.model, "config", None), "model", None)
+        return usage.record(
+            self.router.ledger,
+            self.job_id,
+            role or self.role,
+            model if isinstance(model, str) else "unknown",
+            home=self.home,
+        )
+
     async def propose(self, instructions, messages, **options):
         self.time_left()
         await self.guard_room()
-        self.router.ledger.reserve_call(self.job_id)
         if self.router.host.image == PYTEST_IMAGE:
             instructions += "\n実行環境は Python 3.12 と pytest。pytest.main で対象を絞り、終了コードと件数を確認。無関係な拡張機能の追加・取得は禁止。"
         else:
             instructions += "\n実行環境は Python 3.12 標準ライブラリのみ。"
-        return await self.router.model.propose(instructions, messages, **options)
+        with self._meter():
+            return await self.router.model.propose(instructions, messages, **options)
 
     async def _answer(self, question, body):
         self.time_left()
         await self.guard_room()
-        self.router.ledger.reserve_call(self.job_id)
-        return await self.router.model.read(question, body)
+        with self._meter():
+            return await self.router.model.read(question, body)
 
     async def research(self, profile_id, question):
         await self.guard_room()
@@ -612,7 +624,21 @@ class Router:
         if not self.office or scope.channel not in self.office.rooms:
             return
         aliases = self.speakers.aliases if self.speakers else {}
-        parsed = command(post.text, self.transport.bot_name, {**self.names.aliases, **aliases})
+        targets = {**self.names.aliases, **aliases}
+        question = targeted(post.text, targets)
+        if question:
+            if (
+                self.speakers
+                and not self.office.paused(scope.channel)
+                and await self.room_valid(scope)
+                and self.ledger.import_posts(scope.site, scope.owner, [post.post_id])
+            ):
+                try:
+                    await self.speakers.answer(question[0], scope.channel, scope.root)
+                except (RuntimeError, OSError, ValueError):
+                    await self.notice(scope, "担当者の返信を確認できませんでした。")
+            return
+        parsed = command(post.text, self.transport.bot_name, targets)
         if not parsed:
             return
         action, text = parsed
@@ -696,7 +722,16 @@ class Router:
             return
         source = self.office.source(post.channel, post.root) if self.office else None
         text = post.text.strip()
-        review_command = bool(text) and text.split(maxsplit=1)[0] in {
+        verb = text.split(maxsplit=1)[0] if text else ""
+        if verb in desk.COMMANDS:
+            if not self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                return
+            if source and not await self.room_valid(source):
+                return await self.reply(scope, "元の部屋を確認できません。")
+            target = source or scope
+            answer = await asyncio.to_thread(desk.respond, self, target, text)
+            return await self.reply(target, answer)
+        review_command = verb in {
             "!review",
             "!adopt",
             "!decline",
