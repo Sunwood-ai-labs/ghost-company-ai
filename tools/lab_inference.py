@@ -306,8 +306,12 @@ async def main(*, local_employee: bool = False) -> None:
                 from tools.lab_local_employee import exercise as run_employee
 
                 phase("switch to a local employee in Mattermost")
-                await run_employee(mm, Path(folder).resolve() / "local-employee", base, MODEL)
-                if completions(cid) != count + 1:
+                try:
+                    await run_employee(mm, Path(folder).resolve() / "local-employee", base, MODEL)
+                finally:
+                    requests = completions(cid) - count
+                    phase(f"local employee successful model requests={requests}")
+                if requests != 1:
                     raise Failure("local employee did not use exactly one additional completion")
             phase("cleanup")
     print(

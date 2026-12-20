@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install '.[test,browser]'
-      - if: contains(fromJSON('["natural","crew","office","speakers","scenarios","drive","dialogue","meeting","journeys","journeys-ui"]'), matrix.suite)
+      - if: contains(fromJSON('["inference","natural","crew","office","speakers","scenarios","drive","dialogue","meeting","journeys","journeys-ui"]'), matrix.suite)
         name: Check Chrome and load Japanese fonts before using the Web App
         run: |
           google-chrome --version
@@ -140,20 +140,28 @@ jobs:
       - if: matrix.suite == 'inference'
         name: Verify the pinned OpenCode client and its local request
         run: |
-          archive="$RUNNER_TEMP/opencode-linux-x64-1.18.3.tgz"
+          archive="$RUNNER_TEMP/opencode-linux-x64-1.2.27.tgz"
           bin="$RUNNER_TEMP/ghostco-opencode"
           curl --fail --silent --show-error --max-time 100 --max-filesize 100000000 \
-            https://registry.npmjs.org/opencode-linux-x64/-/opencode-linux-x64-1.18.3.tgz -o "$archive"
+            https://registry.npmjs.org/opencode-linux-x64/-/opencode-linux-x64-1.2.27.tgz -o "$archive"
           test "$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = \
-            'p+19dSTf3pWL3+Rh/Ym94DvS9mNxNG94HJnR5oMCDhQvgimdT5tSdoK4ETtk4XOoCKz3OcTQDPHTdYKcJg32KQ=='
+            'B9xaBkgeWcPinJ0ltNXcLsRgRbGjzxytL14vsj0WYD4pSdcQMdC0T3lkvTbqFh/wyIXCgf1EYMzP7jukPwcb0Q=='
           tar -xOzf "$archive" package/bin/opencode > "$bin"
           chmod 700 "$bin"
           export GHOSTCO_OPENCODE_BIN="$bin"
-          test "$(timeout 15s "$bin" --version)" = "1.18.3"
+          test "$(timeout 15s "$bin" --version)" = "1.2.27"
           timeout -k 5s 70s python -B -m tools.lab_runtime_clients --runtime local
           echo "GHOSTCO_OPENCODE_BIN=$bin" >> "$GITHUB_ENV"
       - if: matrix.suite == 'inference'
-        run: python -m tools.lab_inference --local-employee
+        name: Change the employee connection in an owner DM and check one live answer
+        env:
+          GHOSTCO_BROWSER_CHANNEL: chrome
+          GHOSTCO_SCREEN_DIR: ${{ runner.temp }}/office
+        run: |
+          mkdir -p "$GHOSTCO_SCREEN_DIR"
+          echo '{"passed":false}' > "$GHOSTCO_SCREEN_DIR/office-layout.json"
+          timeout -k 10s 1080s python -B -m tools.lab_inference --local-employee
+          echo '{"passed":true,"employee_calls":1,"approved_runs":0}' > "$GHOSTCO_SCREEN_DIR/office-layout.json"
       - if: matrix.suite == 'team'
         run: GHOSTCO_BROWSER_CHANNEL=chrome python -B -m tools.lab_team
       - if: matrix.suite == 'natural'
@@ -172,7 +180,7 @@ jobs:
           else
             python -B -m tools.lab_office
           fi
-      - if: always() && (((matrix.suite == 'drive' || matrix.suite == 'dialogue' || matrix.suite == 'meeting' || startsWith(matrix.suite,'journeys')) && inputs.suite == matrix.suite) || matrix.suite == 'crew' || (matrix.suite == 'speakers' && inputs.suite == 'speakers') || (matrix.suite == 'office' && inputs.suite == 'office')) && inputs.capture_cert != ''
+      - if: always() && (((matrix.suite == 'inference' || matrix.suite == 'drive' || matrix.suite == 'dialogue' || matrix.suite == 'meeting' || startsWith(matrix.suite,'journeys')) && inputs.suite == matrix.suite) || matrix.suite == 'crew' || (matrix.suite == 'speakers' && inputs.suite == 'speakers') || (matrix.suite == 'office' && inputs.suite == 'office')) && inputs.capture_cert != ''
         name: Seal only synthetic screenshots for the requesting operator
         env:
           PUBLIC_CERT: ${{ inputs.capture_cert }}
@@ -184,7 +192,7 @@ jobs:
           find . -maxdepth 1 -type f \( -name 'office-*.png' -o -name 'office-layout.json' \) -print0 \
             | tar --null --files-from=- -czf - \
             | openssl cms -encrypt -binary -aes-256-gcm -outform DER -out ../office.cms ../recipient.pem
-      - if: always() && (((matrix.suite == 'drive' || matrix.suite == 'dialogue' || matrix.suite == 'meeting' || startsWith(matrix.suite,'journeys')) && inputs.suite == matrix.suite) || matrix.suite == 'crew' || (matrix.suite == 'speakers' && inputs.suite == 'speakers') || (matrix.suite == 'office' && inputs.suite == 'office')) && inputs.capture_cert != ''
+      - if: always() && (((matrix.suite == 'inference' || matrix.suite == 'drive' || matrix.suite == 'dialogue' || matrix.suite == 'meeting' || startsWith(matrix.suite,'journeys')) && inputs.suite == matrix.suite) || matrix.suite == 'crew' || (matrix.suite == 'speakers' && inputs.suite == 'speakers') || (matrix.suite == 'office' && inputs.suite == 'office')) && inputs.capture_cert != ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: office-encrypted

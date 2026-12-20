@@ -70,6 +70,18 @@ def _verify(settings, answer, target):
     require(not any(settings.workspace.iterdir()))
 
 
+async def _capture(mm, root, reply, word, name):
+    if not os.getenv("GHOSTCO_SCREEN_DIR"):
+        return
+    from tools.lab_touch import phone
+
+    async with phone(mm) as ui:
+        await ui.open()
+        await ui.thread(root)
+        require(word in await ui.visible(reply, word))
+        await ui.capture(name)
+
+
 async def _scenario(mm, settings, model, target):
     first, listing = await _ask(mm, "!models", 10)
     body = await record(mm, listing)
@@ -78,20 +90,32 @@ async def _scenario(mm, settings, model, target):
     body = await record(mm, saved)
     require("保存しました" in body and f"(single)  local  {target}" in body)
     require(harnesses.Registry.load(settings.home).label("single") == target)
+    await _capture(mm, second, saved, target, "employee-models")
     third, answer = await _ask(mm, "回答は英大文字の LANTERN の1語だけにしてください", 105)
     require(len({first, second, third}) == 3)
+    if answer["message"] != "LANTERN":
+        scope = Scope(settings.site, settings.owner, mm.dm, third)
+        job = Ledger(settings.ledger).latest(scope)
+        print(
+            f"Unexpected reply state={job and job.state} calls={job and job.calls} "
+            f"length={len(answer['message'])} documents={bool(answer['props'].get('ghostco_drive'))}",
+            flush=True,
+        )
     require(answer["message"] == "LANTERN" and await record(mm, answer) == "LANTERN")
+    await _capture(mm, third, answer, "LANTERN", "employee-answer")
     return answer
 
 
 async def exercise(mm, folder: Path, base: str, model: str):
-    from tools.lab_speakers import ready
+    from tools.lab_speakers import provision, ready
 
     require(model == "qwen2.5:3b" and re.fullmatch(_ORIGIN + "/v1", base))
     require(re.fullmatch(_ORIGIN, mm.site) and str(mm.client.base_url).rstrip("/") == mm.site)
     require(mm.dm != mm.foreign and len({mm.owner, mm.bot, mm.third}) == 3)
     target = "opencode-local/" + model
     async with asyncio.timeout(165):
+        if os.getenv("GHOSTCO_SCREEN_DIR"):
+            await provision(mm)
         folder.mkdir(mode=0o700)
         try:
             with (

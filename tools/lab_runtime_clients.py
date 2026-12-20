@@ -216,6 +216,9 @@ async def exercise_local():
         invalid.extend(key for key, ok in checks.items() if not ok)
         if invalid:
             raise web.HTTPBadRequest
+        # Cross a full server heartbeat before the first token. A quick reply
+        # can hide clients that stall during local inference.
+        await asyncio.sleep(16)
         return web.Response(text=compatible().replace(TEST, tag), content_type="text/event-stream")
 
     app = web.Application()
