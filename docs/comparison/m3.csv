@@ -1,0 +1,95 @@
+id,feature,source,status,entry,scope,local,test
+M3-01,自然文で作業を依頼,docs/user/composer.md:3,相当,本人DM・部屋,本人DMで依頼文を受け付ける。登録した部屋では担当やチームを指定する。,src/ghostco/router.py:919,tests/test_router.py:168
+M3-02,同じ会話で追加依頼,docs/user/workflows.md:106,相当,本人DM,単独依頼では直近8スレッドの履歴を使って追記できる。再起動で履歴は消える。,src/ghostco/router.py:588,tests/test_router.py:183
+M3-03,Markdown入力支援とコードブロック,docs/user/composer.md:15,対象外,Mattermost標準,Mattermost標準の投稿エディターが書式を扱う。拡張はスキル、担当や予定から下書きを補い、既存の文章を保護する。,src/ghostco/mattermost.py:261,
+M3-04,返答の引用・送信文の呼び出し・下書きの退避,docs/user/composer.md:143,対象外,Mattermost標準,引用や下書きの保管はMattermost本体が担う。会社メニューからは新規依頼を下書きに挿入できる。,src/ghostco/mattermost.py:297,
+M3-05,画像・動画・ファイルをモデルに渡す,docs/user/composer.md:40,未実装,なし,依頼には投稿本文を使い、添付の実体をモデルに渡さない。,src/ghostco/mattermost.py:261,
+M3-06,エージェントの質問にファイルで回答,docs/user/question-attachments.md:3,未実装,なし,実行確認には番号付きの承認・拒否で答える。ファイル回答の入口はない。,src/ghostco/router.py:278,
+M3-07,実行中に指示を変更・次の依頼を予約,docs/user/composer.md:63,未実装,なし,処理中の別件は再送が必要で、指示の差し替えや予約はできない。,src/ghostco/router.py:863,tests/test_router.py:173
+M3-08,過去の指示を編集して会話を巻き戻す,docs/user/composer.md:189,未実装,なし,新規投稿を受け付ける。編集した投稿から会話を再構成しない。,src/ghostco/mattermost.py:297,
+M3-09,スラッシュコマンドやスキルを呼び出す,docs/user/composer.md:299,一部,本人DM,固定コマンドが使え、!skill draft で承認済みの指示を下書きにできる。スキルは自動実行しない。,src/ghostco/skillbook.py:232,tests/test_skillbook.py:28
+M3-10,/goal で達成まで複数ターン継続,docs/user/composer.md:331,一部,本人DM,単独依頼で最大24回まで判断を繰り返す。目標を登録して次の依頼に持ち越せない。,src/ghostco/router.py:315,tests/test_router.py:362
+M3-11,本文のパスやスキル名を参照に変換,apps/web/src/composer-editor-mentions.ts:152,未実装,なし,本文は文字列で渡し、パスやスキル名を添付参照に変換しない。,src/ghostco/router.py:311,
+M3-12,@で別スレッドの履歴を参照,docs/user/composer.md:367,未実装,なし,現在のスレッドで履歴を引く。別の会話を指名して読み込めない。,src/ghostco/router.py:792,
+M3-13,@でモデルや提供元を指名,docs/user/composer.md:384,未実装,本人DM・部屋・設定,@で社員や役割を指定できる。相談役のモデルはホストで事前設定し、本文でモデルや提供元を直接指名できない。,src/ghostco/delegation.py:17,tests/test_router.py:74
+M3-14,#でPRを検索して本文に挿入,docs/user/composer.md:360,未実装,なし,既知のPRのURLを端末で照合できるが、投稿欄で候補を検索・挿入できない。,src/ghostco/cli.py:173,
+M3-15,端末出力・差分コメント・画面注釈を本文に挿入,docs/user/composer.md:351,未実装,なし,受け取る本文に出力や注釈の元の位置を結び付ける仕組みがない。,src/ghostco/mattermost.py:261,
+M3-16,音声で指示を入力,docs/user/voice-input.md:91,対象外,Mattermost標準,音声から投稿文への変換は端末側に委ねる。,src/ghostco/mattermost.py:261,
+M3-17,リンクから依頼文を開く,docs/user/prompt-links.md:33,未実装,なし,案件の返信先へは移動できるが、リンクから依頼文を入力欄に読み込めない。,src/ghostco/router.py:536,tests/test_office_router.py:291
+M3-18,プロジェクトなしで会話を開始,docs/user/thread-sidebar.md:28,一部,本人DM・設定,名簿なしで単独依頼を始められるが、ホストに作業ディレクトリの設定が必要。,src/ghostco/config.py:120,tests/test_config.py:78
+M3-19,会話の固定・並べ替え・グループ化,docs/user/thread-sidebar.md:64,対象外,Mattermost標準,一覧の表示順や分類はチャットクライアントが管理する。,src/ghostco/mattermost.py:297,
+M3-20,完了した会話の整理・保管・再表示予約,docs/user/thread-sidebar.md:166,未実装,なし,案件の状態は照会できるが、会話の保管や再表示時刻を指定できない。,src/ghostco/router.py:594,
+M3-21,スレッドの検索・設定変更・移送,apps/server/src/mcp/toolkits/thread/tools.ts:194,未実装,なし,依頼元のスレッド単位で扱い、検索や移送、個別設定の操作はない。,src/ghostco/router.py:792,
+M3-22,親の文脈で並行相談し回答を取り込む,docs/user/thread-sidebar.md:351,一部,本人DM,新規DMの !consult で2〜3役に並行相談する。共有するのは今回の本文だけで、回答の採否は本人が決める。,src/ghostco/delegation.py:80,tests/test_delegation.py:23
+M3-23,提供元の変更や分岐時に会話を引き継ぐ,docs/user/portable-handoffs.md:3,未実装,なし,工程間では提出物を渡す。別の提供元や分岐先に会話履歴を移せない。,src/ghostco/team.py:391,
+M3-24,独立した複数の最上位スレッドを起動,apps/server/src/mcp/toolkits/orchestrator/tools.ts:226,未実装,なし,本人DMと部屋で実行枠を共有し、独立した案件を同時に開始できない。,src/ghostco/router.py:684,tests/test_router.py:173
+M3-25,モデルと権限を指定して子に委任,apps/server/src/mcp/toolkits/orchestrator/tools.ts:89,一部,本人DM・部屋・設定,チームは役割別に操作を固定する。並行相談はモデルを事前指定できるが、ツール権限は付与できない。,src/ghostco/delegation.py:68,tests/test_delegation.py:55
+M3-26,子ごとの進捗を取得・キャンセル,apps/server/src/mcp/toolkits/orchestrator/tools.ts:103,一部,本人DM・部屋,役割ごとの工程を通知する。停止は案件全体に適用し、相談役を個別に止められない。,src/ghostco/router.py:134,tests/test_router.py:123
+M3-27,他スレッドの読取・送信・待機・割り込み,apps/server/src/mcp/toolkits/orchestrator/tools.ts:284,未実装,なし,部屋と専用DMの連携先は決まっており、任意の別スレッドを指定して操作できない。,src/ghostco/router.py:536,tests/test_office_router.py:491
+M3-28,複数担当の成果を次工程へ渡す,docs/user/workflows.md:3,相当,本人DM・部屋,調査記録を開発へ、提出版をQAへ渡し、検査結果に応じて1回まで差し戻せる。,src/ghostco/workflow.py:307,tests/test_workflow.py:216
+M3-29,任意の工程を定義し再起動後に途中から再開,docs/user/workflows.md:3,未実装,なし,チームの工程と再作業回数は固定で、任意の手順の保存・途中再開はできない。,src/ghostco/workflow.py:310,tests/test_workflow.py:216
+M3-30,時刻指定・Webhookで起動,docs/user/workflows.md:92,未実装,なし,Botは投稿イベントから依頼を受け付ける。タイマーやWebhookの登録口はない。,src/ghostco/mattermost.py:297,
+M3-31,外部エージェントにMCP経由で操作権を付与,docs/user/outside-agents.md:87,未実装,なし,Botと管理用CLIを提供し、外部向けMCPの権限付与機能はない。,src/ghostco/cli.py:143,
+M3-32,ゲストに1会話を共有し質問を仲介,docs/user/guest-links.md:3,未実装,なし,登録した部屋に進捗を知らせる。1会話だけを共有するゲスト用リンクや質問窓口はない。,src/ghostco/router.py:547,tests/test_office_router.py:522
+M3-33,複数リポジトリを1プロジェクトで扱う,docs/user/multi-repo-projects.md:12,未実装,なし,チーム作業の基準版は単一のGitルートから取得する。,src/ghostco/team.py:197,
+M3-34,委任先ごとにGit worktreeを分ける,apps/server/src/mcp/toolkits/orchestrator/tools.ts:91,未実装,本人DM・部屋,開発とQAには別々の作業コピーを用意する。担当別のGitブランチやworktreeは作らない。,src/ghostco/team.py:407,tests/test_workflow.py:245
+M3-35,worktreeの一覧・状態確認・引き渡し,apps/server/src/mcp/toolkits/worktree/tools.ts:28,一部,CLI,ホストの prepare-delivery で採用版を照合し、出力先指定時だけ新規worktreeに適用する。既存ツリーの一覧や会話の移管はできない。,src/ghostco/delivery.py:189,tests/test_delivery.py:176
+M3-36,専用worktreeをチェックポイントに復元,docs/user/composer.md:195,未実装,なし,停止後も書き込みは残る。指定時点への復元操作はない。,src/ghostco/router.py:628,tests/test_router.py:222
+M3-37,変更内容を差分で確認,docs/user/source-control.md:6,相当,本人DM・CLI,専用DMの !review またはホストの review で提出版の差分を読める。,src/ghostco/router.py:724,tests/test_office_router.py:318
+M3-38,ホスティング先に接続・複製・公開,docs/user/source-control.md:181,未実装,なし,手元の作業先を指定する。アカウント接続、複製、公開の操作はない。,src/ghostco/cli.py:168,
+M3-39,コミット・プッシュ・PR作成,docs/user/source-control.md:213,未実装,なし,採用版を新規ブランチに反映できるが未コミットで止まり、プッシュやPR作成は行わない。,src/ghostco/delivery.py:201,tests/test_delivery.py:44
+M3-40,PRへの返信・レビュー・マージ,docs/user/source-control.md:228,未実装,なし,提出物の採否を内部に記録する。外部PRへの返信、レビュー送信、マージは行わない。,src/ghostco/router.py:748,tests/test_office_router.py:318
+M3-41,PRの関連付け・監視とCIログ取得・再実行,apps/server/src/mcp/toolkits/pullRequests/tools.ts:844,一部,CLI,ホストの verify-pr で公開GitHub PRと手元のHEAD、検査結果を単発照合する。継続的な関連付け・監視、ログ取得、再実行はできない。,src/ghostco/pull_evidence.py:146,tests/test_pull_evidence.py:120
+M3-42,Issue管理と積み重ねたPRの追跡,docs/user/source-control.md:444,未実装,なし,単一PRの照合に限られ、Issueの操作や複数PRの依存関係の追跡はできない。,src/ghostco/cli.py:173,
+M3-43,実行前に許可・拒否を選ぶ,docs/user/permission-modes.md:15,相当,本人DM,提示されたPythonコード1件ごとに確認番号を添えて期限内に承認・拒否できる。,src/ghostco/router.py:276,tests/test_approval_lifecycle.py:90
+M3-44,監督付き・編集自動承認・自動判定・全権を切り替える,docs/user/permission-modes.md:15,未実装,なし,実行ごとに承認を求める。会話単位で承認の要否を切り替える設定はない。,src/ghostco/router.py:265,
+M3-45,管理者が権限・接続先・更新を一括制限する,docs/user/managed-policy.md:1,一部,設定,社員名簿で担当と操作権限を固定する。各クライアントの接続先や更新を一括制限できない。,src/ghostco/team.py:140,tests/test_team.py:86
+M3-46,秘密情報を参照し作業中に入力を求める,docs/user/secrets.md:1,一部,CLI・設定,モデル鍵は環境変数を参照し、Botトークンは起動時に入力できる。作業途中に秘密値を要求する経路はない。,src/ghostco/model.py:202,tests/test_model.py:25
+M3-47,ローカル推論サーバーを使う,docs/user/local-models.md:18,相当,CLI・設定,setupで手元の互換APIのURLとモデル名を登録し、Chat Completionsに依頼できる。,src/ghostco/model.py:231,tools/lab_upgrade_cli.py:192
+M3-48,ローカル推論サーバーを自動検出・再探索する,README.md:49,未実装,なし,接続先はsetupで手動登録する。稼働中のサーバーを探す操作はない。,src/ghostco/cli.py:140,
+M3-49,推論ゲートウェイと予備サーバーを使う,README.md:76,未実装,なし,設定した単一URLに送信する。推論先の振り分けや障害時の自動切替は行わない。,src/ghostco/model.py:231,
+M3-50,提供元ごとにエージェントを選ぶ,docs/user/local-models.md:134,未実装,なし,モデル名は指定できるが、提供元別のエージェントCLIを選んで起動できない。,src/ghostco/model.py:231,
+M3-51,タイトル・コミット文用のモデルを指定する,docs/user/text-generation.md:1,未実装,なし,登録するモデルは依頼処理用で、補助文章の用途別に生成先を指定できない。,src/ghostco/cli.py:141,
+M3-52,トークン・キャッシュ・推定費用・契約上限を確認する,docs/user/usage.md:9,一部,本人DM,!usageで案件の担当別に呼出回数、API報告の入出力トークン、単価設定時の推定費用を表示する。キャッシュ量と契約残量は表示しない。,src/ghostco/usage.py:104,tests/test_usage.py:70
+M3-53,ローカル推論の計算状況を確認する,docs/user/usage.md:69,未実装,なし,案件の経過時間や呼出回数は読めるが、推論ホストの計算負荷は表示されない。,src/ghostco/router.py:613,
+M3-54,環境の既定値をプロジェクト別に上書きする,docs/user/project-settings.md:183,一部,CLI・設定,serve起動時に実行環境や名簿、検査設定を選べる。共通設定を継承して案件別に上書きする仕組みはない。,src/ghostco/cli.py:145,
+M3-55,テーマと表示を調整する,docs/user/appearance.md:1,一部,会社メニュー・CLI,ブラウザの「配色」からパステル・すみれ・ミント・あんず・Mattermost標準を切り替えられる。保存は同じブラウザとサイト内に限る。ネイティブアプリ全体のテーマには適用しない。,src/ghostco/browser/workspace.js:86,tools/lab_office_screen.py:250
+M3-56,キーボード操作を割り当てる,docs/user/keybindings.md:1,対象外,Mattermost標準,Web版の会社メニューはEscで閉じる。入力キーの割り当てはクライアント側の管轄。,src/ghostco/browser/plugin.js:211,
+M3-57,統合端末でシェルを選び履歴を参照する,docs/user/terminal.md:30,未実装,なし,ホストは承認済みコードを子プロセスに渡して標準入力を閉じる。対話シェルや端末履歴は提供しない。,src/ghostco/host.py:177,
+M3-58,作業中の活動とツール実行を確認する,docs/user/activity-log.md:21,一部,本人DM・部屋,進捗返信と!statusで工程、承認期限、配送状態を追える。ツール単位の実行ログを絞り込めない。,src/ghostco/router.py:613,tests/test_router.py:414
+M3-59,ブラウザでページを開き内容を確認する,apps/server/src/mcp/toolkits/preview/tools.ts:78,一部,本人DM・管理画面,管理画面で登録したページを照合し、共有を許可した本文を質問に応じて要約する。任意ページは開けない。,src/ghostco/browser/engine.py:180,tests/test_browser.py:308
+M3-60,任意ページに遷移しクリック・スクリプト評価を行う,apps/server/src/mcp/toolkits/preview/tools.ts:171,未実装,なし,閲覧指示は登録先の選択・検証・照合・読取りに限り、任意URLやクリック、JavaScript評価を受け付けない。,src/ghostco/browser/broker.py:52,tests/test_browser.py:182
+M3-61,ブラウザの表示サイズ・外観を変えて操作を録画する,apps/server/src/mcp/toolkits/preview/tools.ts:213,未実装,なし,閲覧用の操作に画面幅や配色の変更、録画の開始・停止はない。,src/ghostco/browser/broker.py:52,
+M3-62,他ブラウザのログイン状態を取り込む,docs/user/browser-import.md:1,未実装,なし,専用プロファイルに直接ログインする。他ブラウザのセッションを移す操作はない。,src/ghostco/browser/engine.py:122,
+M3-63,会話内でHTML図表やMCPアプリを表示する,docs/user/html-renders.md:3,一部,本人DM・部屋,Mattermost WebのプラグインはMermaid・SysMLの図を隔離枠で描画する。任意のHTMLやMCPアプリは埋め込めない。,src/ghostco/browser/diagrams.js:83,tests/test_diagrams.cjs:12
+M3-64,iOSシミュレーター・Androidエミュレーターを表示・操作する,docs/user/devices.md:1,未実装,なし,CLIに仮想端末の選択、画面表示、タップ操作の入口はない。Web版の狭い画面での検査とは別。,src/ghostco/cli.py:136,
+M3-65,デスクトップの作業ウィンドウを取り込む,docs/user/snap-shot.md:3,対象外,なし,Botが受け取るのはMattermostの投稿。端末の作業ウィンドウを撮影して下書きに添付する機能はクライアント側の範囲。,src/ghostco/mattermost.py:295,
+M3-66,アプリの問題を調査しIssue作成を支援する,docs/user/triage.md:1,未実装,会社メニュー,公開Issueへの案内はあるが、症状に合う既知障害の検索や起票支援はない。,src/ghostco/browser/portal.js:37,
+M3-67,別端末から作業を依頼・確認する,docs/user/remote-access.md:91,一部,本人DM・部屋・Mattermost標準,別端末も同じMattermost経由で依頼と返信を扱える。実行ホストと端末を直接ペアリングしない。,src/ghostco/mattermost.py:124,tests/test_mattermost.py:156
+M3-68,SSH環境や複数マシンをリンクして作業を振り分ける,docs/user/remote-access.md:418,未実装,なし,serveを起動したホストで実行する。SSH先や別の実行ホストを案件ごとに指定できない。,src/ghostco/cli.py:75,
+M3-69,遠隔操作の通信経路を制限しエンドツーエンドで暗号化する,docs/user/encrypted-remote-control.md:1,対象外,Mattermost標準,通信はMattermostサーバーを経由する。M3専用の遠隔操作経路や端末間暗号化は使わない。,src/ghostco/mattermost.py:124,
+M3-70,モバイルでオフライン送信を予約する,docs/user/composer.md:107,対象外,Mattermost標準,Botは投稿済みイベントを受け取る。圏外での保留と復帰後の送信は端末アプリに依存する。,src/ghostco/mattermost.py:297,
+M3-71,完了・失敗・承認要求の端末通知を受け取る,docs/user/mobile-notifications.md:3,未検証,本人DM・部屋・Mattermost標準,進捗や承認要求は投稿される。実機でのプッシュ通知受信とタップ後の該当スレッドへの遷移は未確認。,src/ghostco/router.py:276,
+M3-72,スマートフォンで依頼から結果確認まで操作する,README.md:165,未検証,本人DM・部屋・Mattermost標準,390×844のChromeタッチ操作で依頼・個別承認・採否を確認した。物理端末、ネイティブアプリ、バックグラウンド受信は未確認。,docs/verification.md:122,tools/lab_touch.py:60
+M3-73,旧版の会話を移行して継続する,docs/user/thread-migration.md:1,未実装,CLI,旧設定や受信済みIDを移せるが、旧版の会話を復元して続きの依頼を送る機能はない。,src/ghostco/config.py:301,tests/test_config.py:103
+M3-74,クライアントの更新を管理する,docs/user/updating.md:7,対象外,Mattermost標準,管理者がBotや拡張機能を導入する。Mattermostのデスクトップ・モバイルアプリの更新は各配布元の管轄。,src/ghostco/cli.py:180,
+M3-75,同じ提供元に複数のアカウントと接続設定を登録する,docs/user/install.md:246,一部,設定,接続先とモデル名と鍵の環境変数名を保存できる。同じ設定ディレクトリ内で複数の接続を名前で切り替えられない。,src/ghostco/model.py:52,tests/test_model.py:25
+M3-76,提供元の準備確認に使うタイムアウトを個別に延ばす,docs/user/install.md:259,未実装,なし,接続の確認は最初の依頼時に行う。エージェントごとの起動前チェックと待ち時間の設定はない。,README.ja.md:132,
+M3-77,外部OpenCodeサーバーに専用の認証情報で接続する,docs/user/providers-opencode.md:39,未実装,なし,外部のChat Completionsには接続できる。OpenCodeのサーバーに認証してセッションを操作する機能はない。,src/ghostco/model.py:231,
+M3-78,OpenCode CLIの世代を判別して同じパッケージを更新する,docs/user/providers-opencode.md:14,未実装,なし,モデル接続先を登録するCLIはある。OpenCodeのバージョン確認や導入済みCLIの更新には対応しない。,src/ghostco/cli.py:139,
+M3-79,OpenCodeのログイン変更後にモデルやコマンド一覧を再取得する,docs/user/providers-opencode.md:84,未実装,なし,モデル名は手入力する。接続ごとにOpenCodeのモデルやスキルを再取得する操作はない。,src/ghostco/cli.py:141,
+M3-80,プロジェクト限定のOpenCodeモデルを候補に加える,docs/user/providers-opencode.md:95,未実装,なし,起動時にホームのモデル設定を読む。プロジェクト内のopencode.jsonから候補を読み込まない。,src/ghostco/cli.py:60,
+M3-81,ACP Registryから実行環境に合うエージェントを検索して追加する,docs/user/providers-acp.md:25,未実装,なし,推論先のURLを設定できる。ACP Registryを検索してエージェントを導入する入口はない。,src/ghostco/cli.py:140,
+M3-82,ローカルの実行ファイルと引数でACPエージェントを登録する,docs/user/providers-acp.md:33,未実装,なし,モデル設定はURLとモデル名と鍵の参照先を扱う。ACPコマンドや起動引数を指定できない。,src/ghostco/model.py:24,
+M3-83,実行中にACPが通知するモデルと推論オプションの変更を反映する,docs/user/providers-acp.md:84,未実装,なし,リクエストに設定済みのモデル名を使う。エージェントからの変更通知で選択肢を更新できない。,src/ghostco/model.py:204,
+M3-84,提供元の組み込みモデルをまとめて候補から隠す・戻す,apps/web/src/components/settings/ProviderModelsSection.tsx:97,未実装,なし,モデル名を指定して保存する。候補一覧の表示対象を一括で切り替える設定はない。,src/ghostco/cli.py:141,
+M3-85,引き継ぎ先の容量不足時に履歴を選び直して新規会話へ自動再送する,docs/user/portable-handoffs.md:23,未実装,なし,直近8スレッドをメモリに保持する。依頼と添付の容量を確保して履歴を再構成し再送する処理はない。,README.ja.md:165,
+M3-86,送信件数と宛先数を分けて成功した委任操作を集計する,docs/user/activity-log.md:9,未実装,なし,案件の工程やモデル呼び出し回数を確認できる。複数の会話への送信成功数と送信先数は集計しない。,src/ghostco/router.py:613,
+M3-87,成功したツール呼び出しや途中の返答だけを端末ごとに隠す,docs/user/activity-log.md:25,未実装,なし,グループと本人DMで報告内容が分かれる。端末ごとに成功時の記録や途中経過を隠す設定はない。,README.ja.md:11,
+M3-88,読み上げる進捗を状態・中間回答・操作から選ぶ,docs/user/activity-log.md:35,未実装,なし,進捗はMattermostに投稿される。社員Botの動作に合わせて読み上げの詳細度を選ぶ機能はない。,README.ja.md:11,
+M3-89,F6で作業領域を巡回し前回のフォーカスを復元する,docs/user/keyboard-focus.md:15,未実装,なし,会社画面を開くと閉じるボタンにフォーカスする。会話や入力欄などを巡回して位置を復元する独自操作はない。,src/ghostco/browser/workspace.js:321,
+M3-90,初回画面で端末のエージェントと過去のプロジェクトを検出する,docs/user/welcome-page.md:5,未実装,なし,初期設定ではモデルを手動登録する。導入済みのエージェントや各社CLIの作業履歴を一覧にしない。,README.ja.md:132,
+M3-91,配布した制限ポリシーと稼働中の適用版を照合する,docs/user/managed-policy.md:95,未実装,なし,社員名簿の操作権限は読み込み時に検査する。配布版と適用版の識別値を比較するコマンドはない。,src/ghostco/team.py:140,
+M3-92,サービスを自動起動に登録し状態確認・再起動・解除する,docs/user/background-service.md:15,未実装,CLI,ghostco serveで依頼の受信を続けられる。OSの自動起動への登録や再起動と解除をまとめて扱うCLIはない。,src/ghostco/cli.py:104,
+M3-93,待機中の会話を圧縮する時期を共通設定しClaude接続ごとに上書きする,apps/web/src/components/settings/SettingsPanels.tsx:1884,未実装,なし,会話の保持数には上限がある。待機時間やキャッシュ期限に合わせた圧縮と接続別の上書きはない。,README.ja.md:165,
+M3-94,エージェントの作業中だけ端末の自動スリープを抑止する,apps/web/src/components/settings/SettingsPanels.tsx:2532,未実装,なし,受信処理は継続できる。担当を問わず作業開始時にOSのスリープを抑止し終了後に解除する共通設定はない。,src/ghostco/cli.py:104,

@@ -129,7 +129,7 @@ Sign-in and sharing are separate. Work and personal profiles require OS user iso
 - **One active job.** A request gets up to 900 seconds and 24 primary model calls. Approval expires after five minutes or when the job deadline arrives, whichever comes first. A stopped job may already have written files.
 - **Uncertain results.** When the status is `UNKNOWN`, further runs on that workspace pause. Check `!status` in the original thread before taking action. See [recovery steps](docs/getting-started.md#when-something-stops).
 - **Data handling.** Mattermost may retain DMs. The configured model can receive requests, tool output and authorized page text. Keep secrets, personal profiles and unrelated files out of the workspace.
-- **Scope.** The workflow uses fixed roles. The [Ghost Bot](docs/ghost-bot-audit.md) and [M3 Code](docs/m3-code-audit.md) comparisons track features separately. [Upstream Ghost commands](docs/upstream.md) use an isolated local environment.
+- **Scope.** The workflow uses fixed roles. Compare [82 Ghost Bot features and 94 M3 Code features](docs/comparison.md), with source links and a separate inventory of command and tool definitions. [Upstream Ghost commands](docs/upstream.md) use an isolated local environment.
 
 ## Contribute and verify
 
