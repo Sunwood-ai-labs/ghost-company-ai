@@ -111,14 +111,17 @@ async def proxy(base, private):
         app.router.add_post("/v1/chat/completions", relay)
         runner = web.AppRunner(app, access_log=None, shutdown_timeout=3)
         await runner.setup()
+        completed = False
         try:
             await web.TCPSite(runner, "127.0.0.1", 0).start()
             yield f"http://127.0.0.1:{runner.addresses[0][1]}/v1", answers, failures
+            completed = True
         finally:
             await runner.cleanup()
             if failures:
                 print("FAIL meeting proxy lines", failures, flush=True)
-            require(not failures and len(calls) == len(answers) == 4)
+            if completed:
+                require(not failures and len(calls) == len(answers) == 4)
 
 
 async def capture(mm, posts, output):
@@ -211,10 +214,14 @@ async def exercise(mm, channel, speakers, revision, answers, failures, task):
                         f"Observed meeting role={role} topical={match} chars={len(body)}",
                         flush=True,
                     )
+                    if not match and (destination := os.getenv("GHOSTCO_SCREEN_DIR")):
+                        await capture(mm, [parent, *items], Path(destination))
                     require(match)
                 else:
                     exact = body.strip(" 。．.") == ROOM
                     print(f"Observed follow-up exact={exact} chars={len(body)}", flush=True)
+                    if not exact and (destination := os.getenv("GHOSTCO_SCREEN_DIR")):
+                        await capture(mm, [parent, *items], Path(destination))
                     require(exact and ROOM in answer and body != answers["Research"])
                 require(ROOM in body and len(body) <= 160 and not FORBIDDEN.search(body))
                 require(not post.get("file_ids") and not post["props"].get("attachments"))

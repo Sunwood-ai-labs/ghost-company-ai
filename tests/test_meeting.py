@@ -21,6 +21,11 @@ ALL = ("Research", "Dev", "QA")
         ("@dev discuss 内容", ("Dev",)),
         ("＠DEV．BOT：DISCUSS 内容", ("Dev",)),
         ("@みお 相談：内容", ("QA",)),
+        ("@みんな 相談です。内容", ALL),
+        ("@みんな 相談したいです　内容", ALL),
+        ("＠シオリ 相談なのですが、内容", ("Research",)),
+        ("@シオリ ご相談です：内容", ("Research",)),
+        ("@みんな 相談したいことがあります。内容", ALL),
     ],
 )
 def test_target(text, roles):
@@ -48,6 +53,9 @@ def test_leave_existing_commands(text):
     [
         "@dev discuss",
         "@みんな 相談：",
+        "@dev 相談です",
+        "@dev 相談したい",
+        "@dev 相談にのってください。",
         "@dev 相談 @qa 追加",
         "@dev discuss !stop",
         "@unknown discuss topic",
@@ -153,3 +161,14 @@ def test_role_specific_proposal(role, word):
 def test_history_first_question_last(field):
     prompt = meeting.prompt("Research", field + "だけ", ("前回の回答",))
     assert prompt.rindex(field) > prompt.index("前回の回答")
+
+
+def test_instructions_prioritize_labelled_work_and_quote_counts():
+    text = "展示会です。調査は来場者数、開発は機材、検査は回線を確認してください。"
+    for role, title in zip(ALL, ("調査", "開発", "検査"), strict=True):
+        prompt = meeting.prompt(role, text, (), "来場者は300人です。")
+        assert prompt.rindex(title + "担当") > prompt.index("回線")
+        assert prompt.count(text) == 1
+        assert "来場者" not in meeting.instructions(role, text)
+    assert "単位" in meeting.instructions("Research", text)
+    assert "提案" not in meeting.prompt("Research", "人数だけ", ("回答です",)).split("人数だけ")[-1]

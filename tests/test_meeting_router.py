@@ -76,6 +76,21 @@ class DiscussionTests(unittest.IsolatedAsyncioTestCase):
         self.host.prepare.assert_not_called()
         self.host.execute.assert_not_called()
 
+    async def test_route_switch_does_not_forward_prior_discussion(self):
+        self.router.harnesses = Mock()
+        reg = self.router.harnesses.snapshot.return_value
+        reg.client.return_value = self.model
+        reg.target.return_value = "initial"
+        reg.label.return_value = "same-label"
+        await self.request("@シオリ 相談です。連絡会の会場は？")
+        self.assertEqual(self.model.propose.await_count, 1)
+        await self.request("@シオリ 相談 会場名だけお願いします。", "u")
+        self.assertIn("受付に案内板", self.model.propose.await_args.args[1][0]["content"])
+        reg.target.return_value = "switched"
+        await self.request("@シオリ 相談 次の行事は？", "v")
+        self.assertEqual(self.model.propose.await_count, 3)
+        self.assertNotIn("受付に案内板", self.model.propose.await_args.args[1][0]["content"])
+
     async def test_parallel_read_only_and_scoped_followup(self):
         arrived = asyncio.Event()
         logs = []

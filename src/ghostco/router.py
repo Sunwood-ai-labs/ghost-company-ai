@@ -629,11 +629,15 @@ class Run:
             library = await router.transport.room_drive(scope.channel, scope.root)
             doc = await meeting.excerpt(library, scope.channel, selected)
 
+        targets = {
+            role: self.routes.target(role.lower()) if self.routes else "setup" for role in roles
+        }
+
         async def ask(role):
             self.time_left()
             await self.guard_room()
             roster.employee(role)
-            history = router.meetings.history(scope, role)
+            history = router.meetings.history(scope, role, target=targets[role])
             prompt = meeting.prompt(role, question, history, doc)
             with self._meter(role.lower()):
                 proposal = await self._agent(role.lower()).propose(
@@ -654,7 +658,7 @@ class Run:
             roster.employee(role)
             answer = task.result()
             await router.speakers.respond(role, scope.channel, scope.root, answer)
-            router.meetings.append(scope, role, question, answer)
+            router.meetings.append(scope, role, question, answer, target=targets[role])
 
     async def drive(self, conversation: Conversation, text: str):
         db = self.router.ledger
