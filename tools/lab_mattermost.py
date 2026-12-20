@@ -13,7 +13,7 @@ import time
 import traceback
 from collections.abc import AsyncIterator, Iterator
 from contextlib import ExitStack, asynccontextmanager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import httpx
 
@@ -136,6 +136,7 @@ class Lab:
     foreign: str = ""
     public: str = ""
     group: str = ""
+    csrf: dict[str, str] = field(default_factory=dict, repr=False)
 
     def cli_env(self) -> dict[str, str]:
         return {
@@ -170,6 +171,10 @@ class Lab:
             "/api/v4/users/login", json={"login_id": name, "password": password}
         )
         check(login.is_success and login.json()["id"] == user["id"], "login failed")
+        # Only carry over the CSRF token from this disposable account's own login.
+        csrf = login.cookies.get("MMCSRF")
+        if csrf:
+            self.csrf[user["id"]] = csrf
         self.client.cookies.clear()
         return user["id"], login.headers["Token"]
 

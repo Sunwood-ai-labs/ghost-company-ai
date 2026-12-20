@@ -1,7 +1,7 @@
 id,task,status,observation,evidence
 UI-01,DM,一部,New Conversation はリンとの新しい DM の親投稿から始める。プロジェクトの選択は管理者の設定で行う。,docs/office.md
-UI-02,CAL,未実装,Calendar の日・週・月・年表示はない。,docs/ghost-pages.md
-UI-03,CAL,未実装,Schedule の一覧・追加・移動・取消・復元をチャットから操作できない。,docs/ghost-pages.md
+UI-02,CAL,一部,Calendar で日・週・月・年を選び当日の予定を確認できる。原典の自律実行履歴との統合はない。,docs/plans.md
+UI-03,CAL,一部,Schedule で検索・登録・移動・編集・取消・復元を行い依頼の下書きを作れる。時刻による自動実行はない。,docs/plans.md
 UI-04,ROOM,一部,Commons の Rooms は登録した非公開チャンネルで進捗を共有できる。社員の自由会話はない。,docs/office.md
 UI-05,CLIENT,未実装,Commons の Showcase に相当する公開作品一覧と詳細画面はない。,docs/ghost-pages.md
 UI-06,CLIENT,未実装,Commons の Feeds に相当する購読管理はない。,docs/ghost-pages.md
