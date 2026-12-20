@@ -32,6 +32,10 @@ def test_each_story_has_one_ticket_and_a_runnable_plan():
             # An incident can repeat an ID in a separate table. Require the full case range.
             (result,) = [r for r in results.splitlines() if r.startswith(f"| {prefix}-01〜03 |")]
             assert "/actions/runs/" in result and "/job/" in result
-    for issue, target in [(40, "v0.3.1"), (46, "v0.3.2")]:
+    for issue, target in [(40, "v0.4.1"), (46, "v0.3.2"), (63, "v0.4.1")]:
         (row,) = [r for r in tasks if r["issue"] == str(issue)]
-        assert row["target"] == target and f"]({ISSUES}{issue})" in roadmap
+        assert row["target"] == target
+        assert any(
+            line.startswith(f"| {target} |") and f"]({ISSUES}{issue})" in line
+            for line in roadmap.splitlines()
+        )
