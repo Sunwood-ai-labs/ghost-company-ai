@@ -7,6 +7,7 @@ import re
 import shutil
 import sys
 import tempfile
+import traceback
 from pathlib import Path
 
 from ghostco.host import IMAGE
@@ -14,6 +15,7 @@ from tools.acceptance import approval, require
 from tools.lab_inference import MODEL, completions, ollama, phase, run_cli, verify_receipt
 from tools.lab_mattermost import docker, lab
 from tools.lab_observe import observe_directory
+from tools.lab_touch import phone
 
 REQUEST = "hello.txt に「テスト」とだけ書いてください。UTF-8、末尾の改行なし。ファイルを1件作ったら作業を終え、結果を報告してください。"
 
@@ -49,9 +51,15 @@ def vote_for(message: str, *, crew: bool = False) -> str:
 
 
 async def exercise(mm, work, report):
+    async with phone(mm) as ui:
+        await ui.open()
+        await _send(mm, work, report, ui)
+
+
+async def _send(mm, work, report, ui):
     observed = {p["id"] for p in await mm.posts()}
     with observe_directory(work) as confirm_empty:
-        root = (await mm.post(REQUEST))["id"]
+        root = await ui.send(REQUEST)
         approved = False
         async with asyncio.timeout(220):
             for _ in range(420):
@@ -73,12 +81,15 @@ async def exercise(mm, work, report):
                         confirm_empty()
                         report["exact_code"] = approved = True
                         phase("allowlisted model program and zero preapproval file events")
-                        await mm.post("!approve " + ticket, root)
+                        await ui.thread(root)
+                        confirm_empty()
+                        await ui.vote(root, post, ticket)
                     elif state := re.match(
                         r"^```\n(FAILED|CANCELLED|UNKNOWN|EXPIRED|DONE)　J-", message
                     ):
                         report["terminal"] = state[1]
                         require(approved and state[1] == "DONE")
+                        await ui.visible(post, "DONE")
                         target = work / "hello.txt"
                         require(
                             list(work.iterdir()) == [target]
@@ -103,7 +114,7 @@ async def main():
             verify_receipt(folder / "state")
             require(completions(cid) == 2)
     print(
-        f"PASS {MODEL} natural_language=true owner_code=false model_calls=2 "
+        f"PASS {MODEL} touch=390x844 natural_language=true owner_code=false model_calls=2 "
         "preapproval_events=0 host_done=1 files=1 content_matches=true cleanup=true"
     )
 
@@ -112,12 +123,9 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except Exception as error:  # noqa: BLE001 - redact chat and service diagnostics
-        trace = error.__traceback__
-        lines = []
-        for _ in range(18):
-            if not trace:
-                break
-            if trace.tb_frame.f_code.co_filename == __file__:
-                lines.append(trace.tb_lineno)
-            trace = trace.tb_next
+        lines = [
+            (Path(frame.filename).name, frame.lineno)
+            for frame in traceback.extract_tb(error.__traceback__)
+            if Path(frame.filename).name in {"lab_natural.py", "lab_touch.py"}
+        ]
         raise SystemExit(f"FAIL natural {type(error).__name__} at {lines}") from None
