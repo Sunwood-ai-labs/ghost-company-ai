@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **36 / 56**　`██████▍··· 64.3%`
+確認済み **36 / 57**　`██████▎··· 63.2%`
 
-登録57件のうち対象外1件を除き、42件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録58件のうち対象外1件を除き、43件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 1 ・ 計画 17 ・ 保留 2
+一部 2 ・ 進行中 1 ・ 計画 16 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -25,7 +25,7 @@
 | v0.1.13 | 10 / 10 | `██████████ 100%` |
 | v0.2.0 | 4 / 4 | `██████████ 100%` |
 | v0.3.0 | 2 / 2 | `██████████ 100%` |
-| v0.3.1 | 0 / 1 | `·········· 0%` |
+| v0.3.1 | 0 / 2 | `·········· 0%` |
 | v0.3.2 | 0 / 16 | `·········· 0%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
@@ -73,7 +73,8 @@
 | [#18](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/18) | MIGRATE | 移行担当 | v0.1.13 | 確認済み | 旧版の形式を特定できた範囲で移行と復元を検証し古い許可を復活させない | [資料](../docs/upgrade-lab.md) |
 | [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | CLIENT | Web | 未定 | 一部 | 未対応画面を分類しスマホ実機の操作と通知を確認する | [資料](../docs/clients.md) |
 | [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | SCOPE | 設計 | 対象外 | 対象外 | 権限の迂回や任意端末の操作など採用しない機能を明記する | [資料](../docs/clients.md) |
-| [#40](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/40) | MODELS | 開発環境 | v0.3.1 | 計画 | GLMとOpenCodeの無料モデルを登録し応答元と利用区分を確認する | [資料](../docs/roadmap.md) |
+| [#40](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/40) | MODELS | 実行基盤 | v0.3.1 | 一部 | Mattermostから社員ごとにGLMとOpenCodeの接続先を切り替えて応答元と料金区分を照合する | [資料](../docs/harnesses.md) |
+| [#49](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/49) | PARITY | 検証担当 | v0.3.1 | 進行中 | 公開版の各機能と操作を列挙しMattermostから使える範囲と制約を原典と照合する | [資料](../docs/roadmap.md) |
 | [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE01 | 社長 | v0.3.2 | 計画 | CE-01　通勤中に開発を指名し本人DMで開発と検査を1回ずつ許可する | [資料](../docs/personas/ceo.md) |
 | [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE02 | 社長 | v0.3.2 | 計画 | CE-02　2人宛ての曖昧な依頼を調査だけに絞り余計な作業を防ぐ | [資料](../docs/personas/ceo.md) |
 | [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE03 | 社長 | v0.3.2 | 計画 | CE-03　別案件への誤承認から正しい会話に戻り二重実行を防ぐ | [資料](../docs/personas/ceo.md) |

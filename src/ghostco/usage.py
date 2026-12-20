@@ -114,6 +114,17 @@ def report(ledger: Ledger, job_id: str, *, home: Path | None = None) -> str:
         if not calls:
             continue
         counts = Counter(row["outcome"] for row in calls)
+        targets = list(
+            dict.fromkeys(
+                r["model"]
+                for r in calls
+                if re.fullmatch(
+                    r"(?:zai|zhipu|claude-glm|opencode)/[A-Za-z0-9._:+-]{1,100}", r["model"]
+                )
+            )
+        )
+        if targets:
+            lines.append(f"{role} 実行先 / Runtime " + ", ".join(targets))
         lines.append(
             f"{role} {len(calls)}回（成功{counts['success']}・取消{counts['cancelled']}・"
             f"失敗{counts['failed']}・不明{counts['unknown']}）"

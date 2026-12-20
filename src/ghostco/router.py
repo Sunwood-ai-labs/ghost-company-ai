@@ -15,6 +15,7 @@ from pathlib import Path
 from . import decisions, delegation, desk, usage
 from .browser import Browser, BrowserError, Selection
 from .config import Settings
+from .harnesses import Registry
 from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
@@ -92,6 +93,7 @@ class Conversation:
     paths: tuple[str, ...] = ()
     messages: list[dict[str, str]] = field(default_factory=list)
     role: str = ""
+    routes: Registry | None = None
 
 
 @dataclass
@@ -104,6 +106,7 @@ class Run:
     def __init__(self, router: Router, scope: Scope, job: Job, assignment: str = ""):
         self.assignment = assignment
         self.role = "single"
+        self.routes = router.harnesses.snapshot() if getattr(router, "harnesses", None) else None
         self.router, self.scope, self.job_id = router, scope, job.job_id
         self.home, self.workspace = router.settings.home, router.settings.workspace
         self.case_id = (
@@ -182,7 +185,14 @@ class Run:
             final=final,
         )
 
+    def _agent(self, role=None):
+        if self.routes:
+            return self.routes.client(role or self.role)
+        return self.router.model
+
     def _meter(self, role=None, name=None):
+        if self.routes:
+            name = self.routes.label(role or self.role)
         model = name or getattr(getattr(self.router.model, "config", None), "model", None)
         return usage.record(
             self.router.ledger,
@@ -200,13 +210,14 @@ class Run:
         else:
             instructions += "\n実行環境は Python 3.12 標準ライブラリのみ。"
         with self._meter():
-            return await self.router.model.propose(instructions, messages, **options)
+            return await self._agent().propose(instructions, messages, **options)
 
     async def _answer(self, question, body):
         self.time_left()
         await self.guard_room()
-        with self._meter():
-            return await self.router.model.read(question, body)
+        role = "research" if self.routes else self.role
+        with self._meter(role):
+            return await self._agent(role).read(question, body)
 
     async def research(self, profile_id, question):
         await self.guard_room()
@@ -383,13 +394,17 @@ class Run:
 
     async def consult(self, text: str) -> str:
         parent = self.router.model
-        roster = delegation.roster(self.home, parent.config.model)
+        roster = (
+            {role: self.routes.label(role) for role in delegation.ROLES}
+            if self.routes
+            else delegation.roster(self.home, parent.config.model)
+        )
         usage.preflight(self.home, tuple(roster))
 
         async def opinion(role: str, name: str, prompt: str) -> str:
             self.time_left()
-            model = parent
-            if name != parent.config.model:
+            model = self._agent(role)
+            if not self.routes and name != parent.config.model:
                 model = Model(replace(parent.config, model=name), transport=parent.transport)
             with self._meter(role, name):
                 answer = await model.propose(
@@ -495,7 +510,7 @@ class Router:
         settings: Settings,
         ledger: Ledger,
         host: Host,
-        model: Model,
+        model: Model | None,
         transport: Mattermost,
         *,
         browser: Browser | None = None,
@@ -503,7 +518,9 @@ class Router:
         office: Office | None = None,
         speakers: Speakers | None = None,
         names: Names = DEFAULT_NAMES,
+        harnesses: Registry | None = None,
     ):
+        self.harnesses = harnesses
         self.settings, self.ledger, self.host = settings, ledger, host
         self.model, self.transport = model, transport
         self.browser = browser or Browser(settings.home)
@@ -586,6 +603,8 @@ class Router:
             return False
 
     def _remember(self, scope, conversation):
+        if self.harnesses and conversation.routes is None:
+            conversation.routes = self.harnesses.snapshot()
         self.threads[scope] = conversation
         self.threads.move_to_end(scope)
         if len(self.threads) > 8:
@@ -945,6 +964,8 @@ class Router:
                 conversation.role = direct_role
             self._remember(scope, conversation)
         run = Run(self, scope, job, assignment)
+        if conversation.routes:
+            run.routes = conversation.routes
         self.active = run
 
         async def supervise():

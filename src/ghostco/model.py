@@ -112,12 +112,11 @@ def exact_source(text: str) -> str | None:
     return match[1]
 
 
-class Model:
-    def __init__(self, config: ModelConfig, *, transport=None):
-        self.config = config
-        self.transport = transport
-        if config.key_env and not os.environ.get(config.key_env):
-            raise ModelError("モデルの API キーが未設定です。")
+class Agent:
+    """All backends consume the same bounded conversation and return an untrusted proposal."""
+
+    async def complete(self, messages, properties) -> dict:
+        raise NotImplementedError
 
     async def propose(
         self,
@@ -130,7 +129,6 @@ class Model:
         changes: str = "",
         paths: tuple[str, ...] = (),
     ) -> Proposal | NextStep:
-        config = self.config
         properties = {"summary": {"type": "string"}}
         if after_success:
             if not messages or source is not None or report or changes or paths:
@@ -197,93 +195,62 @@ JSON 以外は出力しない。"""
 直近のプログラムの変更記録があります。今回の質問が作成・変更・削除したファイル名や一覧を尋ねる場合は、
 {"answer_from":"changes","summary":"変更記録を参照","code":null} を返す。
 ファイル名は実行記録から正確に表示するため、転記しない。他の依頼には answer_from を "model" として回答する。"""
-        headers = {}
-        if config.key_env:
-            headers["Authorization"] = "Bearer " + os.environ[config.key_env]
-        data = {
-            "model": config.model,
-            "messages": [
-                {"role": "system", "content": instructions},
-                *messages,
-            ],
-            "response_format": {"type": "json_object"},
-        }
-        if urlsplit(config.base_url).hostname in {"127.0.0.1", "::1", "localhost"}:
-            data["temperature"] = 0
-            data["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "proposal",
-                    "strict": True,
-                    "schema": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "properties": properties,
-                        "required": list(properties),
-                    },
-                },
-            }
         try:
-            async with httpx.AsyncClient(
-                timeout=90, trust_env=False, transport=self.transport
-            ) as client:
-                resp = await client.post(
-                    config.base_url.rstrip("/") + "/chat/completions", headers=headers, json=data
-                )
-                resp.raise_for_status()
-                payload = resp.json()
-                capture_tokens(payload.get("usage"))
-                choice = payload["choices"][0]
-                msg = choice["message"]
+            payload = await self.complete(
+                [{"role": "system", "content": instructions}, *messages], properties
+            )
+            capture_tokens(payload.get("usage"))
+            choice = payload["choices"][0]
+            msg = choice["message"]
+            if (
+                choice.get("finish_reason") not in (None, "stop")
+                or msg.get("tool_calls")
+                or msg.get("refusal")
+                or msg.get("function_call")
+                or not isinstance(msg.get("content"), str)
+            ):
+                raise ValueError
+            if after_success:
+                verdict = json.loads(msg["content"])
+                if not isinstance(verdict, dict) or set(verdict) != set(properties):
+                    raise ModelError("実行後の報告に不正な項目があります。")
+                decision = verdict.pop("decision")
+                answer = Proposal.parse(json.dumps(verdict))
+                if decision == "report":
+                    return answer
+                if decision == "continue":
+                    return NextStep(answer.summary)
+                raise ModelError("実行後の判断を確認できません。")
+            if paths:
+                selected = json.loads(msg["content"])
+                if not isinstance(selected, dict) or set(selected) != {"selection"}:
+                    raise ModelError("変更記録の選択が不正です。")
+                key = selected["selection"]
+                return Proposal("\n".join(paths) if key == "all" else choices[key])
+            if source is not None:
+                assessment = json.loads(msg["content"])
                 if (
-                    choice.get("finish_reason") not in (None, "stop")
-                    or msg.get("tool_calls")
-                    or msg.get("refusal")
-                    or msg.get("function_call")
-                    or not isinstance(msg.get("content"), str)
+                    not isinstance(assessment, dict)
+                    or set(assessment) != set(properties)
+                    or assessment.get("decision") != "review"
                 ):
-                    raise ValueError
-                if after_success:
-                    verdict = json.loads(msg["content"])
-                    if not isinstance(verdict, dict) or set(verdict) != set(properties):
-                        raise ModelError("実行後の報告に不正な項目があります。")
-                    decision = verdict.pop("decision")
-                    answer = Proposal.parse(json.dumps(verdict))
-                    if decision == "report":
-                        return answer
-                    if decision == "continue":
-                        return NextStep(answer.summary)
-                    raise ModelError("実行後の判断を確認できません。")
-                if paths:
-                    selected = json.loads(msg["content"])
-                    if not isinstance(selected, dict) or set(selected) != {"selection"}:
-                        raise ModelError("変更記録の選択が不正です。")
-                    key = selected["selection"]
-                    return Proposal("\n".join(paths) if key == "all" else choices[key])
-                if source is not None:
-                    assessment = json.loads(msg["content"])
-                    if (
-                        not isinstance(assessment, dict)
-                        or set(assessment) != set(properties)
-                        or assessment.get("decision") != "review"
-                    ):
-                        raise ModelError("指定プログラムの事前確認が通らず、実行しませんでした。")
-                    proposal = Proposal.parse(json.dumps({"summary": assessment["summary"]}))
-                    return Proposal(proposal.summary, source)
-                if changes:
-                    response = json.loads(msg["content"])
-                    if not isinstance(response, dict) or set(response) != set(properties):
-                        raise ModelError("変更記録の参照方法を確認できません。")
-                    answer_from = response.pop("answer_from")
-                    if answer_from == "changes" and response["code"] is None:
-                        return Proposal(changes)
-                    if answer_from != "model":
-                        raise ModelError("変更記録の表示では追加のプログラムを実行できません。")
-                    return Proposal.parse(json.dumps(response))
-                proposal = Proposal.parse(msg["content"])
-                if report and proposal.code is not None:
-                    raise ModelError("報告や閲覧のための応答にプログラムを含めることはできません。")
-                return proposal
+                    raise ModelError("指定プログラムの事前確認が通らず、実行しませんでした。")
+                proposal = Proposal.parse(json.dumps({"summary": assessment["summary"]}))
+                return Proposal(proposal.summary, source)
+            if changes:
+                response = json.loads(msg["content"])
+                if not isinstance(response, dict) or set(response) != set(properties):
+                    raise ModelError("変更記録の参照方法を確認できません。")
+                answer_from = response.pop("answer_from")
+                if answer_from == "changes" and response["code"] is None:
+                    return Proposal(changes)
+                if answer_from != "model":
+                    raise ModelError("変更記録の表示では追加のプログラムを実行できません。")
+                return Proposal.parse(json.dumps(response))
+            proposal = Proposal.parse(msg["content"])
+            if report and proposal.code is not None:
+                raise ModelError("報告や閲覧のための応答にプログラムを含めることはできません。")
+            return proposal
         except (
             httpx.HTTPError,
             ValueError,
@@ -311,3 +278,45 @@ JSON 以外は出力しない。"""
             report=True,
         )
         return reply.summary
+
+
+class Model(Agent):
+    def __init__(self, config: ModelConfig, *, transport=None):
+        self.config = config
+        self.transport = transport
+        if config.key_env and not os.environ.get(config.key_env):
+            raise ModelError("モデルの API キーが未設定です。")
+
+    async def complete(self, messages, properties) -> dict:
+        config = self.config
+        headers = {}
+        if config.key_env:
+            headers["Authorization"] = "Bearer " + os.environ[config.key_env]
+        data = {
+            "model": config.model,
+            "messages": messages,
+            "response_format": {"type": "json_object"},
+        }
+        if urlsplit(config.base_url).hostname in {"127.0.0.1", "::1", "localhost"}:
+            data["temperature"] = 0
+            data["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "proposal",
+                    "strict": True,
+                    "schema": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "properties": properties,
+                        "required": list(properties),
+                    },
+                },
+            }
+        async with httpx.AsyncClient(
+            timeout=90, trust_env=False, transport=self.transport
+        ) as client:
+            resp = await client.post(
+                config.base_url.rstrip("/") + "/chat/completions", headers=headers, json=data
+            )
+            resp.raise_for_status()
+            return resp.json()
