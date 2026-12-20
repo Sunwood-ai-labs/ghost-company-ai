@@ -30,4 +30,4 @@ ghostco = "ghostco.cli:main"
 nekoshift = "ghostco.cli:main"
 
 [tool.setuptools.package-data]
-"ghostco.browser" = ["panel.css", "ghost-company.svg"]
+"ghostco.browser" = ["panel.css", "theme.css", "ghost-company.svg", "ghost-office.png"]

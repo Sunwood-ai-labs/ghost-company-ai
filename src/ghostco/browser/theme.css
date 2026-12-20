@@ -1,0 +1,16 @@
+/* Limit the pattern to the two scroll surfaces. Never dim text or controls. */
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+    #postListScrollContainer.post-list__dynamic,
+    #threadViewerScrollContainer.post-list__dynamic--RHS {
+        --ghostco-veil: rgba(var(--center-channel-bg-rgb, 255, 255, 255), .88);
+        background-image:
+            linear-gradient(var(--ghostco-veil), var(--ghostco-veil)),
+            url("__GHOST_WALLPAPER__") !important;
+        background-size: 100% 100%, 472px auto !important;
+        background-repeat: no-repeat, repeat !important;
+        background-position: 0 0, center top !important;
+    }
+    #threadViewerScrollContainer.post-list__dynamic--RHS {
+        background-size: 100% 100%, 356px auto !important;
+    }
+}
