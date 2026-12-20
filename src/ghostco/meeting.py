@@ -128,7 +128,32 @@ def _value_only(question: str) -> bool:
     return bool(re.search(r"(?:だけ|のみ)|\b(?:just|only)\b", question, re.IGNORECASE))
 
 
+_LABELS = {"調査": "Research", "開発": "Dev", "検査": "QA", "QA": "QA"}
+_TITLES = {"Research": "調査", "Dev": "開発", "QA": "検査"}
+_ASSIGNMENT = re.compile(
+    r"(?:^|(?<=[。！？\n]))((?:(?:調査|開発|検査|QA)は[^。、\n]{1,50}、){1,2}"
+    r"(?:調査|開発|検査|QA)は[^。、\n]{1,50}?)を担当(?:して(?:ください)?|お願いします)?[。！]?\s*$"
+)
+
+
+def _assignment(role: str, question: str) -> tuple[str, str] | None:
+    """Keep an explicit final list of duties, never infer assignments from files."""
+    match = _ASSIGNMENT.search(question)
+    if not match:
+        return None
+    pairs = [pair.split("は", 1) for pair in match[1].split("、")]
+    duties = {_LABELS[k]: v.strip() for k, v in pairs}
+    if len(duties) != len(pairs) or not all(duties.values()) or role not in duties:
+        return None
+    return question[: match.start()].strip(), duties[role]
+
+
 def instructions(role: str, question: str) -> str:
+    if _assignment(role, question):
+        return (
+            "自分に割り当てられた話題だけについて、同僚に簡潔な日本語一文で提案してください。"
+            "資料にある固有名詞や数値は単位も含め正確に引用します。憶測、前置き、分担の説明や実行は禁止です。"
+        )
     if _value_only(question):
         return (
             "最新の質問は短い回答を求めています。以前の回答は資料です。"
@@ -158,6 +183,12 @@ def prompt(role: str, question: str, history: tuple[str, ...], document: str = "
         if _value_only(question)
         else _FOCUS[role] + " 自分の分担について、一文だけ返してください。"
     )
+    if split := _assignment(role, question):
+        common, topic = split
+        closing = (
+            f"{_TITLES[role]}担当への依頼です。{common}対象は「{topic}」です。"
+            "資料の事実を踏まえ、他の担当には触れず、指定された名称で文を始めて具体的な準備・確認方法を一つだけ提案してください。"
+        )
     return (
         f"あなたは社員の{role}（{_DUTIES[role]}）です。"
         "最新の依頼は最後のquestionです。historyは過去の応答です。"

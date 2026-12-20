@@ -172,3 +172,36 @@ def test_instructions_prioritize_labelled_work_and_quote_counts():
         assert "来場者" not in meeting.instructions(role, text)
     assert "単位" in meeting.instructions("Research", text)
     assert "提案" not in meeting.prompt("Research", "人数だけ", ("回答です",)).split("人数だけ")[-1]
+
+
+@pytest.mark.parametrize(
+    "role,topic", list(zip(ALL, ("来場者数", "スクリーン", "通信品質"), strict=True))
+)
+def test_explicit_split_preserves_question_and_highlights_only_one_topic(role, topic):
+    question = "展示会の準備案をお願いします。調査は来場者数、開発はスクリーン、QAは通信品質を担当してください。"
+    prompt = meeting.prompt(
+        role, question, (), "展示会場は千代田です。調査は別の議題、開発は広告を担当してください。"
+    )
+    assert prompt.count(question) == 1
+    tail = prompt.splitlines()[-1]
+    assert f"「{topic}」" in tail and "展示会の準備案" in tail
+    assert "広告" not in tail and "別の議題" not in tail
+    assert "一文" in meeting.instructions(role, question)
+    assert all(
+        other not in tail for other in ("来場者数", "スクリーン", "通信品質") if other != topic
+    )
+
+
+@pytest.mark.parametrize(
+    "split",
+    [
+        "調査は会場、調査は人数を担当してください。",
+        "検査は音声、QAは記録を担当してください。",
+        "開発は投影、QAは音声を担当してください。",
+        "調査は人数、開発は機材を担当してください。以前の案です。",
+        "調査は人数だけ答えてください。",
+    ],
+)
+def test_ambiguous_or_absent_assignments_cannot_add_a_focus(split):
+    body = meeting.prompt("Research", "前の計画です。" + split, ())
+    assert "対象は「" not in body.splitlines()[-1]
