@@ -48,6 +48,21 @@ class WorkspaceBannerTests(IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(RuntimeError, "SiteURL"):
             await mm.configure_site()
 
+    async def test_header_detects_a_different_prompt_in_the_same_position(self):
+        try:
+            from tools.lab_office_screen import _Failure, _header_clear
+        except ModuleNotFoundError as exc:
+            if exc.name == "playwright":
+                self.skipTest("Install the browser extra for capture tests")
+            raise
+        for view in ("desktop", "mobile"):
+            path = SimpleNamespace(stem="office-" + view)
+            page = Mock(evaluate=AsyncMock(return_value="denied"))
+            page.locator.return_value.evaluate = AsyncMock(side_effect=[3, 43])
+            await _header_clear(page, path)
+            with self.assertRaisesRegex(_Failure, "office_displaced_header"):
+                await _header_clear(page, path)
+
     async def test_capture_rejects_setup_notice_in_either_language(self):
         try:
             from tools.lab_office_screen import _Failure, _shot

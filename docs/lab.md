@@ -24,7 +24,9 @@ The lab keeps email delivery off and suppresses the setup banner with
 from the server and rejects screenshots that still contain the notice in
 English or Japanese. The lab sets `ServiceSettings.SiteURL` to the actual loopback address and
 random host port assigned by Docker, then reads it back before recording
-either language. Other system messages remain visible.
+either language. The temporary browser context denies notifications for
+the local test origin only. The browser test also measures how far the
+search header sits from the top. Other system messages remain visible.
 
 On your own Mattermost server, set `EmailSettings.EnablePreviewModeBanner`
 to `false` or add the environment variable above to the Mattermost service

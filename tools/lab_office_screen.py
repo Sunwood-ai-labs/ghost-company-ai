@@ -489,6 +489,7 @@ async def _workspace(page, mm, targets, path):
             raise _Failure("office_header")
         await nav.locator(".gc-home").click()
     await dialog.wait_for()
+    await _header_clear(page, path)
     await _company(page, mm, path, dialog, guest)
     await dialog.locator('[data-go="cases"]').click()
     case = dialog.locator(".gc-case").filter(has_text="待機時間").first
@@ -997,6 +998,17 @@ async def _view(page, mm, targets, path, metrics, *, private_channel):
         raise
 
 
+async def _header_clear(page, path):
+    # Check the actual position, so a different setup prompt cannot silently
+    # replace the one we just removed from this controlled test environment.
+    selector = "#sbrSearchFormContainer .gc-pocket" if "mobile" in path.stem else "#global-header"
+    top = await page.locator(selector).evaluate("n=>n.getBoundingClientRect().top")
+    permission = await page.evaluate("Notification.permission")
+    print(f"Header {path.stem} top={top} permission={permission}", flush=True)
+    if not -1 <= top <= 20 or permission != "denied":
+        raise _Failure("office_displaced_header")
+
+
 async def _english_room(page, mm, targets, path):
     """Reopen the conversation in the English Mattermost client at this width."""
     await mm.api(f"/users/{mm.owner}/patch", {"locale": "en"}, method="PUT")
@@ -1016,6 +1028,7 @@ async def _english_room(page, mm, targets, path):
         )
         await page.evaluate("document.fonts.ready.then(()=>true)")
         await page.mouse.move(1, 1)
+        await _header_clear(page, path)
         await _shot(page, mm, path.with_stem(path.stem + "-en"))
         print(f"PASS {path.stem} English room with no setup banner", flush=True)
     finally:
@@ -1069,6 +1082,9 @@ async def _run(mm, channel, root, output, metrics, speakers):
                     service_workers="block",
                 )
                 try:
+                    # A new isolated Chrome profile defaults to asking about
+                    # notifications. Deny them for this disposable origin only.
+                    await context.grant_permissions([], origin=mm.site)
                     await context.route("**/*", local)
                     await context.route_web_socket("**/*", socket)
                     await context.add_cookies(
