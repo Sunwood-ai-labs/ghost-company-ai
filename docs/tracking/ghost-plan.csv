@@ -51,7 +51,7 @@ GB-49,SKILL,未実装,案件の変更を検査する仕組みはあるが、必�
 GB-50,SKILL,未実装,QAは提出物を判定するだけで、再実行の成績からスキルの評価を下げる処理はない。,src/ghostco/workflow.py
 GB-51,MEMORY,未実装,案件を終えた後に経験を振り返り、記憶の整理や練習を提案する工程はない。,src/ghostco/workflow.py
 GB-52,MEMORY,未実装,記憶の照会に限られ、学習方法の切り替えや学習結果の取り消しはできない。,src/ghostco/upstream.py
-GB-53,CAL,未実装,管理コマンドに単発や繰り返しの予定を登録して変更や復元を行う入口はない。,src/ghostco/cli.py
+GB-53,CAL,一部,会社メニューから本人の単発と繰り返しの予定を作成・移動・編集・取消・復元できる。原典の管理コマンドや実行履歴は含まない。,src/ghostco/browser/calendar.js
 GB-54,TREE,未実装,期限は実行の打ち切りに使い、予定による起動や停止中に過ぎた予定の処理は行わない。,src/ghostco/router.py
 GB-55,CAL,一部,直近の案件を状態照会で振り返れるが、日付別の行動表示や朝の要約保存はできない。,src/ghostco/router.py
 GB-56,COST,未実装,人格の作成時に自発動作を切るため、場所別の利用枠や本人向けの予約枠を設定できない。,src/ghostco/upstream.py
