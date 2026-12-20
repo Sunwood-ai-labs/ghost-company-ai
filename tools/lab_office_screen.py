@@ -401,18 +401,24 @@ async def _choose_skill(dialog):
         raise _Failure("office_skill_source")
 
 
+async def _ready_desk(dialog, *, guest=False):
+    # Wait for the owner lookup, then check the actual final controls and permissions.
+    await dialog.locator('.gc-body[aria-busy="true"]').wait_for(state="hidden", timeout=9000)
+    controls = dialog.locator("details[data-command]")
+    await controls.first.wait_for(state="visible", timeout=3500)
+    cases = await dialog.locator('[data-private="case"]').count()
+    if await controls.count() != 8 or cases != int(not guest):
+        raise _Failure("office_owner_menu_scope")
+
+
 async def _company(page, mm, path, dialog, guest):
     if await dialog.locator("[data-go]").count() < 6:
         raise _Failure("office_directory")
     if not guest:
         await _shot(page, mm, path.with_stem(path.stem + "-home"))
     await dialog.locator('[data-go="desk"]').click()
-    controls = dialog.locator("details[data-command]")
-    if (
-        await controls.count() != 8
-        or await dialog.locator('[data-private="case"]').count() != (0 if guest else 1)
-        or "本人用ツール" not in await dialog.inner_text()
-    ):
+    await _ready_desk(dialog, guest=guest)
+    if "本人用ツール" not in await dialog.inner_text():
         raise _Failure("office_owner_menu_scope")
     models = dialog.locator('details[data-command="!models"] summary')
     await models.focus()
@@ -1255,11 +1261,8 @@ async def _english_gallery(page, mm, path, control, target):
         await dialog.locator(f'[data-go="{key}"]').click()
 
     await open_section("desk")
-    if (
-        await dialog.locator('[data-private="case"]').count() != 1
-        or await dialog.locator("details[data-command]").count() != 8
-        or "Owner tools" not in await dialog.inner_text()
-    ):
+    await _ready_desk(dialog)
+    if "Owner tools" not in await dialog.inner_text():
         raise _Failure("office_owner_menu_english")
     models = dialog.locator('details[data-command="!models"] summary')
     await models.click()

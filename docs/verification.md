@@ -2,6 +2,10 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.3.2 の15件の操作
+
+[確認した問題と修正後の画面](guides/v0.3.2.md) · [ケース別の計測と復帰方法](journey-results.md) · [モデル設定の統合後に行った再試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50625824607)
+
 ## v0.3.1 の社員別実行先
 
 [実行先を切り替える](guides/v0.3.1.md) · [登録方法と外部接続の確認結果](harnesses.md) · [公開版の機能比較](comparison.md)

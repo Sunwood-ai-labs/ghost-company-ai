@@ -32,7 +32,7 @@
 | v0.3.0 | 調査から独立 QA までの3担当を検査する | 同一版で単独構成を再検査し、AT-17〜24 の引き継ぎ、予算、中断、版の対応を検査 | [操作と結果](guides/v0.3.0.md) |
 | v0.3.1 | [社員別に実行ツールとモデルを選ぶ](harnesses.md) | 本人DMでの切替、履歴分離、並列相談、無料枠の照合と停止を検査 | [#40](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/40) |
 | v0.3.1 | [Ghost Bot と M3 Code の組み込み状況を比較する](comparison.md) | 機能・CLI・ツールを公開ソースと照合し、対応範囲を記録 | [#49](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/49) |
-| v0.3.2 | [5人分の操作を15件再試験](journey-results.md)し、最新案件と図のキー操作を修正 | 初回の失敗と再試験を対応づけ、変更した画面を公開ノートに掲載 | [#46](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/46) |
+| v0.3.2 | [5人分の操作を15件再試験](journey-results.md)し、最新案件と図のキー操作を修正 | [実際の画面と検証範囲](guides/v0.3.2.md)を参照 | [#46](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/46) |
 | v0.4.0 | 案件の資料を[共有ストレージ](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50)で更新する | 部屋ごとの権限、旧版、更新競合、退室後の閲覧拒否、再起動後の再取得 | 実装中 |
 | v0.4.0 | [実行確認と差分](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/51)を本人用フォルダから開く | チャットは要点と対象版への入口だけ。確定した原文の一致と承認の失効を確認 | 実装中 |
 | v0.4.0 | [社員と相談](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52)して追加質問する | 文脈を引き継ぐ会話と新規の相談を実モデルで区別。共有した資料の範囲で意見を返す | 実装中 |
