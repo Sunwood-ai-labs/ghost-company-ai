@@ -8,4 +8,14 @@ Use synthetic inputs. Keep user configuration, login state, chat content, local 
 
 Write the GitHub title and release notes in English under `docs/releases`. Keep the walkthrough in Japanese under `docs/guides`. Add the release headline to `tools/headers.mjs` and run `node tools/headers.mjs`. Put the matching cover first on both pages. Check the desktop and mobile renderings of the cover before publishing.
 
-Run `python -m tools.check_docs --tag v0.x.y` and `python -m tools.check_release_art`. After pushing the tag, use `python -m tools.release_notes v0.x.y RUN_ID` for the GitHub title and body. Check the public page, cover and downloads after publishing. For documentation fixes on old releases, pin the artwork to its full commit ID using `--art-commit`. Preserve the existing tags and download hashes.
+### Document a visible change
+
+Capture the changed controls on the actual build with disposable accounts. Review the original PNGs for secrets, approval codes, unrelated screens and personal data. Save only the approved images in `assets/screens/v0.x.y/`. Keep the full resolution, include both widths where layout matters and retain a local record of the build and environment. Use a matching test run or compare the exact build to the release tag before describing a capture as evidence.
+
+Put a `## On screen` section near the start of the English note. Describe the action and result, include an inline screenshot with useful alt text and link the image to its original. Link the corresponding Actions run in the same section. State when an image came from a separate local capture. Give the browser width and clarify when replies were scripted. See the [calendar example](docs/releases/v0.1.10.md).
+
+In `assets/screens/releases.json`, add the version with its numeric `run` and an `images` object mapping each repository-relative path to the file's SHA-256 digest. When a release has no visible change, record just `no_ui` with an English explanation. The checker compares filenames, paths, PNG integrity, digests, full-size links and the run reference. A maintainer still needs to inspect the pixels and confirm the capture matches the build.
+
+### Verify and publish
+
+Run `python -m tools.check_docs --tag v0.x.y`, `python -m tools.check_gallery`, `python -m tools.check_release_art` and `python -m tools.check_release_screens`. After pushing the tag, use `python -m tools.release_notes v0.x.y RUN_ID` for the GitHub title and body. Open the published page at desktop and narrow widths. Check the cover, each screenshot, the full-size links and the downloads. For documentation fixes on old releases, pin the artwork to its full commit ID using `--art-commit`. Preserve the existing tags and download hashes.

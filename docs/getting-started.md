@@ -2,7 +2,7 @@
 
 Start with a local file you can inspect. Then connect one Mattermost bot and try rejecting a proposal before you approve one. Add a private room only after the owner DM works.
 
-This guide targets `v0.1.11`. Start in the source directory. If you need a checkout, first check that the repository lists that tag. Once it is available, use `git clone --branch v0.1.11 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git` and enter `ghost-company-ai`. Some CLI messages and bot replies are in Japanese.
+This guide targets `v0.1.11`. To check out the source, run `git clone --branch v0.1.11 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git` and enter `ghost-company-ai`. Some CLI messages and bot replies are in Japanese.
 
 ## 1. Try the offline demo
 
@@ -126,6 +126,12 @@ As the owner, post `!members` and check the roles. Then send `!qa Run the baseli
 For a relevant registered source, try `!team Investigate the login timeout, update settings.json to match the documented value and run the checks.` The room sees your request and progress. Keep sensitive details out of it. Only `MM_OWNER_ID` can direct work, stop it or approve execution. Use the matching coordinator DM for code, approval codes and results. Approve each Dev program and each QA check separately. QA uses a separate read-only copy. One rework cycle is allowed.
 
 After QA passes, send `!review` in that DM thread to post the diff there. To keep the diff local, copy the full job and patch references from `!status` into `JOB_ID` and `PATCH_REF` and run `ghostco review "$JOB_ID" "$PATCH_REF"` under the same account and home. Compare the tested version and the changes. Record one decision with `!adopt`, `!decline` or `!revise` followed by the full `P…` reference. Adoption leaves the original repository untouched. Apply reviewed changes manually. A revision needs a fresh request.
+
+## 5. Add the Web App interface
+
+Download the [v0.1.11 plugin and checksums](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.1.11). Check the archive against the published digest before enabling it in the Mattermost System Console. Reload Mattermost Web and open **Company** beside search, or **Ghost** at the top of a narrow screen. In Japanese, the first shortcut after search is the Company button. The control beside Close switches languages. The [screenshots](../README.md) show each step, including the separate language setting in the local browser panel.
+
+Use `ghostco avatars ./ghost-avatars` to export the coordinator, Research, Dev, QA and crowned CEO avatars into a new directory. Each PNG is 256 pixels square. The command only writes files. Apply a profile picture to its intended account in Mattermost if you want to use it.
 
 ## When something stops
 
