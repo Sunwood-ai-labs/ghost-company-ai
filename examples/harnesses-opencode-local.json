@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "instances": {
+    "office": "opencode-local/qwen2.5:3b",
+    "engineering": "opencode-local/glm-4.7-flash:q4_K_M"
+  },
+  "default": "office",
+  "roles": {
+    "dev": "engineering"
+  }
+}

@@ -13,13 +13,16 @@ _MAIN = "#postListScrollContainer"
 _THREAD = "#threadViewerScrollContainer"
 _CASES = (
     ("!usage", "!usage", "!usage"),
-    ("!review 2", "!review 2", "!review"),
-    ("!Dev　修正を相談", "!Dev　修正を相談", "!Dev"),
-    ("一覧は !members で確認", "一覧は !members で確認", None),
+    ("!review 2", "!review 2", "!review 2"),
+    ("!Dev　修正を相談", "!Dev　修正を相談", "!Dev　修正を相談"),
+    ("!models set single local", "!models set single local", "!models set single local"),
+    ("一覧は !members で確認", "一覧は !members で確認", "!members"),
     ("!membersExtra", "!membersExtra", None),
     ("!unknown", "!unknown", None),
     ("`!usage`", "!usage", None),
     ("```\n!review 2\n```", "!review 2", None),
+    ("    !usage", "!usage", None),
+    ("\t!review 2", "!review 2", None),
 )
 
 
@@ -53,20 +56,33 @@ async def _check(page, panel, pid, text, command):
     mark = body.locator("strong.gc-chat-command")
     await expect(mark).to_be_visible()
     await expect(mark).to_be_in_viewport(ratio=0.95)
-    require(await mark.text_content() == command)
+    require(await mark.text_content() == command and command in text)
+    require(await body.evaluate("el => el.scrollWidth <= el.clientWidth + 1"))
     require(
         await mark.evaluate(
-            """el => {
+            """(el, expected) => {
+                const selection = window.getSelection();
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                selection.removeAllRanges();
+                try {
+                    selection.addRange(range);
+                    if (selection.toString() !== expected) return false;
+                } finally {
+                    selection.removeAllRanges();
+                }
                 const css = getComputedStyle(el);
                 const controls = 'a, button, [role="button"], [role="link"]';
-                const rect = el.getBoundingClientRect();
+                const rect = el.getClientRects()[0];
+                if (!rect || !rect.width || !rect.height) return false;
                 const hit = document.elementFromPoint(rect.x + rect.width/2, rect.y + rect.height/2);
                 return Number(css.fontWeight) >= 600 && Number(css.opacity) > 0 &&
                     css.backgroundColor !== 'transparent' &&
                     !/^rgba\\(.*?,\\s*0\\)$/.test(css.backgroundColor) &&
                     !el.closest(controls) && !el.querySelector(controls) &&
                     el.contains(hit);
-            }"""
+            }""",
+            command,
         )
     )
 
@@ -111,7 +127,7 @@ async def _style_changes(mm, page, root):
     text = "!ask " + ("展示会で必要な備品を担当ごとに教えてください。" * 7)
     follow = await mm.post(text, root=root, channel=(await mm.api(f"/posts/{root}"))["channel_id"])
     pid = follow["id"]
-    await _check(page, _THREAD, pid, text, "!ask")
+    await _check(page, _THREAD, pid, text, text)
     long_body = page.locator(f'{_THREAD} [id="rhsPostMessageText_{pid}"]')
     selected = await long_body.evaluate("""el => {
         const selection = window.getSelection();
@@ -150,7 +166,7 @@ async def _run(mm, page, channel, output):
         await _capture(mm, page, output / "office-commands-desktop.png")
 
         replies = []
-        for source, text, command in _CASES:
+        for source, text, command in _CASES[:5]:
             reply = await mm.post(source, root=root, channel=channel)
             require(reply["channel_id"] == channel and reply["root_id"] == root)
             require(reply["message"] == source)
@@ -171,14 +187,20 @@ async def _run(mm, page, channel, output):
                 await control.click()
         for pid, text, command in replies:
             await _check(page, _THREAD, pid, text, command)
-        for pid, text, command in replies[:2]:
-            await _check(page, _THREAD, pid, text, command)
         await _capture(mm, page, output / "office-commands-desktop-thread.png")
+        # Keep the invalid input and code samples out of the user-facing capture.
+        for source, text, command in _CASES[5:]:
+            reply = await mm.post(source, root=root, channel=channel)
+            require(reply["channel_id"] == channel and reply["root_id"] == root)
+            require(reply["message"] == source)
+            await _check(page, _THREAD, reply["id"], text, command)
+        for pid, text, command in replies:
+            await _check(page, _THREAD, pid, text, command)
         await _style_changes(mm, page, root)
-        for pid, text, _cmd in replies[:2]:
+        for pid, text, _cmd in replies[:4]:
             require((await mm.api(f"/posts/{pid}"))["message"] == text)
         print(
-            "PASS styled desktop parent and thread tokens, original posts and code examples",
+            "PASS styled desktop parent and thread commands, original posts and code examples",
             flush=True,
         )
 

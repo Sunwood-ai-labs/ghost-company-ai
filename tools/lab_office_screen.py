@@ -402,6 +402,19 @@ async def _choose_skill(dialog):
         raise _Failure("office_skill_source")
 
 
+async def _model_examples(dialog, example):
+    marks = dialog.locator('details[data-command="!models"] p strong.gc-chat-command')
+    if await marks.all_text_contents() != ["!models", example] or not await marks.evaluate_all(
+        """items => items.every(el => {
+            const css = getComputedStyle(el);
+            return !el.closest('button, a, summary, [role=button], [role=link]') &&
+                el.getClientRects().length && css.userSelect !== "none" &&
+                Number(css.fontWeight) >= 600 && css.backgroundColor !== "rgba(0, 0, 0, 0)";
+        })"""
+    ):
+        raise _Failure("office_model_command_examples")
+
+
 async def _ready_desk(dialog, *, guest=False):
     # Wait for the owner lookup, then check the actual final controls and permissions.
     await dialog.locator('.gc-body[aria-busy="true"]').wait_for(state="hidden", timeout=9000)
@@ -428,6 +441,7 @@ async def _company(page, mm, path, dialog, guest):
         "e=>e.scrollWidth>e.clientWidth+1"
     ):
         raise _Failure("office_runtimes_ja")
+    await _model_examples(dialog, "!models set dev 登録名")
     if not guest:
         await _shot(page, mm, path.with_stem(path.stem + "-runtimes"))
     await page.keyboard.press("Enter")
@@ -1308,6 +1322,7 @@ async def _english_gallery(page, mm, path, control, target):
         "e=>e.scrollWidth>e.clientWidth+1"
     ):
         raise _Failure("office_runtimes_en")
+    await _model_examples(dialog, "!models set dev NAME")
     setup_guide = dialog.locator('details[data-command="!models"] a')
     if "Read setup instructions" not in await setup_guide.inner_text():
         raise _Failure("office_runtimes_bilingual_guide")

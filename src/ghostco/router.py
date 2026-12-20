@@ -20,7 +20,7 @@ from .harnesses import Registry
 from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
-from .model import Model, ModelError, NextStep, Proposal, exact_source
+from .model import Model, ModelError, NextStep, Proposal, ProviderError, exact_source
 from .names import DEFAULT_NAMES, Names
 from .office import LABEL, Office, command, help_text, targeted
 from .records import save_approval, save_document
@@ -39,8 +39,12 @@ _NAMES_ONLY = re.compile(
 )
 # A request for a line of prose must not become a program proposal. Explicit
 # execution, workspaces and follow-ups about changes keep their original flow.
+_ONE_WORD = re.compile(
+    r"(?:一|(?<![0-9０-９])[1１])語(?:だけ|のみ|で)|\b(?:one|a single) word\b", re.IGNORECASE
+)
 _SHORT_ANSWER = re.compile(
-    r"一文で|(?:だけ|のみ)(?:を)?(?:短く|簡潔に)?(?:教えて|答えて|で返して|お願い)|"
+    _ONE_WORD.pattern
+    + r"|一文で|(?:だけ|のみ)(?:を)?(?:短く|簡潔に)?(?:教えて|答えて|で返して|お願い)|"
     r"\b(?:reply|respond|answer|summarize|write) (?:only |in )?(?:a |one )?(?:short )?(?:sentence|line|word)\b",
     re.IGNORECASE,
 )
@@ -57,6 +61,11 @@ _CHOICES = {"adopt": "採用", "decline": "見送り", "revise": "再修正"}
 
 
 def _reply_instructions(question: str) -> str:
+    if _ONE_WORD.search(question):
+        return (
+            "答えは一語だけ。指定された綴りと大文字・小文字を保ちます。"
+            "前置き、引用符、句読点、説明は不要です。実行や外部検索は行いません。"
+        )
     if re.search(r"一文で|\b(?:one|a) (?:short )?sentence\b", question, re.IGNORECASE):
         return (
             "求められた文面そのものを一文だけ書いてください。"
@@ -248,7 +257,9 @@ class Run:
             else:
                 await self.router.notice(self.scope, self.router.names.stage(role), role=role)
 
-    async def say(self, text: str, kind="progress", *, files=()):
+    async def say(
+        self, text: str, kind="progress", *, files=(), failure: ProviderError | None = None
+    ):
         answer = (
             self.answer
             if kind == "result"
@@ -264,6 +275,7 @@ class Run:
             text,
             approval=kind == "approval",
             report=answer,
+            failure=failure,
             kind=kind,
             files=files,
             job_id=self.job_id,
@@ -675,6 +687,7 @@ class Run:
 
     async def drive(self, conversation: Conversation, text: str):
         db = self.router.ledger
+        failure = None
         try:
             db.begin(self.job_id)
             async with asyncio.timeout(self.time_left()):
@@ -702,6 +715,9 @@ class Run:
             state, report = error.state, error.message
         except (TimeoutError, BudgetExceeded):
             state, report = "EXPIRED", "時間または回数の上限に達しました。以降の処理は未実施です。"
+        except ProviderError as error:
+            failure = error
+            state, report = "FAILED", str(error)
         except (ModelError, BrowserError, RosterError) as error:
             state, report = "FAILED", str(error)
         except (ValueError, OSError):
@@ -739,7 +755,11 @@ class Run:
                 report += "\n" + progress(db.artifacts(self.job_id), job.step)
         if self.changes and self.changes not in report:
             report += "\n" + self.changes
-        await self.say(f"{job.state}　J-{self.job_id}\n{report}", "result")
+        await self.say(
+            f"{job.state}　J-{self.job_id}\n{report}",
+            "result",
+            failure=failure if job.state == "FAILED" else None,
+        )
 
 
 class Router:
@@ -844,6 +864,7 @@ class Router:
         *,
         approval: bool = False,
         report: str | None = None,
+        failure: ProviderError | None = None,
         kind="",
         files=(),
         job_id="",
@@ -861,6 +882,11 @@ class Router:
                 # A normal question has neither an execution report nor a progress post.
                 await self.transport.send(*target, text, report=report)
                 return True
+            elif kind == "models" and len(text) <= 600 and not _DOCUMENT.search(text):
+                await self.transport.send(*target, text, origin=origin, kind=kind)
+                return True
+            elif kind == "models":
+                kind = "details"
             elif kind == "received":
                 text = (
                     f"案件 {_ticket(scope)} を受け付けました。進み具合は !status で確認できます。"
@@ -881,6 +907,8 @@ class Router:
                 if not job_id:
                     job_id = job.job_id if job else scope.root
                 filename, caption = _file_note(kind, text)
+                if kind == "result" and failure is not None:
+                    caption = failure.notice
                 try:
                     channel, drive = await self.library(scope)
                     item = await save_document(
@@ -1134,7 +1162,13 @@ class Router:
             return await self.reply(
                 target,
                 answer,
-                kind="usage" if verb == "!usage" and answer.startswith("モデル呼び出し") else "",
+                kind=(
+                    "models"
+                    if verb == "!models"
+                    else "usage"
+                    if verb == "!usage" and answer.startswith("モデル呼び出し")
+                    else ""
+                ),
             )
         review_command = verb in {
             "!review",

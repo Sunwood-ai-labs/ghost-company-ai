@@ -95,50 +95,73 @@ def delivery_cli(cfg, job_id, revision, *, adopted):
     require(not (cfg.workspace / "timeout.txt").exists())
 
 
-async def check_command(ui, post_id, original):
-    """Inspect only the owner's persisted reply, never the bot's instructions."""
+async def check_command(ui, post_id, original, *, instructions=False, capture=None):
+    """Verify the exact owner reply or both instruction lines in one bot post."""
     require(re.fullmatch("[a-z0-9]{26}", post_id))
     body = ui.page.locator(
         f'#threadViewerScrollContainer [id$="{post_id}"] .post-message__text:visible'
     )
-    mark = body.locator("strong.gc-chat-command")
-    await mark.wait_for()
+    commands = [original]
+    if instructions:
+        require(re.fullmatch(r"!approve [0-9a-f]{8}", original))
+        commands.append(original.replace("!approve", "!reject"))
+    await body.locator("strong.gc-chat-command").nth(len(commands) - 1).wait_for()
     await body.scroll_into_view_if_needed()
-    require(
-        await body.evaluate(
-            """(body, original) => {
-                const marks = body.querySelectorAll('.gc-chat-command');
-                const mark = marks[0];
-                const action = 'a,button,[role="button"],[role="link"],[onclick]';
-                if (marks.length !== 1 || !mark.matches('strong.gc-chat-command') ||
-                    mark.closest(action) || mark.querySelector(action) ||
-                    body.textContent !== original || body.innerText !== original ||
-                    mark.textContent !== original.split(' ')[0]) return false;
-                const css = getComputedStyle(mark);
-                if (!css.display.startsWith('inline') || !(Number(css.fontWeight) >= 600) ||
-                    css.backgroundColor === 'rgba(0, 0, 0, 0)' ||
-                    mark.getClientRects().length !== 1 ||
-                    document.documentElement.scrollWidth > innerWidth + 1) return false;
-                const range = document.createRange();
-                range.selectNodeContents(body);
-                const rects = [mark.getBoundingClientRect(), ...range.getClientRects()];
-                return rects.every(r => {
-                    if (r.left < 0 || r.right > innerWidth ||
-                        r.top < 0 || r.bottom > innerHeight) return false;
-                    for (let el = body; el; el = el.parentElement) {
-                        const box = el.getBoundingClientRect();
-                        const style = getComputedStyle(el);
-                        if (style.overflowX !== 'visible' &&
-                            (r.left < box.left - 1 || r.right > box.right + 1)) return false;
-                        if (style.overflowY !== 'visible' &&
-                            (r.top < box.top - 1 || r.bottom > box.bottom + 1)) return false;
-                    }
-                    return true;
-                });
-            }""",
-            original,
+
+    async def inspect(expected):
+        require(
+            await body.evaluate(
+                r"""(body, {expected, instructions}) => {
+                    const marks = [...body.querySelectorAll('.gc-chat-command')];
+                    const action = 'a,button,[role="button"],[role="link"],[onclick]';
+                    if (marks.length !== expected.length ||
+                        document.documentElement.scrollWidth > innerWidth + 1) return false;
+                    if (instructions) {
+                        const lines = body.innerText.split(/\r?\n/).filter(line => line.trim());
+                        if (!expected.every((cmd,i) => lines.at(i-2) === cmd &&
+                            body.innerText.split(cmd.split(' ')[0]).length === 2)) return false;
+                    } else if (body.textContent !== expected[0] ||
+                               body.innerText !== expected[0]) return false;
+                    return marks.every((mark, i) => {
+                        if (!mark.matches('strong.gc-chat-command') ||
+                            mark.closest(action) || mark.querySelector(action) ||
+                            mark.textContent !== expected[i] || mark.innerText !== expected[i])
+                            return false;
+                        const css = getComputedStyle(mark);
+                        if (!css.display.startsWith('inline') || !(Number(css.fontWeight) >= 600) ||
+                            css.backgroundColor === 'rgba(0, 0, 0, 0)' ||
+                            mark.getClientRects().length !== 1) return false;
+                        const range = document.createRange();
+                        range.selectNodeContents(instructions ? mark : body);
+                        const rects = [mark.getBoundingClientRect(), ...range.getClientRects()];
+                        return rects.every(r => {
+                            if (r.left < 0 || r.right > innerWidth ||
+                                r.top < 0 || r.bottom > innerHeight) return false;
+                            for (let el = body; el; el = el.parentElement) {
+                                const box = el.getBoundingClientRect();
+                                const style = getComputedStyle(el);
+                                if (style.overflowX !== 'visible' &&
+                                    (r.left < box.left - 1 || r.right > box.right + 1)) return false;
+                                if (style.overflowY !== 'visible' &&
+                                    (r.top < box.top - 1 || r.bottom > box.bottom + 1)) return false;
+                            }
+                            return true;
+                        });
+                    });
+                }""",
+                {"expected": expected, "instructions": instructions},
+            )
         )
-    )
+
+    await inspect(commands)
+    if capture:
+        require(re.fullmatch(r"!approve [0-9a-f]{8}", original))
+
+        async def masked():
+            await inspect([cmd.split()[0] + " XXXXXXXX" for cmd in commands])
+            require(original.split()[1] not in await ui.page.locator("body").inner_text())
+
+        await ui.capture(capture, verify_masked=masked)
     phase("390px inline command verified " + original.split()[0])
 
 
@@ -199,10 +222,28 @@ async def exercise(mm, cfg, channel, speakers, ui):
     )
     phase("generated Dev program matches isolated write allowlist")
     await ui.private(root, dev_prompt["id"])
+    require(re.fullmatch("[a-z0-9]{26}", topic))
+    header = ui.page.locator(
+        f'#threadViewerScrollContainer [id$="{topic}"] .post-message__text:visible'
+    )
+    hints = header.locator("strong.gc-chat-command")
+    await hints.nth(1).wait_for(timeout=6000)
+    require(await hints.all_text_contents() == ["!status", "!stop"])
+    require(
+        await hints.evaluate_all(
+            """marks => marks.every(mark =>
+                !mark.closest('a,button,[role=button],[role=link]') &&
+                getComputedStyle(mark).backgroundColor !== 'rgba(0, 0, 0, 0)')"""
+        )
+    )
+    phase("private case header shows status and stop")
     await ui.visible(dev_prompt, "承認待ち　Dev ")
     await ui.visible(dev_prompt, "資料を開く")
+    await check_command(
+        ui, dev_prompt["id"], "!approve " + dev, instructions=True, capture="command-dev-prompt"
+    )
     vote_id = await ui.vote(topic, dev_prompt, dev)
-    await check_command(ui, vote_id, "!approve " + dev)
+    await check_command(ui, vote_id, "!approve " + dev, capture="command-dev-vote")
     prompt, _ = await receive("承認待ち　QA ")
     qa = await checked_vote(mm, prompt, QA)
     _, terms = await approval_files(mm, prompt)
@@ -214,8 +255,11 @@ async def exercise(mm, cfg, channel, speakers, ui):
     phase("sealed patch verified before separate QA vote")
     await ui.visible(prompt, "承認待ち　QA ")
     await ui.visible(prompt, "資料を開く")
+    await check_command(
+        ui, prompt["id"], "!approve " + qa, instructions=True, capture="command-qa-prompt"
+    )
     vote_id = await ui.vote(topic, prompt, qa)
-    await check_command(ui, vote_id, "!approve " + qa)
+    await check_command(ui, vote_id, "!approve " + qa, capture="command-qa-vote")
     outcome, result = await receive("DONE　J-" + job.job_id)
     await ui.visible(outcome, "作業が完了しました。")
     await ui.visible(outcome, "資料を開く")

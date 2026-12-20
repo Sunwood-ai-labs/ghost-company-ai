@@ -60,6 +60,27 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
         }
         return httpx.Response(200, json=routes[path])
 
+    async def test_owner_model_tags_survive_display_escaping(self):
+        await self.mm._login()
+        text = (
+            "リン (single)  direct  qwen2.5:3b\n"
+            "local  opencode-local/glm-4.7-flash:q4_K_M\n"
+            "notes  https://example.test @all `code`\n"
+            "link  javascript:alert(1)"
+        )
+        await self.mm.send(CHANNEL, ROOT, text, kind="models")
+        sent = self.sent[-1]["message"]
+        self.assertIn("direct  qwen2.5:3b", sent)
+        self.assertIn("local  opencode-local/glm-4.7-flash:q4_K_M", sent)
+        self.assertNotIn("https:", sent)
+        self.assertNotIn("javascript:", sent)
+        self.assertNotIn("@all", sent)
+        self.assertNotIn("`code`", sent)
+        await self.mm.send(CHANNEL, ROOT, text)
+        self.assertNotIn("qwen2.5:3b", self.sent[-1]["message"])
+        with self.assertRaises(ValueError):
+            await self.mm.send(CHANNEL, ROOT, text, kind="models", approval=True)
+
     async def test_thread(self):
         await self.mm._login()
         for key in (ROOT, REPLY):
@@ -68,6 +89,14 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(msg.is_root, key == ROOT)
         await self.mm.send(CHANNEL, ROOT, "答え")
         self.assertEqual(self.sent, [{"channel_id": CHANNEL, "root_id": ROOT, "message": "答え"}])
+
+    async def test_command_hint_preserves_the_registered_model_reply(self):
+        text = "保存しました。\n!models で全員の設定を確認できます。"
+        await self.mm.send(CHANNEL, ROOT, text, kind="models")
+        self.assertEqual(self.sent[-1]["message"], text)
+        self.assertEqual(self.sent[-1]["props"], {"ghostco_hints": "1"})
+        await self.mm.send(CHANNEL, ROOT, "こんにちは！")
+        self.assertNotIn("props", self.sent[-1])
 
     async def test_rich_report_preserves_fallback_and_never_formats_votes(self):
         report = "# 観測\n**確認**\n```mermaid\ngraph LR\nA-->B\n```"

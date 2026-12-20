@@ -185,11 +185,87 @@ async def exercise(which):
         await runner.cleanup()
 
 
+async def exercise_local():
+    tag = "glm-4.7-flash:q4_K_M"
+    calls = []
+    invalid = []
+
+    async def tags(request):
+        calls.append("tags")
+        return web.json_response(
+            {"models": [{"name": tag, "model": tag, "size": 1024, "digest": "a" * 64}]}
+        )
+
+    async def complete(request):
+        calls.append("chat")
+        data = await request.json()
+        messages = data.get("messages") or []
+        fmt = data.get("response_format") or {}
+        schema = (fmt.get("json_schema") or {}).get("schema") or {}
+        checks = {
+            "model": data.get("model") == tag,
+            "stream": data.get("stream") is True,
+            "tools": not data.get("tools"),
+            "last_role": bool(messages) and messages[-1].get("role") == "user",
+            "prompt": "SKYLIGHT" in str(messages),
+            "format": fmt.get("type") == "json_schema",
+            "required": schema.get("required") == ["summary"],
+            "temperature": type(data.get("temperature")) in (int, float)
+            and data["temperature"] == 0,
+        }
+        invalid.extend(key for key, ok in checks.items() if not ok)
+        if invalid:
+            raise web.HTTPBadRequest
+        # Cross a full server heartbeat before the first token. A quick reply
+        # can hide clients that stall during local inference.
+        await asyncio.sleep(16)
+        return web.Response(text=compatible().replace(TEST, tag), content_type="text/event-stream")
+
+    app = web.Application()
+    app.router.add_get("/api/tags", tags, allow_head=False)
+    app.router.add_post("/v1/chat/completions", complete)
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    try:
+        await web.TCPSite(runner, "127.0.0.1", 0).start()
+        origin = "http://127.0.0.1:" + str(runner.addresses[0][1])
+        with (
+            tempfile.TemporaryDirectory(prefix="ghostco-native-lab-") as tmp,
+            patch.dict(os.environ, {"GHOSTCO_OPENCODE_OLLAMA": origin}),
+        ):
+            home = Path(tmp)
+            spec = {
+                "version": 1,
+                "default": "lab",
+                "instances": {"lab": "opencode-local/" + tag},
+                "roles": {"dev": "lab"},
+            }
+            harnesses.install(home, spec)
+            registry = harnesses.Registry.load(home)
+            request = [{"role": "user", "content": "Use the word SKYLIGHT in summary."}]
+            result = await registry.client("dev").propose(
+                "Return a single JSON answer.", request, report=True
+            )
+            require(result.summary == "SKYLIGHT" and result.code is None)
+            require(not invalid and calls == ["tags", "chat", "tags"])
+            print("PASS local role=dev tags=2 requests=1 tools=0 last_role=user", flush=True)
+    except (ModelError, ValueError, RuntimeError, OSError, AssertionError):
+        reason = ",".join(invalid) or "route, request order or report"
+        raise RuntimeError(f"OpenCode local fixture failed ({reason})") from None
+    finally:
+        await runner.cleanup()
+
+
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runtime", choices=["opencode", "claude", "both"], required=True)
-    async with asyncio.timeout(55):
-        await exercise(parser.parse_args().runtime)
+    parser.add_argument("--runtime", choices=["opencode", "claude", "both", "local"], required=True)
+    which = parser.parse_args().runtime
+    if which != "local":
+        async with asyncio.timeout(55):
+            await exercise(which)
+    if which in ("local", "opencode", "both"):
+        async with asyncio.timeout(55):
+            await exercise_local()
 
 
 if __name__ == "__main__":

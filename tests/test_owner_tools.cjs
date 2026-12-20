@@ -4,14 +4,24 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const src = fs.readFileSync(path.join(__dirname, "../src/ghostco/browser/portal.js"), "utf8");
+const src = ["commands.js", "portal.js"].map(name =>
+    fs.readFileSync(path.join(__dirname, "../src/ghostco/browser", name), "utf8")).join("\n");
 
 function page(lang, mine) {
     const tr = (ja, en) => lang === "en" ? en : ja;
-    const pages = vm.runInNewContext(src + "\ncompanyPages", {tr}, {timeout: 1000});
+    const document = {createElement(tag){return {tag, dataset:{}};}};
+    const pages = vm.runInNewContext(src + "\ncompanyPages", {tr,document}, {timeout: 1000});
     const nodes = [];
     const put = (parent, tag, label, cls) => {
-        const el = {parent, tag, label, cls, dataset:{}, setAttribute(){}, addEventListener(){}};
+        const el = {parent, tag, label, cls, dataset:{}, setAttribute(){}, addEventListener(){},
+            append(item) {
+                if (typeof item === "string") this.label+=item;
+                else {
+                    this.label+=item.textContent;
+                    nodes.push({...item,parent:this});
+                }
+            },
+        };
         nodes.push(el);
         return el;
     };
@@ -42,6 +52,12 @@ for (const lang of ["en","ja"]) {
             assert.ok(body.includes(term),term);
         }
         assert.ok(body.includes(lang==="ja"?"本人用ツール":"Owner tools"));
+        const hints=nodes.filter(n=>n.className==="gc-chat-command");
+        assert.ok(hints.every(n=>n.tag==="strong" && n.parent.tag==="p" && !n.action && !n.href));
+        assert.deepEqual(hints.map(n=>n.textContent),[
+            "!desk","!models",lang==="ja"?"!models set dev 登録名":"!models set dev NAME",
+            "!consult","!usage","!identity show","!memory list dev","!skill list","!rule help","!tools","!tools browser",
+        ]);
         const runtimeGuide=nodes.find(n=>n.href?.endsWith("/docs/harnesses.md"));
         assert.equal(runtimeGuide.label,lang==="ja"?"手順を読む ↗":"Read setup instructions ↗");
         const skillGuide=nodes.find(n=>n.href?.endsWith("/docs/skillbook.md"));
