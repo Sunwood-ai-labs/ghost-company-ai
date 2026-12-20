@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **51 / 63**　`████████·· 81%`
+確認済み **53 / 63**　`████████▍· 84.1%`
 
 登録64件のうち対象外1件を除き、46件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 2 ・ 進行中 6 ・ 計画 2 ・ 保留 2
+一部 2 ・ 進行中 4 ・ 計画 2 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -26,7 +26,7 @@
 | v0.2.0 | 4 / 4 | `██████████ 100%` |
 | v0.3.0 | 2 / 2 | `██████████ 100%` |
 | v0.3.1 | 1 / 2 | `█████····· 50%` |
-| v0.3.2 | 13 / 16 | `████████▏· 81.2%` |
+| v0.3.2 | 15 / 16 | `█████████▍ 93.8%` |
 | v0.4.0 | 1 / 6 | `█▋········ 16.7%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
@@ -82,7 +82,7 @@
 | [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42) | NE01 | 新入社員 | v0.3.2 | 確認済み | NE-01　品質担当を探し現在のGit基準版で検査できる範囲を説明する | [資料](../docs/journey-results.md) |
 | [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42) | NE02 | 新入社員 | v0.3.2 | 確認済み | NE-02　閉じたスレッドから最新の進捗を見つけ元の案件へ戻る | [資料](../docs/journey-results.md) |
 | [#42](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/42) | NE03 | 新入社員 | v0.3.2 | 確認済み | NE-03　同席者が読める内容と依頼主だけが許可できる操作を見分ける | [資料](../docs/journey-results.md) |
-| [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD01 | 開発責任者 | v0.3.2 | 進行中 | LD-01　似た2案件から先に頼んだ修正を特定し正しいDMを開く | [資料](../docs/journey-results.md) |
+| [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD01 | 開発責任者 | v0.3.2 | 確認済み | LD-01　似た2案件から先に頼んだ修正を特定し正しいDMを開く | [資料](../docs/journey-results.md) |
 | [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD02 | 開発責任者 | v0.3.2 | 確認済み | LD-02　再提出版の差分の2ページ目まで読み検査外の変更を見つける | [資料](../docs/journey-results.md) |
 | [#43](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/43) | LD03 | 開発責任者 | v0.3.2 | 確認済み | LD-03　他案件と旧版を拒否し採用した版だけを別の作業先に展開する | [資料](../docs/journey-results.md) |
 | [#44](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/44) | OP01 | 運用担当 | v0.3.2 | 確認済み | OP-01　日付をまたぐ予定を取り消して重複なく復元する | [資料](../docs/journey-results.md) |
@@ -90,7 +90,7 @@
 | [#44](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/44) | OP03 | 運用担当 | v0.3.2 | 確認済み | OP-03　共有手順を探し同じPCで撤回後に旧会話と新規会話の読み取りを拒否する | [資料](../docs/journey-results.md) |
 | [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX01 | キーボード利用者 | v0.3.2 | 確認済み | AX-01　キーボードで会社メニューを閉じ元の位置にフォーカスを戻す | [資料](../docs/journey-results.md) |
 | [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX02 | キーボード利用者 | v0.3.2 | 確認済み | AX-02　拡大状態で言語と配色を切り替えて元に戻す | [資料](../docs/journey-results.md) |
-| [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX03 | キーボード利用者 | v0.3.2 | 進行中 | AX-03　図と原文をキーだけで往復し描画できない図の原文も読む | [資料](../docs/journey-results.md) |
+| [#45](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/45) | AX03 | キーボード利用者 | v0.3.2 | 確認済み | AX-03　図と原文をキーだけで往復し描画できない図の原文も読む | [資料](../docs/journey-results.md) |
 | [#46](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/46) | UXFIX | Web | v0.3.2 | 進行中 | 使いづらい箇所を修正し同じ条件で15件を再試験して画面と結果を公開する | [資料](../docs/journey-results.md) |
 | [#50](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50) | DRIVE | ストレージ | v0.4.0 | 確認済み | 同じ部屋の別人が資料を改訂する。再起動後の旧版と退室後の拒否を確認する | [資料](../docs/journey-results.md) |
 | [#50](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/50) | DRIVEUI | Web | v0.4.0 | 進行中 | PCとスマホ幅のMattermostから案件別に探し、開き、保存し、版をたどる | [資料](../docs/roadmap.md) |

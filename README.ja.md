@@ -12,7 +12,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 
 専用 Bot が1つあれば、本人 DM だけで使い始められます。社員ごとに Bot を用意すれば、3人がそれぞれの名前とアイコンで同じスレッドに進捗を返します。
 
-**v0.3.1**　[変更点と実画面](docs/guides/v0.3.1.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [前回の画面レビュー](docs/usability.md) · [社員の実行先を選ぶ](docs/harnesses.md) · [5人の利用シナリオ15件](docs/roadmap.md#v030-公開後の利用シナリオ)
+**v0.3.1**　[変更点と実画面](docs/guides/v0.3.1.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [前回の画面レビュー](docs/usability.md) · [社員の実行先を選ぶ](docs/harnesses.md) · [5人の利用シナリオ15件と修正結果](docs/journey-results.md)
 
 <p align="center">
   <a href="assets/screens/ja/room.png"><img src="assets/screens/ja/room.png" alt="パステルの開発室。社長のログイン待機時間の依頼と、右側に並ぶ6件の返信"></a>
