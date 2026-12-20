@@ -24,6 +24,7 @@ from tools.lab_natural import vote_for
 from tools.lab_office import until
 from tools.lab_speakers import provision, ready, request_review
 from tools.lab_team import INITIAL, document, fixture
+from tools.lab_touch import phone
 
 REQUEST = (
     "@all 登録資料でログインの待機時間を確認し、timeout.txt に「30」とだけ書いてください。"
@@ -32,10 +33,13 @@ REQUEST = (
 QA = "from pathlib import Path\nassert Path('timeout.txt').read_bytes() == b'30'\n"
 
 
-async def exercise(mm, cfg, channel, speakers):
+async def exercise(mm, cfg, channel, speakers, ui):
     ledger = Ledger(cfg.ledger)
     seen = {p["id"] for p in await mm.posts()}
-    root = (await mm.post(REQUEST, channel=channel))["id"]
+    await ui.open(room=True)
+    root = await ui.send(REQUEST, channel=channel)
+    phase("request submitted from the channel composer")
+    await ui.capture("request")
     scope = Scope(mm.site, mm.owner, channel, root)
     topic = None
 
@@ -59,7 +63,7 @@ async def exercise(mm, cfg, channel, speakers):
                 require(topic and post["root_id"] == topic)
                 text = post["message"]
                 if text.startswith("```\n" + prefix):
-                    return text
+                    return post
                 if "!approve " in text or re.match(
                     r"^```\n(FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-", text
                 ):
@@ -73,7 +77,8 @@ async def exercise(mm, cfg, channel, speakers):
         return await until(read, 125)
 
     phase("CEO Japanese request without code; Research and Dev")
-    dev = vote_for(await receive("承認待ち　Dev "), crew=True)
+    dev_prompt = await receive("承認待ち　Dev ")
+    dev = vote_for(dev_prompt["message"], crew=True)
     job = ledger.latest(scope)
     require(job.state == "WAITING" and job.step == 2 and job.calls == 2)
     (work,) = (cfg.home / "cases").glob("case-*/Dev-*")
@@ -81,17 +86,20 @@ async def exercise(mm, cfg, channel, speakers):
         (work / "settings.json").read_bytes() == INITIAL and not (work / "timeout.txt").exists()
     )
     phase("generated Dev program matches isolated write allowlist")
-    await mm.post("!approve " + dev, topic)
+    await ui.private(root)
+    await ui.vote(topic, dev_prompt, dev)
     prompt = await receive("承認待ち　QA ")
-    qa = approval(prompt, QA)
-    require(qa != dev and "読み取り専用" in prompt)
+    qa = approval(prompt["message"], QA)
+    require(qa != dev and "読み取り専用" in prompt["message"])
     refs = ledger.artifacts(job.job_id)
-    require(len(refs) == 2 and refs[1] in prompt)
+    require(len(refs) == 2 and refs[1] in prompt["message"])
     require((work / "timeout.txt").read_bytes() == b"30")
     require(ledger.get(job.job_id).state == "WAITING")
     phase("sealed patch verified before separate QA vote")
-    await mm.post("!approve " + qa, topic)
-    result = await receive("DONE　J-" + job.job_id)
+    await ui.vote(topic, prompt, qa)
+    outcome = await receive("DONE　J-" + job.job_id)
+    result = outcome["message"]
+    await ui.visible(outcome, "DONE")
     refs = ledger.artifacts(job.job_id)
     require(len(refs) == 3 and all(x in result for x in (*refs, "TIMEOUT　DONE", "本人の判断")))
     final = ledger.get(job.job_id)
@@ -132,7 +140,11 @@ async def exercise(mm, cfg, channel, speakers):
                 )
             )
         )
-    await request_review(mm, channel, root, topic, refs, "+30")
+    reply = await request_review(mm, channel, root, topic, refs, "+30", ui=ui)
+    rendered = await ui.visible(reply, "変更と検査")
+    require("+30" in rendered and "QA 合格" in rendered)
+    phase("touch review visible with +30 and independent QA")
+    await ui.capture("review")
     if dest := os.getenv("GHOSTCO_SCREEN_DIR"):
         from tools.lab_office_screen import capture
 
@@ -161,8 +173,8 @@ async def run(mm, folder, endpoint):
             )
             try:
                 await ready(mm, task)
-                async with document(folder) as visits:
-                    await exercise(mm, settings, room["channel_id"], speakers)
+                async with document(folder) as visits, phone(mm) as ui:
+                    await exercise(mm, settings, room["channel_id"], speakers, ui)
                     require(visits == ["/observations"])
                 require(not task.done())
             finally:
@@ -179,7 +191,7 @@ async def main():
             await run(mm, Path(folder).resolve(), endpoint)
             require(completions(cid) == 3)
     print(
-        f"PASS crew {MODEL} owner_code=false role_bots=3 model_calls=3 https_reads=1 private_votes=2 sealed_refs=3 original_unchanged=true"
+        f"PASS crew {MODEL} touch=390x844 browser_posts=4 owner_code=false role_bots=3 model_calls=3 https_reads=1 private_votes=2 sealed_refs=3 original_unchanged=true"
     )
 
 
