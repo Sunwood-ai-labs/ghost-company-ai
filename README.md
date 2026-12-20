@@ -1,4 +1,4 @@
-<img src="src/ghostco/browser/ghost-company.svg" width="104" alt="Ghost Company">
+![Ghost Company — One human CEO. Four AI ghosts.](assets/readme-header.svg)
 
 # Ghost Company
 
