@@ -8,7 +8,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 
 専用 Bot が1つあれば、本人 DM だけで使い始められます。社員ごとに Bot を用意すれば、3人がそれぞれの名前とアイコンで同じスレッドに進捗を返します。
 
-**v0.1.4**　[変更点](docs/releases/v0.1.4.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [検証記録](docs/verification.md)
+**v0.1.5**　[変更点](docs/releases/v0.1.5.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [検証記録](docs/verification.md)
 
 ## 4人の Ghost
 
@@ -26,6 +26,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 | やりたいこと | 最初に開く場所 | 必要なもの |
 | --- | --- | --- |
 | 承認の前後で何が変わるか試す | [ローカルデモ](#まずは手元で試す) | Python 3.11 以上、Git |
+| 会話に背景と使い方を表示する | [Mattermost Web の案内](docs/guides/v0.1.5.md) | プラグインを入れられる管理者、Web ブラウザ |
 | スマホのチャットから依頼する | [本人 DM での起動](#本人の-dm-から動かす) | Linux、Docker、専用 Bot、モデル |
 | 登録したページを質問する | [ブラウザの分離と共有設定](docs/browser.md) | Chromium、個人用ページには別の OS ユーザーも必要 |
 | 調査、修正、検査を順に頼む | [3人構成](#3人で修正案を作る) | 専用 Git リポジトリ、名簿、検査の定義 |
@@ -41,7 +42,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone --branch v0.1.4 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.5 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -55,7 +56,7 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone --branch v0.1.4 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.5 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -145,6 +146,14 @@ ghostco serve --roster /path/to/roster.json --checks /path/to/checks.json
 
 QA には開発時とは別の承認が必要です。差し戻しは1回、合計5工程まで。最終報告にあるジョブ番号と提出版を使い、`ghostco review "$JOB_ID" "$PATCH_REF"` で [手元の差分と検証記録](docs/workflow.md) を読めます。元の作業ツリーへの反映、マージ、公開、本番反映は自動で行いません。
 
+## Mattermost で案内を開く
+
+管理者が [Web 用プラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.1.5/ghost-company-v0.1.5.tar.gz) を有効にすると、同じサーバーの Web 利用者全員に薄い Ghost 柄と案内が表示されます。PC は右端の 👻、スマホ幅のブラウザはスレッドの「案内」を開いてください。
+
+- 依頼の下の「返信」で進捗を読めます。承認と詳しい結果は依頼主とリンの DM に届きます。
+- 案内から担当表、承認手順、差分と検査、資料の共有設定、開発予定、最新版を開けます。背景はタブごとに消せます。
+- [導入方法と個人用の拡張機能](docs/guides/v0.1.5.md) を参照してください。ネイティブのスマホアプリは対象外です。
+
 ## グループで社員に依頼する
 
 **CEO がグループで指示すると、3人の担当が順に作業します。** CEO は `MM_OWNER_ID` の本人です。専用 Bot をグループ DM または非公開チャンネルに招待してください。本人 DM と同じ環境変数を設定して部屋 ID を渡すと、現在の参加者から [設定の候補](examples/office.example.json) を作れます。
@@ -223,7 +232,7 @@ ghostco agent about --identity shiori
 ```sh
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
-python -m tools.check_docs --tag v0.1.4
+python -m tools.check_docs --tag v0.1.5
 ruff check src tests tools
 ```
 
