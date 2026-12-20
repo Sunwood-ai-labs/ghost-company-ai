@@ -19,6 +19,16 @@ container logs, environment dumps or Docker inspect output. Normal teardown
 removes both containers, anonymous volumes and the bridge. Discard the runner
 if interrupted.
 
+The lab keeps email delivery off and suppresses the setup banner with
+`MM_EMAILSETTINGS_ENABLEPREVIEWMODEBANNER=false`. It reads both values back
+from the server and rejects screenshots that still contain the notice in
+English or Japanese. Other system messages remain visible.
+
+On your own Mattermost server, set `EmailSettings.EnablePreviewModeBanner`
+to `false` or add the environment variable above to the Mattermost service
+and recreate that service. Keep your existing mail settings. The plugin
+does not change the server configuration.
+
 The first disposable account is the owner and system administrator. The lab
 adds a second human and a dedicated bot, then observes authenticated WebSocket
 events through the production transport. It checks the owner DM root and

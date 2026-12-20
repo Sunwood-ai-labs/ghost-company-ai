@@ -14,6 +14,7 @@
 | [#22](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/22) | PASTEL | Web | v0.1.8 | 確認済み | 初回はパステルを表示し5つの配色を選べる。前の選択を守る | [資料](../docs/chat-design.md) |
 | [#4](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/4) | LIBRARY | Web | v0.1.9 | 確認済み | 担当別に手順と出典を確認し空の下書きにだけ反映する | [資料](../docs/skills.md) |
 | [#25](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/25) | ROLES | Web | v0.1.9 | 確認済み | 意思決定と担当の境界を組織図に示しプロフィールの取り違えを検出する | [資料](../tests/test_lab_profiles.py) |
+| [#27](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/27) | NOTICE | Web | v0.1.9 | 検証待ち | 送信を無効のままメール未設定の帯だけを消し日英両方の撮影を検査する | [資料](../tests/test_lab_workspace.py) |
 | [#26](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/26) | CHECKS | 運用 | v0.1.9 | 検証待ち | pushと公開時に別々に試験し配布物の再導入を確認する | [資料](../.github/workflows/checks.yml) |
 | [#23](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/23) | LOCALE | Web | v0.1.11 | 進行中 | 英語と日本語を切り替えられる。投稿と承認対象は書き換えない | [資料](../docs/roadmap.md) |
 | [#24](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/24) | GALLERY | 文書 | v0.1.11 | 進行中 | 英語のREADMEと日本語版に公開用の実画面を掲載し相互に移動できる | [資料](../docs/roadmap.md) |

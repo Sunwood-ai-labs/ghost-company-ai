@@ -105,6 +105,10 @@ def containers() -> Iterator[str]:
             "-e",
             "MM_EMAILSETTINGS_REQUIREEMAILVERIFICATION=false",
             "-e",
+            "MM_EMAILSETTINGS_SENDEMAILNOTIFICATIONS=false",
+            "-e",
+            "MM_EMAILSETTINGS_ENABLEPREVIEWMODEBANNER=false",
+            "-e",
             "MM_LOGSETTINGS_ENABLEDIAGNOSTICS=false",
             "-e",
             f"MM_PLUGINSETTINGS_ENABLE={str(bool(os.getenv('GHOSTCO_SCREEN_DIR'))).lower()}",
@@ -183,6 +187,9 @@ class Lab:
                 raise RuntimeError("Mattermost startup timeout")
         self.owner, self.admin = await self.user("ceo")
         check("system_admin" in (await self.api("/users/me"))["roles"].split(), "admin missing")
+        email = (await self.api("/config"))["EmailSettings"]
+        check(email.get("SendEmailNotifications") is False, "lab mail must stay disabled")
+        check(email.get("EnablePreviewModeBanner") is False, "email preview notice enabled")
         self.third, self.other = await self.user("observer")
         team = (
             await self.api(

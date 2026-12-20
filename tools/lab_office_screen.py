@@ -170,6 +170,10 @@ async def _shot(page, mm, path):
         r"\S+@\S+\.\w+|Bearer\s+\S+", body, re.IGNORECASE
     ):
         raise _Failure("office_sensitive")
+    if re.search(
+        r"(?:プレビューモード|preview\s+mode)\s*[:：]\s*(?:電子メール|email)", body, re.IGNORECASE
+    ):
+        raise _Failure("office_email_preview")
     await page.screenshot(path=path, timeout=7000, scale="device")
 
 
