@@ -3,7 +3,8 @@
     "use strict";
     const send = (type, height = 0) => parent.postMessage({type, height}, "*");
     async function receive(event) {
-        if (event.source !== parent || typeof event.data !== "string") return;
+        if (parent === window || event.source !== parent || event.origin !== new URL(location.href).origin ||
+            typeof event.data !== "string") return;
         window.removeEventListener("message", receive);
         try {
             const input = event.data;

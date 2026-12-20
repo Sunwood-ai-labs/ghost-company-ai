@@ -23,9 +23,24 @@ function reportForPost(e, post) {
     return content;
 }
 
-function registerRich(registry, store, frameText) {
+// Mattermost copies the bundle's siblings to its plugin directory and renames main.js.
+// Keep the subpath and the exact origin of that script. No host or post comes from chat.
+function diagramAddress(src, origin, id, file) {
+    if (!src || !/^diagram-[0-9a-f]{24}\.html$/.test(file)) return "";
+    try {
+        const base = new URL(src);
+        const folders = base.pathname.split("/");
+        const script = folders.pop();
+        if (base.origin !== origin || base.username || base.password ||
+            !["http:", "https:"].includes(base.protocol) ||
+            folders.slice(-3).join("/") !== "static/plugins/" + id ||
+            !script.startsWith(id + "_") || !/^[a-f0-9]{16}_bundle\.js$/.test(script.slice(id.length+1))) return "";
+        return new URL(file, base).href;
+    } catch { return ""; }
+}
+
+function registerRich(registry, store, frameUrl) {
     const {createElement:h, useRef, useState, useEffect} = window.React;
-    let srcDoc;
     function Figure({language, code, resize}) {
         const frame = useRef(null);
         const [original, showText] = useState(false);
@@ -34,7 +49,7 @@ function registerRich(registry, store, frameText) {
         const [loaded, ready] = useState(false);
         let input;
         try { input = prepareDiagram(language, code); } catch { input = ""; }
-        const raw = bad || !input;
+        const raw = bad || !input || !frameUrl;
         // Don't send a post via an attribute, URL or HTML fragment.
         useEffect(() => {
             if (!input || raw) return;
@@ -56,13 +71,12 @@ function registerRich(registry, store, frameText) {
         }, [input, raw]);
         useEffect(() => { if (typeof resize === "function") resize(); }, [height, original, raw]);
         const title = language === "sysml" ? "SysML v2 · 部品と接続" : "Mermaid";
-        if (loaded && !srcDoc) srcDoc = new TextDecoder().decode(Uint8Array.from(atob(frameText), c => c.charCodeAt(0)));
         return h("figure", {className:"gc-figure", "data-language":language},
             h("figcaption", null, title, !raw && h("button", {type:"button",
                 onClick: e => { e.stopPropagation(); showText(!original); }}, original ? "図を表示" : "原文を表示")),
             raw && h("p", {role:"status"}, "この図を表示できません。対応する構文を確認してください。"),
             (raw || original) && h("pre", null, h("code", null, code)),
-            !raw && loaded && h("iframe", {sandbox:"allow-scripts", srcDoc, title, ref:frame,
+            !raw && loaded && h("iframe", {sandbox:"allow-scripts", src:frameUrl, title, ref:frame,
                 referrerPolicy:"no-referrer", hidden:original, style:{height:height+"px"}}));
     }
     function RichPost({postId, onHeightChange}) {

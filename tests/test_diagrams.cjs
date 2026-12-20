@@ -41,3 +41,17 @@ test("only display a report if bot, user, direct channel and plain fallback agre
     e.channels.channels.c.type = "G";
     assert.equal(reportForPost(e,p), null);
 });
+
+test("figure document is a sibling of the exact local Web App bundle, even under a site prefix", () => {
+    const {diagramAddress} = vm.runInNewContext(js + "\n({diagramAddress})", {URL});
+    const id = "ai.sunwood.ghost-company", origin = "https://team.invalid";
+    const file = "diagram-" + "a".repeat(24) + ".html";
+    const base = origin + "/workspace/static/plugins/" + id + "/";
+    const script = base + id + "_0234567890abcdea_bundle.js";
+    assert.equal(diagramAddress(script + "?v=7", origin, id, file), base + file);
+    for (const url of [null, "invalid", script.replace("team.", "evil."), script.replace("https:", "http:"),
+        script.replace("/plugins/", "/uploads/"), script.replace(id, "other"), base + "main.js"]) {
+        assert.equal(diagramAddress(url, origin, id, file), "");
+    }
+    assert.equal(diagramAddress(script, origin, id, "../outside"), "");
+});

@@ -54,6 +54,8 @@ def bundle() -> bytes:
     )
     skin += "\n" + root.joinpath("diagrams.css").read_text("utf-8")
     logo = base64.b64encode(root.joinpath("ghost-company.svg").read_bytes()).decode("ascii")
+    frame = diagram_frame()
+    frame_name = "diagram-" + hashlib.sha256(frame).hexdigest()[:24] + ".html"
     source = (
         js.replace("__GHOST_ID__", json.dumps(ID))
         .replace(
@@ -63,7 +65,7 @@ def bundle() -> bytes:
         .replace("__GHOST_MENU__", json.dumps(menu + "\n" + skin))
         .replace("__GHOST_WORKSPACE__", workspace)
         .replace("__GHOST_RICH__", rich)
-        .replace("__GHOST_FRAME__", json.dumps(base64.b64encode(diagram_frame()).decode()))
+        .replace("__GHOST_FRAME__", json.dumps(frame_name))
         .replace("__GHOST_LOGO__", json.dumps("data:image/svg+xml;base64," + logo))
     )
     manifest = {
@@ -82,6 +84,7 @@ def bundle() -> bytes:
         for name, data in (
             ("plugin.json", json.dumps(manifest).encode()),
             (manifest["webapp"]["bundle_path"], source.encode()),
+            ("webapp/dist/" + frame_name, frame),
         ):
             entry = tarfile.TarInfo(f"{ID}/{name}")
             entry.size = len(data)
