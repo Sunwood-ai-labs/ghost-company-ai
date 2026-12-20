@@ -267,11 +267,26 @@ async def _private_link(page, mm, targets, path):
     )
     await node.wait_for(timeout=14500)
     await node.scroll_into_view_if_needed()
+    expand = (
+        page.locator(f'#threadViewerScrollContainer [id$="{reply["id"]}"]')
+        .get_by_text("さらに表示", exact=True)
+        .last
+    )
+    if await expand.is_visible():
+        await expand.click()
+        await expand.wait_for(state="hidden")
+    await node.scroll_into_view_if_needed()
     body = await node.inner_text()
     layout = await node.evaluate("""element => {
         const blocks = Array.from(element.querySelectorAll("pre, code"));
+        // A long Mattermost post may be visually collapsed even when the DOM contains the commands.
+        const clipped = [];
+        for (let n=element, i=0; n && i<8 && n.id!=="threadViewerScrollContainer"; ++i,n=n.parentElement) {
+            if (getComputedStyle(n).overflowY === "hidden" && n.scrollHeight>n.clientHeight+4 && n.clientHeight)
+                clipped.push(n.clientHeight);
+        }
         return [blocks.length, Math.max(0, ...blocks.filter(n => n.clientWidth).map(n => n.scrollWidth-n.clientWidth)),
-            !!element.parentElement.querySelector(".gc-private-marker"), document.documentElement.scrollWidth-innerWidth];
+            !!element.parentElement.querySelector(".gc-private-marker"), document.documentElement.scrollWidth-innerWidth, clipped];
     }""")
     print(f"Review layout {path.stem}: {layout}", flush=True)
     if (

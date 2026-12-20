@@ -50,6 +50,11 @@ def _ticket(scope: Scope) -> str:
 
 def _review_page(patch: str, text: str, page: int, choice: str) -> str:
     # Quote every line, including injected chat commands in the proposed patch.
+    # The CLI prints case, job and base hashes first. They remain in !status.
+    # On a phone, show the file and change before the long verification references.
+    fields = text.split("\n", 4)
+    if len(fields) == 5 and fields[2] == "提出版 " + patch and fields[3].startswith("QA "):
+        text = fields[4] + "\n\n" + fields[3]
     size = 3000
     pages = max(1, (len(text) + size - 1) // size)
     if not 1 <= page <= pages:
@@ -66,8 +71,8 @@ def _review_page(patch: str, text: str, page: int, choice: str) -> str:
             f"採用　!adopt {patch}\n見送り　!decline {patch}\n再修正　!revise {patch}"
         )
     return (
-        f"変更と検査　{page}/{pages}　元の作業先には未反映\n"
-        "以下は表示用です。記号の一部は全角になります。\n"
+        f"変更と検査　{page}/{pages}　QA 合格・未反映\n"
+        "一部の記号は表示用に全角にしています。\n"
         + body
         + "\n\n"
         + action
