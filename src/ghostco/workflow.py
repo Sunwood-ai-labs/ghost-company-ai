@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Protocol
 
 from .host import Result
-from .model import Proposal, exact_source
+from .model import NextStep, Proposal, exact_source
 from .team import Roster, RosterError, TeamCase, _read, _unique
 
 
@@ -30,7 +30,8 @@ class TeamRun(Protocol):
         *,
         source: str | None = None,
         report: bool = False,
-    ) -> Proposal: ...
+        after_success: bool = False,
+    ) -> Proposal | NextStep: ...
     async def execute(
         self,
         proposal: Proposal,
@@ -81,6 +82,8 @@ async def _develop(
     context: str,
     verify: Callable[[], None],
     source: str | None = None,
+    *,
+    submit_on_change: bool = False,
 ) -> str | None:
     work = case.dev_workspace()
     packet = case.handoff()
@@ -89,6 +92,8 @@ async def _develop(
         request += "\n```python exact\n" + source + "\n```"
     messages = [{"role": "user", "content": request}]
     snapshot = _read(work)
+    decide = False
+    writes = set()
 
     def check_copy() -> None:
         verify()
@@ -98,11 +103,40 @@ async def _develop(
 
     for turn in range(24):
         check_copy()
-        if source is None:
-            proposal = await run.propose(_DEV, messages)
+        if decide and not submit_on_change:
+            # A successful write is followed by a decision, never immediate code.
+            proposal = await run.propose(
+                "Dev の編集だけを判定する。依頼の修正が済んだら report を選ぶ。検査は次の QA が行う。"
+                "変更点を1行240文字以内で簡潔に報告。コード・命令・検査結果を含めない。",
+                messages,
+                after_success=True,
+            )
+            check_copy()
+            decide = False
+            if isinstance(proposal, NextStep):
+                messages.extend(
+                    [
+                        {
+                            "role": "assistant",
+                            "content": json.dumps(asdict(proposal), ensure_ascii=False),
+                        },
+                        {
+                            "role": "user",
+                            "content": "元の依頼のうち未実施の修正だけを検討し、実行済みの操作は繰り返さない。",
+                        },
+                    ]
+                )
+                continue
+            if proposal.code is not None:
+                return None
+        elif source is None and not decide:
+            instruction = _DEV
+            if submit_on_change:
+                instruction += "\n修正は1つのプログラムにまとめる。変更が入るとその版をQAに渡す。"
+            proposal = await run.propose(instruction, messages)
         elif not turn:
             proposal = await run.propose(_DEV, messages, source=source)
-            if proposal.code != source:
+            if isinstance(proposal, NextStep) or proposal.code != source:
                 return None
         else:
             proposal = await run.propose(
@@ -110,16 +144,24 @@ async def _develop(
                 messages,
                 report=True,
             )
-            if proposal.code is not None:
-                return None
         check_copy()
+        if isinstance(proposal, NextStep) or (
+            (source is not None or decide) and turn and proposal.code is not None
+        ):
+            return None
         if proposal.code is None:
             case.submit_patch(proposal.summary, list(case.checks))
             return proposal.summary
+        if proposal.code in writes:
+            return None
         result = await run.execute(proposal, work, context, verify=check_copy)
         if result is None or result.state != "DONE":
             return None
-        snapshot = _read(work)
+        updated = _read(work)
+        decide = source is None and updated != snapshot
+        if decide:
+            writes.add(proposal.code)
+        snapshot = updated
         messages.extend(
             [
                 {"role": "assistant", "content": json.dumps(asdict(proposal), ensure_ascii=False)},
@@ -202,7 +244,7 @@ async def run_special(
 
 
 async def run_team(
-    run: TeamRun, text: str, roster_path: Path, checks_path: Path
+    run: TeamRun, text: str, roster_path: Path, checks_path: Path, *, submit_on_change: bool = False
 ) -> tuple[str, str]:
     source = exact_source(text)
     if source is not None:
@@ -260,7 +302,15 @@ async def run_team(
     for attempt in (1, 2):
         run.submit(case)
         await run.stage("Dev", f"Dev が作業コピーで修正します（{attempt}回目）。")
-        change = await _develop(run, case, text, _context(case, "Dev", digest), verify, source)
+        change = await _develop(
+            run,
+            case,
+            text,
+            _context(case, "Dev", digest),
+            verify,
+            source,
+            submit_on_change=submit_on_change,
+        )
         if change is None:
             return finish(
                 False, "Dev の実行が見送られたか失敗しました。今回の修正は未提出、QA は未実施です。"

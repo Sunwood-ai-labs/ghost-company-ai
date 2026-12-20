@@ -136,6 +136,7 @@ class Mattermost:
                 raise ValueError("部屋の設定が不正です")
         self._topics: set[tuple[str, str]] = set()
         self._bot_name = ""
+        self._pinned_name: str | None = None
         self._client = httpx.AsyncClient(timeout=15, trust_env=False, follow_redirects=False)
         self._closed = asyncio.Event()
         self._socket = None
@@ -159,6 +160,24 @@ class Mattermost:
         except (httpx.HTTPError, ValueError, RecursionError):
             raise _Offline("Mattermost API の通信に失敗しました") from None
 
+    async def identify(self) -> str:
+        """Pin the bot username as well as its ID when it is used as a routing alias."""
+        await self._login()
+        if not self.bot_name or not self._bot:
+            raise RuntimeError("専用 Bot のユーザー名を確認してください。")
+        self._pinned_name = self.bot_name
+        return self._bot
+
+    async def check_owner(self) -> None:
+        owner = await self._request("/users/" + self._owner)
+        if (
+            not isinstance(owner, dict)
+            or owner.get("id") != self._owner
+            or owner.get("is_bot", False) is not False
+            or owner.get("delete_at", 0) != 0
+        ):
+            raise RuntimeError("CEO の本人確認に失敗しました")
+
     async def _login(self) -> None:
         me = await self._request("/users/me")
         if (
@@ -167,6 +186,7 @@ class Mattermost:
             or not _id(me.get("id"))
             or me["id"] == self._owner
             or me.get("delete_at", 0) != 0
+            or (self._pinned_name is not None and me.get("username") != self._pinned_name)
             or self._bot is not None
             and me["id"] != self._bot
         ):
