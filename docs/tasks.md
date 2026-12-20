@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **61 / 65**　`█████████▍ 93.8%`
+確認済み **61 / 66**　`█████████▏ 92.4%`
 
-登録66件のうち対象外1件を除き、48件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録67件のうち対象外1件を除き、49件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 2 ・ 保留 2
+一部 1 ・ 検証待ち 2 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -25,9 +25,10 @@
 | v0.1.13 | 10 / 10 | `██████████ 100%` |
 | v0.2.0 | 4 / 4 | `██████████ 100%` |
 | v0.3.0 | 2 / 2 | `██████████ 100%` |
-| v0.3.1 | 1 / 2 | `█████····· 50%` |
+| v0.3.1 | 1 / 1 | `██████████ 100%` |
 | v0.3.2 | 16 / 16 | `██████████ 100%` |
 | v0.4.0 | 8 / 8 | `██████████ 100%` |
+| v0.4.1 | 0 / 2 | `·········· 0%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -74,7 +75,7 @@
 | [#18](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/18) | MIGRATE | 移行担当 | v0.1.13 | 確認済み | 旧版の形式を特定できた範囲で移行と復元を検証し古い許可を復活させない | [資料](../docs/upgrade-lab.md) |
 | [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | CLIENT | Web | 未定 | 一部 | 未対応画面を分類しスマホ実機の操作と通知を確認する | [資料](../docs/clients.md) |
 | [#19](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/19) | SCOPE | 設計 | 対象外 | 対象外 | 権限の迂回や任意端末の操作など採用しない機能を明記する | [資料](../docs/clients.md) |
-| [#40](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/40) | MODELS | 実行基盤 | v0.3.1 | 一部 | Mattermostから社員ごとにGLMとOpenCodeの接続先を切り替えて応答元と料金区分を照合する | [資料](../docs/harnesses.md) |
+| [#40](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/40) | MODELS | 実行基盤 | v0.4.1 | 検証待ち | Mattermostから社員ごとにGLMとOpenCodeの接続先を切り替えて応答元と料金区分を照合する | [資料](../docs/harnesses.md) |
 | [#49](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/49) | PARITY | 検証担当 | v0.3.1 | 確認済み | 公開版の各機能と操作を列挙しMattermostから使える範囲と制約を原典と照合する | [資料](../docs/comparison.md) |
 | [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE01 | 社長 | v0.3.2 | 確認済み | CE-01　通勤中に開発を指名し本人DMで開発と検査を1回ずつ許可する | [資料](../docs/journey-results.md) |
 | [#41](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/41) | CE02 | 社長 | v0.3.2 | 確認済み | CE-02　2人宛ての曖昧な依頼を調査だけに絞り余計な作業を防ぐ | [資料](../docs/journey-results.md) |
@@ -100,6 +101,7 @@
 | [#52](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/52) | MEETING | 会話 | v0.4.0 | 確認済み | 社員が共有範囲だけを使って自分の名前で会議に参加する。本人DMとは分離する | [資料](../docs/drive-results.md) |
 | [#58](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/58) | COMMAND | Web | v0.4.0 | 確認済み | 投稿のコマンド名だけを強調し、本文のコピーと実際の投票が変わらないことをPCとスマホ幅で確認する | [資料](../docs/drive-results.md) |
 | [#60](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/60) | SIDEBAR | Web | v0.4.0 | 確認済み | 部屋の用途と非公開の鍵を見分ける。未読・移動・配色と標準表示への復帰を確認する | [資料](../docs/drive-results.md) |
+| [#63](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/63) | COMMANDARGS | Web | v0.4.1 | 検証待ち | 投稿の引数とBotが案内する操作全体を強調する。PCとスマホ幅で原文の選択と承認の動作を保つ | [資料](../docs/office.md) |
 
 ## 比較元からたどる
 
