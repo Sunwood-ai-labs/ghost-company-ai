@@ -70,8 +70,10 @@ def test_partial(tmp_path, child, expected):
     text = output.read_text(encoding="utf-8")
     assert "xml-canary-17" not in text
     data = json.loads(text)
-    assert data["development_passed_count"] == int(expected == "passed")
-    assert list(data["checks"][5]["tests"].values()) == [expected]
+    assert data["development_passed_count"] == 0
+    boundary = data["checks"][5]["tests"]
+    assert boundary["tests.test_ledger.LedgerTests.test_deadlines"] == expected
+    assert list(boundary.values()).count("missing") == 3
     assert "missing" in data["checks"][3]["tests"].values()
     assert not data["checks"][22]["development_passed"]
 
