@@ -150,10 +150,30 @@ class Engine:
             with self.lock:
                 self.active.discard(key)
 
+    @staticmethod
+    @asynccontextmanager
+    async def login_tab(ctx):
+        # Closing Chrome's last tab can race a deferred localStorage commit.
+        # The blank tab has no network access, scripts or access to the login origin.
+        guard = ctx.pages[0]
+        await guard.set_content(
+            '<!doctype html><html lang="ja"><meta charset="utf-8">'
+            '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;">'
+            "<title>Ghost Company ｜ ログインの終了</title>"
+            "<h1>ログイン用のウィンドウです</h1>"
+            "<p>ログイン先のタブを閉じると、数秒後にこの画面も閉じます。</p></html>"
+        )
+        page = await ctx.new_page()
+        yield page
+        require(page.is_closed() and not guard.is_closed())
+        # Chromium normally batches localStorage writes for up to five seconds.
+        # Do not report a login as verified. A subsequent !check validates the account.
+        await asyncio.sleep(6)
+        require(not guard.is_closed())
+
     async def login(self, key: str):
         require(key in URLS and key != "public")
-        async with self.context(key, login=True) as ctx:
-            page = ctx.pages[0]
+        async with self.context(key, login=True) as ctx, self.login_tab(ctx) as page:
             await page.goto(URLS[key], wait_until="domcontentloaded")
             await page.wait_for_event("close", timeout=300_000)
 

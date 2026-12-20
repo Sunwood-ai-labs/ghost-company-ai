@@ -2,11 +2,19 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.1.4 の名前と指名
+
+[設定の検査](../tests/test_names.py) と [依頼の振り分け](../tests/test_office_router.py) で、かなの混在、予約語や重複の拒否、担当の変更、未登録の宛先、調査だけを頼んだスレッドでの追記を確認しました。Windows の対象テストは123件成功、Docker 対象2件は Ubuntu で実施する構成です。専用環境に導入した The Harness 0.93.0 と agent 0.7.0 では、[4人のローカル人格](upstream.md#4人の表示名を確認する) を作成し、一覧の表示名と ID を照合しました。
+
+[最初の検証](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50560245819) で実アカウント名とひらがなによる単独指名、本人の日本語のみの依頼による3人の作業を確認しました。画面では開発の進捗の末尾だけが改行されたため、文を短くしました。別のジョブで発生した [ブラウザ再起動時のテスト値の消失](browser-lab.md#再起動を判別する手順) に対して、ログインの終了処理を変更しました。
+
 ## v0.1.3 の社員別アカウント
 
 [個別投稿の試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50558019865) では、招待制の非公開チャンネルに本人役、ゲスト、受付、社員3人を登録しました。3人の発言順とユーザー ID、ゲストの指示の無視、実ユーザー名での単独指名、本人 DM での2回の承認、Docker で変更・検査した版、元の作業先の不変性を照合しました。4アイコンの登録と読み戻し後、PC幅1440px、スマホ幅390pxとも7か所の対象文字が14pxで、横はみ出しは0pxでした。[試験コード](../tools/lab_speakers.py) の調査結果とモデル応答は固定です。
 
 [実推論を使う別の試験](../tools/lab_crew.py) は、コードを貼らずに、日本語で `timeout.txt` に `30` の2文字だけを書いて QA に渡すよう依頼します。モデルの提案が [限定した書き込み](../tools/lab_natural.py) に一致しない限り試験用アカウントは許可しません。[初回](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50558252269) は変更後も Dev が承認を求めました。[再現検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50558640144) では追加実行を防げましたが QA に進まず停止しました。このため、グループでは最初の変更後に要約だけを受け付け、その版を検査対象として提出するようにしました。
+
+[修正後の実推論](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50559212949/job/156005668989) は成功しました。Qwen2.5 3B の推論3回、HTTPS 資料の閲覧1回、本人 DM での個別承認2回、提出記録3件、元の作業先に変更なし。PC幅とスマホ幅の双方で対象の7か所が14px、横はみ出し0pxでした。[同じ版の全8系統](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50559212949) も成功し、Ubuntu のテストは259件通過しました。
 
 ## v0.1.2 での表示と登録の確認
 

@@ -8,7 +8,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 
 専用 Bot が1つあれば、本人 DM だけで使い始められます。社員ごとに Bot を用意すれば、3人がそれぞれの名前とアイコンで同じスレッドに進捗を返します。
 
-**v0.1.3**　[変更点](docs/releases/v0.1.3.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [検証記録](docs/verification.md)
+**v0.1.4**　[変更点](docs/releases/v0.1.4.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [検証記録](docs/verification.md)
 
 ## 4人の Ghost
 
@@ -41,7 +41,7 @@ Mattermost で社長が `@all` と依頼を送ると、シオリが調査し、�
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone --branch v0.1.3 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.4 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -55,7 +55,7 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone --branch v0.1.3 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.1.4 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -223,7 +223,7 @@ ghostco agent about --identity shiori
 ```sh
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
-python -m tools.check_docs --tag v0.1.3
+python -m tools.check_docs --tag v0.1.4
 ruff check src tests tools
 ```
 

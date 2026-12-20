@@ -22,6 +22,37 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
         self.browser = Browser(self.home)
         self.answer = AsyncMock(return_value="ok")
 
+    async def test_login_keeps_context_alive_after_the_login_tab_closes(self):
+        events = []
+        guard = SimpleNamespace(set_content=AsyncMock(), is_closed=lambda: False)
+
+        async def closed(*args, **kwargs):
+            events.append("close login")
+
+        login = SimpleNamespace(
+            goto=AsyncMock(), wait_for_event=closed, is_closed=lambda: bool(events)
+        )
+        ctx = SimpleNamespace(pages=[guard], new_page=AsyncMock(return_value=login))
+
+        @asynccontextmanager
+        async def context(key, login):
+            self.assertEqual((key, login), ("work", True))
+            yield ctx
+            events.append("close context")
+
+        async def settle(delay):
+            self.assertGreaterEqual(delay, 5)
+            events.append("settle")
+
+        with (
+            patch.object(self.engine, "context", context),
+            patch("ghostco.browser.engine.asyncio.sleep", settle),
+        ):
+            await self.engine.login("work")
+        self.assertEqual(events, ["close login", "settle", "close context"])
+        login.goto.assert_awaited_once_with(URLS["work"], wait_until="domcontentloaded")
+        guard.set_content.assert_awaited_once()
+
     async def test_unisolated_even_with_prior_grant(self):
         panel = Panel(self.engine, 8765)
         with patch.object(self.engine, "isolated", return_value=True):
