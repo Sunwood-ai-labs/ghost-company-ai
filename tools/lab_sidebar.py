@@ -173,6 +173,36 @@ async def _long_name(page):
     )
 
 
+async def _open_options(page, phone):
+    link = _link(page, "lab-dev")
+    if not phone:
+        await link.hover()
+    button = link.locator("button.SidebarMenu_menuButton")
+    await expect(button).to_be_visible()
+    geometry = await button.evaluate("""el => {
+        const row = el.closest('.SidebarChannel').getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        const label = el.closest('.SidebarLink').querySelector('.SidebarChannelLinkLabel');
+        const hit = document.elementFromPoint(box.x + box.width / 2,box.y + box.height / 2);
+        return [Math.round(row.right - box.right), Math.round(box.width),
+            label.clientWidth, label.scrollWidth, el.contains(hit)];
+    }""")
+    print("Channel menu clearance, button, label, full label, hit", geometry, flush=True)
+    gap, width, visible, full, hit = geometry
+    require(gap >= -1 and width >= 20 and full > visible >= 40 and hit)
+    if phone:
+        await button.tap()
+    else:
+        await button.click()
+    menu = page.locator('[id^="SidebarChannelMenu-MenuList-"]:visible')
+    await expect(menu).to_be_visible(timeout=4000)
+    await page.keyboard.press("Escape")
+    await expect(menu).to_have_count(0)
+    await _open(page, phone)
+    require(page.url.endswith(_BASE + "lab-office"))
+    await page.mouse.move(1, 1)
+
+
 async def _capture(mm, page, output, phone):
     require(page.url == mm.site + _BASE + "lab-office")
     require(
@@ -199,6 +229,7 @@ async def exercise(mm, page, channel, output, *, phone=False):
         await _long_name(page)
         dm = await _dm(page)
         await _capture(mm, page, output, phone)
+        await _open_options(page, phone)
         if not phone:
             await page.locator("#global-header .gc-palette").click()
             dialog = page.locator("#gc-workspace[open]")

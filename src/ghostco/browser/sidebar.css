@@ -21,6 +21,21 @@
         stroke-linecap: round;
         stroke-linejoin: round;
     }
+    /* Reserve the native options button even when the title is much longer
+       than the drawer. Only the title may shrink past its content width. */
+    #SidebarContainer .SidebarChannel > span:has(.gc-channel-icon),
+    #SidebarContainer .SidebarChannel .SidebarLink:has(> .gc-channel-icon) {
+        min-width: 0;
+        max-width: 100%;
+    }
+    #SidebarContainer .SidebarLink > .gc-channel-icon + .SidebarChannelLinkLabel_wrapper {
+        width: 0;
+        min-width: 0;
+        flex: 1 1 0%;
+    }
+    #SidebarContainer .SidebarLink > .gc-channel-icon ~ .SidebarMenu {
+        flex: 0 0 auto;
+    }
     html[data-gc-palette=mint] #SidebarContainer { --gc-channel-edge: #13443e; }
     html[data-gc-palette=apricot] #SidebarContainer { --gc-channel-edge: #653435; }
     html:is([data-gc-palette=mint], [data-gc-palette=violet], [data-gc-palette=apricot])

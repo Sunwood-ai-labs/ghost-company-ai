@@ -61,6 +61,40 @@ class SidebarStateTest(unittest.TestCase):
         )
         self.settle()
 
+    def test_long_private_name_leaves_room_for_channel_menu(self):
+        self.page.add_style_tag(
+            content="""
+            .SidebarChannel {width:224px; display:flex; overflow:hidden}
+            .SidebarChannel > span {flex-grow:1; width:100%}
+            .SidebarLink {display:flex; width:100%; align-items:center}
+            .SidebarChannelLinkLabel_wrapper {flex-grow:1; min-width:190px; display:flex}
+            .SidebarChannelLinkLabel {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+            .SidebarMenu button {width:28px}
+        """
+        )
+        self.change("""
+            document.querySelector('#SidebarContainer').innerHTML = `
+                <div class="SidebarChannel"><span>
+                    <a class="SidebarLink" id="sidebarItem_vault" href="/one/channels/vault">
+                        <i class="icon icon-lock-outline">Lock</i>
+                        <div class="SidebarChannelLinkLabel_wrapper">
+                            <span class="SidebarChannelLinkLabel">開発室・展示会の搬入手順と次回の顧客説明会に向けた準備</span>
+                        </div>
+                        <div class="SidebarMenu"><button type="button">⋮</button></div>
+                    </a>
+                </span></div>`;
+        """)
+        row = self.page.locator(".SidebarChannel").bounding_box()
+        trigger = self.page.locator(".SidebarMenu button")
+        box = trigger.bounding_box()
+        self.assertLessEqual(box["x"] + box["width"], row["x"] + row["width"] + 1)
+        trigger.click(trial=True)
+        self.assertTrue(
+            self.page.locator(".SidebarChannelLinkLabel").evaluate(
+                "label => label.scrollWidth > label.clientWidth && label.clientWidth >= 50"
+            )
+        )
+
     def tearDown(self):
         self.assertEqual(self.errors, [])
 
