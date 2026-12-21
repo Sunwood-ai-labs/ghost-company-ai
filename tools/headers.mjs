@@ -36,8 +36,10 @@ const versions = new Map([
   ["v0.6.0", ["Issue and PR links", coral, "room"]],
   ["v0.7.0", ["Channel headers", mint, "room"]],
   ["v0.8.1", ["Windows paths", coral, "folders"]],
+  ["v0.8.2", ["Check totals", mint, "calculator"]],
 ]);
 const symbols = {
+  calculator: '<rect x="-17" y="-21" width="34" height="42" rx="5"/><path d="M-8-10H8M-8 1h.2M0 1h.2M8 1h.2M-8 11h.2M0 11h.2M8 11h.2"/>',
   folders: '<path d="M-19-4v-13h13l6 6h16v6M-10-2H2l5 5h13v15h-30ZM-20 3v10h4"/>',
   folder: '<path d="M-22-11q0-5 5-5h11l6 6h17q5 0 5 5v16q0 5-5 5h-34q-5 0-5-5zM-22-3h44"/>',
   tick: '<path d="m-19 0 13 13 25-28"/>',

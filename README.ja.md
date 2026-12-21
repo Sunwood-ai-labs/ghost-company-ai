@@ -10,7 +10,7 @@
 
 調べるのはシオリ、修正案を作るのはタクミ、検査はミオ。受付のリンは、実行してよいかを本人だけの DM で確認します。部屋では案件ごとに資料を共有し、会話には要点と対象の版を残します。1対1の相談なら受付 Bot だけで始められます。
 
-**v0.8.1**　[今回の変更点](docs/guides/v0.8.1.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [前回の画面レビュー](docs/usability.md) · [社員の実行先を選ぶ](docs/harnesses.md) · [手順を固定した15件の試験](docs/journey-results.md) · [5人のAIが画面を見て選んだ操作と改善結果](docs/live-personas.md)
+**v0.8.2**　[今回の変更点](docs/guides/v0.8.2.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [前回の画面レビュー](docs/usability.md) · [社員の実行先を選ぶ](docs/harnesses.md) · [手順を固定した15件の試験](docs/journey-results.md) · [5人のAIが画面を見て選んだ操作と改善結果](docs/live-personas.md)
 
 **リンの DM で相談を続けられます。** [純正環境の準備](docs/ghost-runtime.md)が済んだら、`!ghost auto` に続けて質問を書きます。同じ返信欄で、会話専用のメモや回答待ちの順番を管理できます。[相談とメモの画面](docs/guides/v0.8.0.md)
 
@@ -154,7 +154,7 @@ PC は検索欄の右の **資料**、スマホ幅では **Ghost → 資料** �
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone --branch v0.8.1 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.8.2 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -168,7 +168,7 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone --branch v0.8.1 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.8.2 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -278,7 +278,7 @@ PC は検索欄の隣の「会社」、スマホ幅は上部の Ghost から[組
 
 ## Mattermost の検索欄から依頼と案件を開く
 
-管理者が [Linux amd64 用のサーバー機能付きプラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.8.1/ghost-company-v0.8.1.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
+管理者が [Linux amd64 用のサーバー機能付きプラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.8.2/ghost-company-v0.8.2.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
 
 - 「依頼」で全員か1人を選ぶと、書きかけの下書きの先頭に宛先が入ります。内容を確認して自分で送信してください。
 - 「案件」はこの部屋で読み込んだ最新30スレッドまでを表示します。通知時刻を確認し、[部屋の返信や本人の DM へ移動](docs/chat-design.md)できます。
@@ -386,7 +386,7 @@ ghostco agent about --identity shiori
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.8.1
+python -m tools.check_docs --tag v0.8.2
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools

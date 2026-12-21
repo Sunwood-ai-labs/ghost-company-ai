@@ -151,6 +151,22 @@ def install(home: Path, archive: Path | None = None, wheels: Path | None = None)
     return dest
 
 
+def _grok_home(folder: Path) -> Path:
+    """Grok's npm installer writes the CLI and config outside the npm prefix."""
+    base = _path(folder / ".grok")
+    for path in (base, _path(base / "bin")):
+        if path.exists() and not path.is_dir():
+            raise ValueError("Grok の保存先を確認してください。")
+    config = _path(base / "config.toml")
+    try:
+        info = config.lstat()
+    except FileNotFoundError:
+        return base
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("Grok の設定ファイルを確認してください。")
+    return base
+
+
 def environment(folder: Path) -> dict[str, str]:
     """The operator and DM bridge have distinct homes, caches, config and temp paths."""
     env = {
@@ -253,6 +269,10 @@ def main(argv: list[str]) -> int:
         from . import native_capacity
 
         return native_capacity.main(argv[1:])
+    if argv[:1] == ["capacity-check"]:
+        from . import capacity_check
+
+        return capacity_check.main(argv[1:])
     if argv[:1] == ["lessons"]:
         from . import native_lessons
 
@@ -271,6 +291,7 @@ def main(argv: list[str]) -> int:
     )
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("capacity", help="指定した保存先の容量を点検。パス名は報告しません")
+    commands.add_parser("capacity-check", help="元の測定値から点検表と警告の報告件数を照合")
     commands.add_parser("lessons", help="原文を含まない指摘の一覧から再発防止の候補を抽出")
     setup = commands.add_parser(
         "install", help="指定版を取得して検証し、専用の保存先に導入", allow_abbrev=False
@@ -305,15 +326,18 @@ def main(argv: list[str]) -> int:
     python = commands.add_parser("script", help="信頼する運用者の Python ファイルを純正SDKで実行")
     python.add_argument("file", type=Path)
     python.add_argument("args", nargs=argparse.REMAINDER)
-    args = parser.parse_args(argv)
+    # Reject unsupported profile combinations before argparse echoes private file names.
+    args, extra = parser.parse_known_args(argv)
     if args.profile and (
         len(args.profile) != 1
-        or args.action in {"install", "check", "capacity", "lessons", "acp-check"}
+        or args.action in {"install", "check", "capacity", "capacity-check", "lessons", "acp-check"}
         or not re.fullmatch(r"[a-z][a-z0-9-]{0,31}", args.profile[0])
     ):
         parser.error(
             "--profile は個体を扱う操作で1回だけ指定できます。英小文字で始まる英小文字・数字・ハイフンの32文字以内です。"
         )
+    if extra:
+        parser.error("使用できない引数があります。ヘルプで指定方法を確認してください。")
     profile = f"operator-{args.profile[0]}" if args.profile else "operator"
     try:
         home = home_dir(create=args.action == "install")
@@ -358,6 +382,8 @@ def main(argv: list[str]) -> int:
             args.file = Path(__file__).with_name("native_local.py")
             args.args = [args.action, args.model, args.origin + "/v1"]
         env = environment(folder)
+        if args.action in {"run", "script"} or (args.action == "console" and args.mode == "serve"):
+            env["GROK_HOME"] = str(_grok_home(folder))
         if args.action in {"local", "probe"}:
             env["PATH"] = env["TEMP"]
         if args.action == "console":

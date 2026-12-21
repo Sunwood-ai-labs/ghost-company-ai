@@ -1,6 +1,7 @@
 """Read capacity for operator-selected local paths without loading runtime state."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -81,6 +82,25 @@ def _volume(raw: str) -> tuple[Path, int | str]:
     return current, drive_id if drive_id is not None else info.st_dev
 
 
+REPORT_TIME = "%Y-%m-%d %H:%M:%S UTC"
+
+
+def volume_row(inputs: list[int], total: int, free: int, threshold: int) -> dict:
+    if (
+        type(total) is not int
+        or type(free) is not int
+        or not 0 <= free <= total < 2**64
+        or not total
+    ):
+        raise ValueError
+    return {
+        "inputs": inputs,
+        "total_bytes": total,
+        "free_bytes": free,
+        "warning": free * 100 < threshold * total,
+    }
+
+
 def _report(paths: list[str], threshold: int) -> dict:
     groups = {}
     for index, raw in enumerate(paths, 1):
@@ -90,16 +110,11 @@ def _report(paths: list[str], threshold: int) -> dict:
     volumes = []
     for path, inputs in groups.values():
         usage = shutil.disk_usage(path)
-        if usage.total <= 0:
-            raise OSError
-        volumes.append(
-            {
-                "inputs": inputs,
-                "total_bytes": usage.total,
-                "free_bytes": usage.free,
-                "warning": usage.free * 100 < threshold * usage.total,
-            }
-        )
+        volumes.append(volume_row(inputs, usage.total, usage.free, threshold))
+    return summarize(volumes, threshold)
+
+
+def summarize(volumes: list[dict], threshold: int) -> dict:
     return {
         "version": 1,
         "min_free_percent": threshold,
@@ -130,21 +145,30 @@ def _markdown(data: dict) -> str:
     return "\n".join(lines)
 
 
-def _write_report(name: str, data: dict) -> None:
+def report_path(name: str) -> Path:
     if not re.fullmatch(r"[\w-]{1,80}\.md", name) or PureWindowsPath(name).is_reserved():
         raise ValueError
     folder, _ = _volume(".")
-    destination = folder / name
-    timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
-    content = f"# 容量点検\n\n確認日時　{timestamp}\n\n{_markdown(data)}\n"
+    return folder / name
+
+
+def render_report(data: dict, timestamp: str) -> bytes:
+    return f"# 容量点検\n\n確認日時　{timestamp}\n\n{_markdown(data)}\n".encode()
+
+
+def _write_report(name: str, data: dict) -> dict:
+    destination = report_path(name)
+    timestamp = datetime.now(UTC).strftime(REPORT_TIME)
+    content = render_report(data, timestamp)
     # Publish only complete reports, with exclusive creation even across concurrent calls.
-    with tempfile.TemporaryDirectory(dir=folder) as stage:
+    with tempfile.TemporaryDirectory(dir=destination.parent) as stage:
         with tempfile.NamedTemporaryFile(dir=stage, delete=False) as file:
-            file.write(content.encode("utf-8"))
+            file.write(content)
         if os.name == "nt":
             Path(file.name).rename(destination)
         else:
             os.link(file.name, destination)
+    return {"report_utc": timestamp, "report_sha256": hashlib.sha256(content).hexdigest()}
 
 
 def main(argv: list[str]) -> int:
@@ -159,7 +183,7 @@ def main(argv: list[str]) -> int:
             raise ValueError
         data = _report(args.paths or ["."], args.min_free_percent)
         if args.report is not None:
-            _write_report(args.report, data)
+            data.update(_write_report(args.report, data))
     except SystemExit as exc:
         return int(exc.code)
     except (OSError, ValueError, OverflowError):
