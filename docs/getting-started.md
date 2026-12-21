@@ -106,7 +106,7 @@ Keep the configuration directory outside the repository and writable only by the
 
 ### Choose what Research can read
 
-Sharing starts off. The sample roster selects `work`, a registered GitHub notifications page. For a public trial, change Research’s `profile_id` in the copied roster to `public`. This opens only `https://example.com/`. It can demonstrate reading a page, but cannot supply evidence about a private project. Insufficient evidence can stop a job before Dev starts.
+Sharing starts off. The sample roster selects `work`, a registered GitHub notifications page. For a public trial, change Research’s `profile_id` in the copied roster to `public`. This roster entry opens `https://example.com/`. For other public pages, use [a registered page and numbered links in the owner’s DM](desktop-browser.md). It can demonstrate reading a page, but cannot supply evidence about a private project. Insufficient evidence can stop a job before Dev starts.
 
 ```sh
 python -m pip install '.[browser]'

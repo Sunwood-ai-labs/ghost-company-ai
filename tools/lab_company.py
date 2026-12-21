@@ -15,6 +15,7 @@ from tools import (
     lab_department_access,
     lab_department_plans,
     lab_departments_ui,
+    lab_registered_panel,
 )
 from tools.acceptance import require
 from tools.journey_ui import enter_site, walkthrough
@@ -408,6 +409,8 @@ async def run():
         browser = await lab_chrome(pw)
         try:
             await verify(mm, browser, output)
+            await lab_registered_panel.exercise(browser, output)
+            await lab_registered_panel.check_thread(mm, browser, output)
         finally:
             await browser.close()
 

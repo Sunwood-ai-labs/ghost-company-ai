@@ -96,7 +96,9 @@ function postCommands(post, store) {
         if (/[\r\n\v\f\u0085\u2028\u2029`*~<>\\[\]]|https?:|www\./i.test(post.message)) return [];
         return commandHints(post.message);
     }
-    const rich=/[`*~@<>\\[\]]|(?:\w+:\/\/|www\.)|(?:^|\s)_[^\n]*_/i.test(post.message);
+    // Only the first numbered page selector belongs to the command syntax.
+    const prose=post.message.replace(/^!ask \[(?:[1-9]|1[0-2])\](?=[ \t]+\S)/, "!ask");
+    const rich=/[`*~@<>\\[\]]|(?:\w+:\/\/|www\.)|(?:^|\s)_[^\n]*_/i.test(prose);
     return [{start:0,value:rich ? prefix : post.message.trimEnd()}];
 }
 

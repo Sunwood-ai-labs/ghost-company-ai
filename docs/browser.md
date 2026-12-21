@@ -1,6 +1,35 @@
 # 登録ページを読む
 
-`public` は毎回空の Chromium で https://example.com/ を開きます。`work` と `personal` は別々の専用プロファイルで https://github.com/notifications を開きます。本文共有の初期値はすべてオフです。DM で URL、Cookie、保存場所、クリック操作を渡すことはできません。
+`public` は毎回空の Chromium で https://example.com/ を開きます。`work` と `personal` は別々の専用プロファイルで https://github.com/notifications を開きます。本文共有の初期値はすべてオフです。DM から URL や Cookie、保存場所を指定することはできません。公開ページを追加するには、運用担当者が事前にページとリンク先を登録します。
+
+## この PC の Chrome でリンクを開く
+
+[常設版の入口と起動手順](resident.ja.md) · [英語の設定例](desktop-browser.md)
+
+1. 本人からリンへの DM に `!profile public python` を新規投稿します。
+2. その返信欄に `!check` と送ります。専用の Chrome が先頭ページを開き、実際に見つかった登録済みリンクの番号を返します。モデルに本文は渡りません。
+3. 1番がチュートリアルであることを確認し、同じ返信欄に `!ask [1] どんな人向けですか？` と送ります。社員用の新しいウィンドウで先頭ページのリンクをクリックし、見出しと参照先をモデルの回答と分けて表示します。番号を省略すると先頭ページについて質問できます。
+
+受信側を Windows のサインイン中のセッションで起動します。インストール済みの Chrome を表示するには、受信プロセスに `GHOSTCO_BROWSER_CHANNEL=chrome` と `GHOSTCO_PUBLIC_VISIBLE=1` を設定してください。社員用の閲覧が終わると、そのウィンドウだけ閉じます。人が使うブラウザのタブやログイン状態は引き継ぎません。
+
+受信側の専用ホームにある `browser/sources.json` に、次のような一覧を UTF-8 で用意します。既存の設定があれば同じオブジェクトに追加します。
+
+```json
+{
+  "python": {
+    "start": "https://docs.python.org/ja/3/",
+    "links": [
+      "https://docs.python.org/ja/3/tutorial/index.html",
+      "https://docs.python.org/ja/3/library/index.html",
+      "https://docs.python.org/ja/3/whatsnew/index.html"
+    ]
+  }
+}
+```
+
+次の節の管理画面で先頭ページとリンク先を確認し、公開ページの本文共有を保存します。共有対象は登録一覧全体と既定の公開ページです。一覧を更新したら、再度内容を確認して保存し、新しい投稿から始めてください。撤回しても、モデルに送信済みの内容は取り消せません。
+
+対象は外部に公開された同じホストの HTTPS ページで、20件まで、各12リンクまでです。2 MiB以内の静的な HTML を使い、本文の先頭6,000文字までを共有します。転送、追加の画像やスクリプトの読み込み、ログイン、フォーム送信、ダウンロードには対応しません。
 
 ## 公開ページ
 

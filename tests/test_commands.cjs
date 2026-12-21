@@ -55,7 +55,7 @@ const format = (text, extra = {}, rendered = text) => {
 };
 test('commands include their selectable arguments and leave trailing whitespace outside', () => {
     for (const message of ['!usage', '!review 2', '!approve XXXXXXXX', '!models set single local',
-        '!ask\t最初の行は？', '!adopt R-0001-0002', '!skill show Dev lint_ok', '!dev ' + '調査。'.repeat(220)]) {
+        '!ask\t最初の行は？', '!ask [1] このページで学べることは？', '!ask [12] Who is this for?', '!adopt R-0001-0002', '!skill show Dev lint_ok', '!dev ' + '調査。'.repeat(220)]) {
         assert.equal(format(message), '**' + message + '**');
         assert.equal(format(message+'  '), '**' + message + '**  ');
         assert.equal(format(message, {}, format(message)), format(message));
@@ -63,7 +63,7 @@ test('commands include their selectable arguments and leave trailing whitespace 
 });
 test('never turn Markdown, a mention or a URL into a command decoration', () => {
     for (const message of ['!dev  先頭に `|` を挿入', '!ask\t@takumi help', '!ask https://example.org',
-        '!ask [topic](url)', '!dev **review**', '!dev <b>']) {
+        '!ask [topic](url)', '!ask [1] [link](url)', '!ask [2] @all', '!ask [1] **bold**', '!dev **review**', '!dev <b>']) {
         const token = ghostCommand(message);
         assert.equal(format(message),'**' + token + '**' + message.slice(token.length));
     }

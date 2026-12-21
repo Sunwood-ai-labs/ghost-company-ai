@@ -7,7 +7,7 @@ import secrets
 from pathlib import Path
 from urllib.parse import parse_qs
 
-from . import broker
+from . import broker, sources
 from .engine import URLS, Engine, require
 
 STYLE = Path(__file__).with_name("panel.css").read_text(encoding="utf-8")
@@ -112,10 +112,49 @@ class Panel:
                     else (tr("共有オフ", "Sharing off"), "")
                 )
             )
+            pages = ""
+            hidden = ""
+            if key == "public":
+                try:
+                    locations = sources.catalog(self.engine.root.parent)
+                except ValueError:
+                    locations = {}
+                    pages = (
+                        "<p>"
+                        + tr(
+                            "登録一覧を読み込めません。共有は撤回できます。",
+                            "The registered list is unavailable. You can still revoke sharing.",
+                        )
+                        + "</p>"
+                    )
+                if locations:
+                    revision = next(iter(locations.values())).revision
+                    hidden = f'<input type="hidden" name="catalog" value="{revision}">'
+                    summary = tr(
+                        "共有の対象になる登録サイト", "Registered sites covered by sharing"
+                    )
+                    entries = []
+                    for alias, location in locations.items():
+                        links = "".join(
+                            f"<li>{html.escape(u)}</li>" for u in (location.start, *location.links)
+                        )
+                        entries.append(
+                            f"<code>!profile public {html.escape(alias)}</code><ul>{links}</ul>"
+                        )
+                    pages = f"<details><summary>{summary} ({len(entries)})</summary>{''.join(entries)}</details>"
+                    if policy.share and policy.catalog != revision:
+                        pages += (
+                            "<p>"
+                            + tr(
+                                "登録先が変わりました。一覧を確認して保存するまで追加サイトの本文は共有されません。",
+                                "The list changed. Registered sites stay off until you review the list and save.",
+                            )
+                            + "</p>"
+                        )
             parts.append(
                 f'<form method="post" action="{action}"><div><h2>{key}<em class="{badge}">{label}</em></h2>'
                 f'<span class="url">{url}</span><small>{descriptions[key]}</small></div>'
-                f'<div><input type="hidden" name="key" value="{key}">'
+                f'<div><input type="hidden" name="key" value="{key}">{hidden}'
             )
             if not disabled and key != "public":
                 parts.append(
@@ -133,7 +172,7 @@ class Panel:
                 )
             if policy.share:
                 parts.append(f'<button name="op" value="revoke">{revoke}</button>')
-            parts.append("</div></div></form>")
+            parts.append(f"</div></div>{pages}</form>")
         warning = tr(
             "共有を撤回しても、送信済みの本文は取り消せません。",
             "Revoking sharing cannot recall text already sent to the model.",
@@ -177,7 +216,12 @@ class Panel:
             self.engine.save(key, self.engine.policy(key).account, False)
         else:
             require(op == "save")
-            self.engine.save(key, fields.get("account", [""])[0], fields.get("share") == ["on"])
+            self.engine.save(
+                key,
+                fields.get("account", [""])[0],
+                fields.get("share") == ["on"],
+                catalog=fields.get("catalog", [""])[0],
+            )
 
     async def handle(self, reader, writer):
         status, content = "403 Forbidden", "操作を拒否しました。"
