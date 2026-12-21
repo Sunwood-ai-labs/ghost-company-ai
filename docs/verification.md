@@ -2,6 +2,14 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.7.0 のチャンネル別ヘッダー
+
+[選択から保存までの画面](guides/v0.7.0.md) · [実行記録](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50846364862)
+
+- こもれび工房の8チャンネルに別々の画像を設定し、Windows 版 Chrome で幅 1,440、390、320 px の各画面を開きました。表示した画像の SHA-256 と選択した原本の一致、タイトルの収まりを全24通りで確認しました。
+- 権限の異なる4人で8チャンネルずつ取得し、所属する21通りは取得でき、所属外の11通りは拒否されました。別の画面で先に保存すると、古い画面の保存は競合になりました。
+- Ubuntu では専用の Mattermost にプラグインを入れ、営業と開発で個別保存、再読込、プレビューの取り消し、手元の PNG の保存と標準への復帰を検査しました。スマホ幅ではタップと再読込後の見出しを確認しました。ネイティブアプリは対象外です。
+
 ## v0.6.0 の GitHub・Gitea 連携
 
 [操作例と日英の画面](guides/v0.6.0.md) · [設定手順](repositories.ja.md) · [自動試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50833563929)
