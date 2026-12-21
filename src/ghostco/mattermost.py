@@ -410,6 +410,27 @@ class Mattermost:
         ):
             raise RuntimeError("返信先の DM または親投稿を確認できません")
 
+    async def waiting_post(self, channel: str, root: str, matches) -> Post:
+        """Resolve a hashed receipt only among verified replies by this DM owner."""
+        await self._private_target(channel, root)
+        data = await self._request(f"/posts/{root}/thread")
+        rows = data.get("posts") if isinstance(data, dict) else None
+        if isinstance(rows, dict):
+            ids = [key for key in rows if _id(key) and matches(key)]
+            if len(ids) == 1:
+                key = ids[0]
+                item = self._parse(rows[key])
+                if (
+                    item
+                    and item.post_id == key
+                    and not item.is_root
+                    and item.channel == channel
+                    and item.root == root
+                    and item == self._parse(await self._request("/posts/" + key))
+                ):
+                    return item
+        raise RuntimeError("元の質問を確認できません。")
+
     async def room_drive(self, channel: str, root: str) -> Drive:
         if not await self.validate_room(channel, root):
             raise RuntimeError("相談する部屋を確認できません")

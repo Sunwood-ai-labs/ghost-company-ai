@@ -11,7 +11,7 @@ const ghostCommand = vm.runInNewContext('(function () {\n' + source + '\nreturn 
 test('recognizes the exact router, office and desk keys', () => {
     for (const key of [
         '!approve', '!reject', '!review', '!adopt', '!decline', '!revise',
-        '!profile', '!check', '!ask', '!consult', '!status', '!stop',
+        '!profile', '!check', '!ask', '!consult', '!ghost', '!status', '!stop',
         '!pause', '!resume', '!members', '!help', '!team', '!dev', '!research', '!qa',
         '!models', '!desk', '!repo', '!tools', '!identity', '!memory', '!rule', '!skill', '!usage',
     ]) {

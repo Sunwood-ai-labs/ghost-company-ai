@@ -77,6 +77,46 @@ def _identifier(value, english):
     return f"`{value}`" if value else ("ID hidden" if english else "ID非表示")
 
 
+def native_receipt(name, role, call):
+    """Describe the last reservation in this conversation, never current settings."""
+    ja, en = {
+        "single": ("受付", "Coordinator"),
+        "research": ("調査", "Research"),
+        "dev": ("開発", "Development"),
+        "qa": ("検査", "QA"),
+    }[role]
+    head_ja = f"**{name}（{ja}）の直近のモデル呼び出し**\n"
+    head_en = f"**Last model call for {display(name, 'en')} ({en})**\n"
+    if call is None:
+        return Brief(
+            head_ja + "この会話には呼び出し記録がありません。",
+            head_en + "There is no model call on record in this thread.",
+            "help",
+        )
+    status_ja, status_en = {
+        "success": ("成功", "Succeeded"),
+        "failed": ("失敗", "Failed"),
+        "cancelled": ("取消", "Canceled"),
+    }.get(call["outcome"], ("結果は未確定です", "Outcome not confirmed"))
+    model = model_id(call["model"])
+    if model == "unknown" or re.search(r"(?i)^(sk-|gh[pousr]_|github_pat_|xox[a-z]-)", model):
+        model = ""
+    prompt, completion = call["input_tokens"], call["output_tokens"]
+
+    def tokens(value, fallback):
+        return str(value) if type(value) is int and value >= 0 else fallback
+
+    return Brief(
+        head_ja
+        + f"- 呼び出し結果　{status_ja}\n- 指定モデル　{_identifier(model, False)}\n"
+        + f"- トークン数　入力 {tokens(prompt, '未報告')}／出力 {tokens(completion, '未報告')}",
+        head_en
+        + f"- Result　{status_en}\n- Requested model　{_identifier(model, True)}\n"
+        + f"- Tokens　Input {tokens(prompt, 'unreported')} · Output {tokens(completion, 'unreported')}",
+        "help",
+    )
+
+
 def models_help(problem):
     title_ja, title_en = {
         "role": ("担当を確認してください", "Unknown role"),
@@ -173,6 +213,7 @@ def owner_menu(name):
         "**本人用メニュー**\n"
         "- `!models`　社員のモデルを選ぶ\n- `!usage`　この案件の利用量と費用\n"
         "- `!repo`　案件の Issue・PR と検査結果\n"
+        "- `!ghost single`　純正Botと相談（新しいDM投稿で質問を追記）\n"
         "- `!consult 質問`　新しいDM投稿で並列相談\n\n"
         "**設定と権限**\n- `!tools`　連携先と権限\n- `!identity show`　担当と人格\n"
         "- `!memory`　記憶の許可・取消\n- `!skill`　指示の審査と復元\n- `!rule`　予定の判断を試す\n\n"
@@ -180,6 +221,7 @@ def owner_menu(name):
         "**Owner tools**\n"
         "- `!models`　Choose employee models\n- `!usage`　Usage and cost for this case\n"
         "- `!repo`　Issue, PR and checks for this case\n"
+        "- `!ghost single`　Ask Ghost Bot in a new DM post\n"
         "- `!consult QUESTION`　Ask several roles in a new DM post\n\n"
         "**Settings and permissions**\n- `!tools`　Connections and permissions\n- `!identity show`　Employee identities\n"
         "- `!memory`　Allow or revoke memory\n- `!skill`　Review or restore instructions\n- `!rule`　Try a schedule rule\n\n"

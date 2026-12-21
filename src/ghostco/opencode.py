@@ -38,12 +38,12 @@ def _provider(target: str) -> str:
     return "ghostco-local" if target.startswith("opencode-local/") else "opencode"
 
 
-def _local_provider(model: str, properties: dict | None) -> dict:
+def _local_provider(model: str, properties: dict | None, *, origin: str | None = None) -> dict:
     """Register exactly one explicit local tag. Never add a hosted failover."""
     name = model.split("/", 1)[1]
     return {
         "npm": "@ai-sdk/openai-compatible",
-        "options": {"baseURL": ollama_identity.origin() + "/v1", "apiKey": "ollama"},
+        "options": {"baseURL": ollama_identity.origin(origin) + "/v1", "apiKey": "ollama"},
         "models": {
             name: {
                 "name": name,
@@ -72,11 +72,13 @@ def _binary() -> Path:
     return exe.resolve(strict=True)
 
 
-def environment(directory: Path, model: str, *, properties: dict | None = None) -> dict[str, str]:
+def environment(
+    directory: Path, model: str, *, properties: dict | None = None, local_origin: str | None = None
+) -> dict[str, str]:
     provider = _provider(model) if model else "opencode"
     extra = {}
     if provider == "ghostco-local":
-        extra = {"provider": {provider: _local_provider(model, properties)}}
+        extra = {"provider": {provider: _local_provider(model, properties, origin=local_origin)}}
         model = provider + "/" + model.split("/", 1)[1]
     # An allowlist avoids leaking bot credentials, service keys or injected launch options.
     env = {

@@ -49,6 +49,20 @@ def _digest(*values: str) -> bytes:
     return hashlib.sha256(json.dumps(values, ensure_ascii=False).encode()).digest()
 
 
+@dataclass(frozen=True)
+class PendingQuestion:
+    job: Job
+    source: bytes
+    question: bytes
+    edited: bool
+
+    def from_post(self, scope: Scope, post_id: str) -> bool:
+        return self.source == _digest(scope.site, scope.owner, post_id)
+
+    def matches(self, scope: Scope, post_id: str, text: str) -> bool:
+        return self.from_post(scope, post_id) and self.question == _digest(self.job.job_id, text)
+
+
 def _thread(scope: Scope) -> bytes:
     return _digest(scope.site, scope.owner, scope.channel, scope.root)
 
@@ -62,6 +76,14 @@ CREATE TABLE IF NOT EXISTS jobs (
 );
 CREATE INDEX IF NOT EXISTS by_thread ON jobs(thread);
 CREATE INDEX IF NOT EXISTS by_state ON jobs(state);
+CREATE TABLE IF NOT EXISTS native_threads (
+    thread BLOB PRIMARY KEY, role TEXT NOT NULL, route TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS native_jobs (job_id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS native_pending (
+    job_id TEXT PRIMARY KEY, source BLOB NOT NULL, question BLOB NOT NULL,
+    position INTEGER NOT NULL, edited INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS model_calls (
     job_id TEXT NOT NULL, seq INTEGER NOT NULL, role TEXT NOT NULL, model TEXT NOT NULL,
     outcome TEXT NOT NULL DEFAULT 'unknown', input_tokens INTEGER, output_tokens INTEGER,
@@ -179,32 +201,128 @@ class Ledger:
                 ((_digest(site, owner, p),) for p in post_ids),
             ).rowcount
 
+    @staticmethod
+    def _binding(db: sqlite3.Connection, thread: bytes) -> tuple[str, str] | None:
+        row = db.execute(
+            "SELECT role,route FROM native_threads WHERE thread=?", (thread,)
+        ).fetchone()
+        return (row[0], row[1]) if row else None
+
+    def latest_native_call(self, scope: Scope) -> sqlite3.Row | None:
+        """A queued or canceled-before-dispatch request has no call of its own."""
+        with self._tx() as (db, _):
+            return db.execute(
+                """SELECT c.model, c.outcome, c.input_tokens, c.output_tokens
+                   FROM jobs j JOIN native_jobs n USING(job_id)
+                   JOIN native_threads t ON t.thread=j.thread
+                   JOIN model_calls c ON c.job_id=j.job_id AND c.role=t.role
+                   WHERE j.thread=? ORDER BY c.rowid DESC LIMIT 1""",
+                (_thread(scope),),
+            ).fetchone()
+
+    def native_binding(self, scope: Scope) -> tuple[str, str] | None:
+        with self._tx() as (db, _):
+            return self._binding(db, _thread(scope))
+
+    @staticmethod
+    def _native(db: sqlite3.Connection, job_id: str) -> bool:
+        return (
+            db.execute("SELECT 1 FROM native_jobs WHERE job_id=?", (job_id,)).fetchone() is not None
+        )
+
+    @staticmethod
+    def _enqueue(
+        db: sqlite3.Connection, now: float, key: bytes, thread: bytes, workspace: bytes | None
+    ) -> Job:
+        job_id = secrets.token_hex(16)
+        db.execute("UPDATE posts SET job_id=? WHERE key=?", (job_id, key))
+        db.execute(
+            """INSERT INTO jobs(job_id,thread,workspace,state,created,deadline,updated)
+               VALUES(?,?,?,'RECEIVED',?,?,?)""",
+            (job_id, thread, workspace, now, now + 900, now),
+        )
+        return Ledger._job(db, job_id)
+
+    def receive_native(
+        self,
+        scope: Scope,
+        post_id: str,
+        role: str,
+        route: str,
+        *,
+        root: bool,
+        waiting: str | None = None,
+    ) -> Job | None:
+        """Malformed requests raise ValueError. Conflicts consume the post and raise Busy."""
+        if (
+            role not in ("single", "research", "dev", "qa")
+            or not isinstance(route, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", route)
+            or not isinstance(post_id, str)
+            or not post_id
+            or not scope.root
+            or root is not (post_id == scope.root)
+            or (
+                waiting is not None
+                and (root or not isinstance(waiting, str) or not 0 < len(waiting) <= 4000)
+            )
+        ):
+            raise ValueError("純正Botの受信条件が不正です。")
+        key = _digest(scope.site, scope.owner, post_id)
+        thread = _thread(scope)
+        with self._tx() as (db, now):
+            if not db.execute("INSERT OR IGNORE INTO posts(key) VALUES(?)", (key,)).rowcount:
+                return None
+            binding = self._binding(db, thread)
+            if root:
+                allowed = (
+                    binding is None
+                    and not db.execute(
+                        "SELECT 1 FROM jobs WHERE thread=? LIMIT 1", (thread,)
+                    ).fetchone()
+                )
+                if allowed:
+                    db.execute(
+                        "INSERT INTO native_threads(thread,role,route) VALUES(?,?,?)",
+                        (thread, role, route),
+                    )
+            else:
+                allowed = binding == (role, route)
+            if allowed:
+                job = self._enqueue(db, now, key, thread, None)
+                db.execute("INSERT INTO native_jobs(job_id) VALUES(?)", (job.job_id,))
+                if waiting is not None:
+                    db.execute(
+                        """INSERT INTO native_pending(job_id,source,question,position)
+                           SELECT ?,?,?,COALESCE(MAX(position),0)+1 FROM native_pending""",
+                        (job.job_id, key, _digest(job.job_id, waiting)),
+                    )
+                return job
+        raise Busy("純正Botのスレッド登録が一致しません。")
+
     def receive(self, scope: Scope, post_id: str, workspace: str) -> Job | None:
         key = _digest(scope.site, scope.owner, post_id)
+        thread = _thread(scope)
         target = _digest(os.path.normcase(str(Path(workspace).resolve())))
         with self._tx() as (db, now):
             if not db.execute("INSERT OR IGNORE INTO posts(key) VALUES(?)", (key,)).rowcount:
                 return None
             busy = db.execute(
-                """SELECT 1 FROM jobs WHERE state IN
-                ('RECEIVED','PLANNING','WAITING','RUNNING') OR
+                """SELECT 1 FROM jobs WHERE (state IN
+                ('RECEIVED','PLANNING','WAITING','RUNNING') AND NOT EXISTS
+                (SELECT 1 FROM native_jobs n WHERE n.job_id=jobs.job_id)) OR
                 (state='UNKNOWN' AND workspace=?) LIMIT 1""",
                 (target,),
             ).fetchone()
-            if not busy:
-                job_id = secrets.token_hex(16)
-                db.execute("UPDATE posts SET job_id=? WHERE key=?", (job_id, key))
-                db.execute(
-                    """INSERT INTO jobs(job_id,thread,workspace,state,created,deadline,updated)
-                              VALUES(?,?,?,'RECEIVED',?,?,?)""",
-                    (job_id, _thread(scope), target, now, now + 900, now),
-                )
-                return self._job(db, job_id)
+            if not busy and self._binding(db, thread) is None:
+                return self._enqueue(db, now, key, thread, target)
         # Commit the rejected post ID so redelivery cannot silently enqueue it.
         raise Busy("処理中または結果確認待ちです。解消後に再送してください。")
 
     @staticmethod
     def _set(db: sqlite3.Connection, now: float, job_id: str, state: str) -> None:
+        # A started or cancelled question can never be reconstructed for another send.
+        db.execute("DELETE FROM native_pending WHERE job_id=?", (job_id,))
         db.execute(
             """UPDATE jobs SET state=?,updated=?,event=event+1 WHERE job_id=?""",
             (state, now, job_id),
@@ -215,10 +333,63 @@ class Ledger:
             (now, state, job_id),
         )
 
+    def pending_native(self, scope: Scope) -> list[PendingQuestion]:
+        """Pending DM receipts contain neither post IDs nor question bodies."""
+        with self._tx() as (db, _):
+            rows = db.execute(
+                """SELECT p.job_id,p.source,p.question,p.edited FROM native_pending p
+                   JOIN jobs j ON p.job_id=j.job_id JOIN native_jobs n ON n.job_id=j.job_id
+                   WHERE j.thread=? AND j.state='RECEIVED' AND j.calls=0
+                   ORDER BY p.position""",
+                (_thread(scope),),
+            )
+            return [
+                PendingQuestion(self._job(db, row[0]), row[1], row[2], bool(row[3])) for row in rows
+            ]
+
+    def modify_native(self, scope: Scope, job_id: str, post_id: str = "", text: str = "") -> bool:
+        """Replace a question with an owner's edit, or move it to the front."""
+        thread = _thread(scope)
+        with self._tx() as (db, _):
+            if not db.execute(
+                """SELECT 1 FROM native_pending p JOIN jobs j USING(job_id)
+                   WHERE p.job_id=? AND j.thread=? AND j.state='RECEIVED' AND j.calls=0""",
+                (job_id, thread),
+            ).fetchone():
+                return False
+            if post_id or text:
+                source = _digest(scope.site, scope.owner, post_id)
+                if (
+                    not post_id
+                    or not text
+                    or not db.execute(
+                        "SELECT 1 FROM posts WHERE key=? AND job_id IS NULL", (source,)
+                    ).fetchone()
+                ):
+                    return False
+                db.execute(
+                    "UPDATE native_pending SET source=?,question=?,edited=1 WHERE job_id=?",
+                    (source, _digest(job_id, text), job_id),
+                )
+            else:
+                db.execute(
+                    """UPDATE native_pending SET position=(
+                       SELECT MIN(position)-1 FROM native_pending) WHERE job_id=?""",
+                    (job_id,),
+                )
+            return True
+
     def recover(self) -> None:
         with self._tx() as (db, now):
+            db.execute(
+                """DELETE FROM native_pending WHERE job_id NOT IN (
+                     SELECT job_id FROM jobs JOIN native_jobs USING(job_id)
+                     WHERE state='RECEIVED' AND calls=0)"""
+            )
             rows = db.execute(
-                "SELECT job_id,state FROM jobs WHERE state IN (?,?,?,?)", _ACTIVE
+                """SELECT job_id,state FROM jobs WHERE state IN (?,?,?,?)
+                   AND job_id NOT IN (SELECT job_id FROM native_pending)""",
+                _ACTIVE,
             ).fetchall()
             for row in rows:
                 state = "UNKNOWN" if row["state"] == "RUNNING" else "CANCELLED"
@@ -229,6 +400,8 @@ class Ledger:
     ) -> Job:
         with self._tx() as (db, now):
             job = self._job(db, job_id)
+            if action not in ("begin", "call") and self._native(db, job_id):
+                raise RuntimeError("純正Botはモデル回答専用です。")
             if job.state != "EXPIRED":
                 expected = {"begin": "RECEIVED", "executed": "RUNNING"}.get(action, "PLANNING")
                 if job.state != expected:
@@ -304,6 +477,8 @@ class Ledger:
             raise ValueError("工程または成果物の参照が不正です。")
         with self._tx() as (db, now):
             job = self._job(db, job_id)
+            if self._native(db, job_id):
+                raise RuntimeError("純正Botはモデル回答専用です。")
             if job.state == "EXPIRED":
                 raise BudgetExceeded("工程の期限に達しました。")
             previous = db.execute(
@@ -344,6 +519,8 @@ class Ledger:
             raise ValueError("承認要求が不正です")
         with self._tx() as (db, now):
             job = self._job(db, job_id)
+            if self._native(db, job_id):
+                raise RuntimeError("純正Botはモデル回答専用です。")
             if job.state == "PLANNING":
                 token = secrets.token_hex(4)
                 self._set(db, now, job_id, "WAITING")
@@ -377,6 +554,8 @@ class Ledger:
         context: str = "",
     ) -> bool:
         with self._tx() as (db, now):
+            if self._native(db, job_id):
+                return False
             changed = db.execute(
                 """UPDATE approvals SET consumed=?,decision=?
                 WHERE job_id=? AND run_id=? AND request_id=? AND digest=?

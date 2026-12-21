@@ -24,8 +24,9 @@ def valid(name: str) -> bool:
     )
 
 
-def origin() -> str:
-    value = os.getenv("GHOSTCO_OPENCODE_OLLAMA", "")
+def origin(value: str | None = None) -> str:
+    if value is None:
+        value = os.getenv("GHOSTCO_OPENCODE_OLLAMA", "")
     match = _ORIGIN.fullmatch(value)
     if match and int(match[2]) <= 65535:
         try:
@@ -60,10 +61,10 @@ async def _tags(base: str) -> list:
     return data["models"]
 
 
-async def fingerprint(name: str) -> str:
+async def fingerprint(name: str, *, base: str | None = None) -> str:
     if not valid(name):
         raise ValueError("Invalid local Ollama model name")
-    base = origin()
+    base = origin(base)
     try:
         models = await _tags(base)
         if not all(isinstance(row, dict) for row in models):
