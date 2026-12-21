@@ -51,6 +51,9 @@ def exercise() -> dict:
             return original(args, *pos, **kwargs)
 
         with (
+            # A first import under a patched shutil.which can otherwise trigger
+            # a POSIX login-shell probe before our offline Git check.
+            patch("harness.core.user_env.which", return_value=None),
             patch.object(shutil, "which", return_value=None),
             patch.object(subprocess, "Popen", guarded),
             patch.dict(
