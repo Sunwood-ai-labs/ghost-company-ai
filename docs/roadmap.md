@@ -10,9 +10,11 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
-## v0.8.0 で取り組む Ghost Bot との連携
+## v0.8.0 の Ghost Bot 連携
 
-[82項目の比較](comparison/ghost-v070.md)で、v0.7.0 に相当する操作が4件、一部対応が27件、未実装が49件、対象外と未検証が各1件ありました。[7件の開発タスク](ghost-runtime.md)を [v0.8.0](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/21) に登録しました。
+[本人 DM の操作と管理画面](guides/v0.8.0.md) · [導入手順](ghost-runtime.md) · [82項目の検証範囲](comparison/ghost-v080.md) · [v0.7.0 時点](comparison/ghost-v070.md)
+
+[この版の7件](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/21)は、本人が相談する入口と、運用者が管理する入口を分けて検査しました。モデルの回答を固定した試験、合成データを使った画面操作、実モデルの結果は各行に明記しています。
 
 - [#88 実行環境と個体の管理](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/88)
 - [#89 本人DMでの会話](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/89)
@@ -21,6 +23,14 @@
 - [#92 共有スペースと連携](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/92)
 - [#93 モデルと権限、管理画面](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/93)
 - [#94 複数部署での業務検証](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/94)
+
+## 実アカウント・長期運用・端末での確認
+
+[継続して確認する項目](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/22)は、検証条件がそろってから判定します。
+
+- [#95 外部サービスへの接続](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/95) では、認証、相手への到達、解除後の拒否を実際の接続先で照合します。
+- [#96 業務と訂正の継続記録](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/96) では、日をまたいだ予定の実行と停止、引き継ぎ、訂正前後の件数と対象件数を確認します。
+- [#97 デスクトップと復旧](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/97) では、同梱アプリ、本人の入力優先、再起動と接続障害からの復帰を実機で確認します。
 
 ## v0.7.0 のチャンネル別ヘッダー
 

@@ -2,6 +2,59 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.8.0 で純正の Ghost Bot に依頼する
+
+[操作例と画面](guides/v0.8.0.md) · [82項目の実測表](comparison/ghost-v080.md) · [運用手順](ghost-runtime.md) · [Mattermost と Chrome の実行記録](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50876901942)
+
+### どこまで実際に動かしたか
+
+- **本人 DM**　使い捨ての Mattermost で4役が合計7回、ローカルモデルを呼びました。検品合格が8台で未着が4台のとき「12台が合格済み」という報告を退けました。受付では不足数4を答え、会話専用のメモを保存・確認し、新しい条件で6を答えました。削除後はメモを再取得できません。保留中の依頼と再起動後の再開は[この試験](../tools/lab_native_office.py)、利用者と会話の取り違えは[受信処理のテスト](../tests/test_native_inbox.py)で確認しました。
+- **複数部署**　[固定手順の会社](../tools/lab_native_company.py)と[実時計・実モデルの会社](../tools/lab_native_shift.py)を分けて実行しました。後者では5部署17個体を作り、代表5人を順に呼びました。営業28台、検品合格19台、輸送中8台。検査担当が「27台合格」の誤報を退け、受付が不足9台と回答しました。質問の割り当てと順番、回答の形式は試験側で指定します。17人全員による自律運営は未検証です。
+- **予定と学習**　実時計で1件が期限に達し、モデルが不足数7を回答しました。予定と本人の会話に結果が残り、再読込後の重複起動は0件でした。試験コードが本人の会話への送信を指示し、履歴は純正処理が記録しました。[スキルの訂正](../tools/lab_native_correction.py)では、返品を引き忘れた2,000円の計算を差し戻し、修正・試験・審査後に1,800円、別の入力で880円を確認しました。[自己テストに使わなかった伝票5件](../tools/lab_native_outcomes.py)では、誤算が修正前3件、修正後0件でした。返品のない2件の誤判定は前後とも0件でした。伝票は試験用で、修正内容と審査は手順に沿って指定しています。自動学習の効果は未測定です。
+- **管理画面**　Chrome で予定を変更・取消・復元し、活動履歴、承認の拒否、ツールの許可、スキルの差分と復元を確認しました。[会話Aのモデルを変更して再読み込み](../tools/lab_native_picker.py)し、会話Bに影響しないことを確認しました。候補は試験用です。本人発言からフォルダー変更に試算を切り替えると、直前のルールの説明も消えます。運用者の画面を通じてのみ、固定版のスクリプトに表示修正を適用しています。取得したソースは書き換えません。
+- **接続と終了**　同一 PC の起動時と再起動時に、接続待ち枠を最低128に設定しました。認証済みの12件を同時に読み込み、二重起動の拒否、処理のないホストの終了、ポート解放、再起動後の同一個体を確かめました。[一時ホストの強制終了](../tools/lab_native_restart.py)後は停止と表示され、手動で再起動したホストは古い認証キーを401で拒否しました。中継経由の同時表示とOS再起動は未確認です。
+- **容量の報告**　[固定時計での点検](../tools/lab_native_inspection.py)では、本人の非公開メモから警告基準を読み出し、空き19%のとき警告、20%のとき正常と判定しました。合成データの点検表を Commons に保存し、再度開いて全文を照合しました。受領の返信は試験用です。
+- **OpenCode**　純正 ACP から OpenCode 1.19.6 を起動し、同じ PC の Qwen と GLM に毎回変わる確認値を返させました。各モデルとも推論1回、ツール使用0件です。[候補一覧の検査](../tools/lab_native_discovery.py)では、保存済みの候補の照会はファイル変更がなく、追加候補の取得でカタログが保存されました。導入処理に進む場合は呼び出しを記録して遮断しました。
+- **他のアプリからの利用**　[HTTP](../tools/lab_native_http_chat.py)で会話作成・2往復・別名の履歴・別個体の分離を検査しました。[MCP](../tools/lab_native_mcp.py)では単発依頼の起動と予算の型を確認しました。両方ともモデル出力は固定しています。[非対話 CLI](../tools/lab_native_headless.py)で機密扱いの合成ファイルの読取が拒否されても最後の回答は成功し、終了値だけでは判別できませんでした。
+- **コマンド**　固定版の公式パーサーで93操作と39の別名を照合しました。132行は入力形式の確認数です。全行を実サービスに対して実行したわけではありません。Windows と Linux で `/ghost` と `/agent` を純正の端末画面にパイプから入力し、試験用の一覧を開いて Esc で戻りました。Linux で開いた直後の Esc を元の入力欄が消費する問題も `native run chat` で対処しました。
+
+### 検査を再現する
+
+通常の受信機とは別の新しい保存先を使います。最初の導入にはネットワーク接続が必要です。検査には開発用依存関係のほか、Chrome、Git が必要です。Rust ランチャーは対応する環境だけで実行します。
+
+```sh
+export GHOSTCO_HOME="$(mktemp -d)"
+export GHOSTCO_NATIVE_LAB_HOME="$GHOSTCO_HOME"
+export GHOSTCO_BROWSER_CHANNEL=chrome
+ghostco native install
+ghostco native check
+python -B -m tools.native_audit --check --upstream "$GHOSTCO_HOME/native/runtime"
+python -B -m tools.lab_native_commands "$GHOSTCO_HOME/native/runtime"
+python -B -m tools.lab_native all
+python -B -m tools.lab_native_outcomes
+python -B -m tools.lab_native_http_chat
+python -B -m tools.lab_native_mcp
+python -B -m tools.lab_native_idle
+python -B -m tools.lab_native_restart
+python -B -m tools.lab_native_inspection
+python -B -m tools.lab_native_discovery
+```
+
+ローカルの Ollama に `qwen3:4b-instruct-2507-q4_K_M` が導入済みであれば、次の2本で予定・5担当と、好みを記憶する指示と条件に反応する指示の違いを検証できます。後者は2通りのツールと本人の権限を試験側で指定し、実際の端末通知は行いません。接続先は実際に使用するループバックのポートに合わせます。
+
+```sh
+python -B -m tools.lab_native_shift --origin http://127.0.0.1:11434 --model qwen3:4b-instruct-2507-q4_K_M
+python -B -m tools.lab_native_classify --live --origin http://127.0.0.1:11434
+```
+
+OpenCode も導入済みなら、[ACP 経由の照合](../tools/lab_native_acp_local.py)を実行できます。必要に応じて `GHOSTCO_OPENCODE_BIN` を設定します。試験中だけループバックに中継を置き、モデル一覧の照会、推論1回、再照会の順序とトークン数を検査します。
+
+```sh
+python -B -m tools.lab_native_acp_local --live --origin http://127.0.0.1:11434 --model qwen3:4b-instruct-2507-q4_K_M
+```
+
+[外部アカウントと連日の動作、デスクトップで残る検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/22)は、個別の環境で条件をそろえて確認します。
+
 ## v0.7.0 のチャンネル別ヘッダー
 
 [選択から保存までの画面](guides/v0.7.0.md) · [実行記録](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50846364862)
