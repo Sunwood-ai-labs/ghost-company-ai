@@ -242,7 +242,9 @@ async def exercise(mm, home, work):
             mm, task, "直前の依頼の不足台数は何台でしたか。半角の数字だけで一語で答えて。", main
         )
         require(quantity(previous["message"]) == need - passed)
-        _, updated = await exchange(mm, task, shortage(19, 13, 7, rule), main)
+        short_question = "!ghost use 検品 " + shortage(19, 13, 7, "")
+        require(rule not in short_question)
+        _, updated = await exchange(mm, task, short_question, main)
         require(quantity(updated["message"]) == 19 - 13)
         await capture(mm, main, updated, updated["message"], "reuse")
         _, forgot = await exchange(mm, task, "!ghost forget 検品", main, control=True)

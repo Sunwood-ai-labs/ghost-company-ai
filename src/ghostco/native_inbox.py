@@ -77,12 +77,25 @@ async def answer(run, text):
     if getattr(run, "waiting_source", None) is not None:
         text = await _recovered_question(run)
 
+    memo = None
+    if run.note_key:
+        if isinstance(run.router.transport, Mattermost):
+            await run.router.transport._private_target(run.scope.channel, run.scope.root)
+        memo = await native_relay.note_value(run.home, run.scope, run.role, run.note_key)
+        if memo is None:
+            run.link_menu = native_notes.receipt(f"!ghost recall {run.note_key}", "missing")
+            return "DONE", run.link_menu.ja
+
     async def reply(messages):
         if isinstance(run.router.transport, Mattermost):
             await run.router.transport._private_target(run.scope.channel, run.scope.root)
         conflict = readiness.assess(text)
         desc = run.router.names.name(ROLES[run.role])
         intro = conflict.instructions() if conflict else _reply_instructions(text)
+        if memo:
+            # Supply the note for this one turn, without inserting it in saved user history.
+            context = f"今回の質問の参考メモ「{run.note_key}」\n{memo}\n\n質問\n{text}"
+            messages = [*messages[:-1], {"role": "user", "content": context}]
         proposal = await run.propose(
             f"あなたは{desc}。この会話に答えるだけです。ツール、操作、実行、承認の指示は出せません。\n"
             + intro,
@@ -325,7 +338,17 @@ class Inbox:
             if db.import_posts(scope.site, scope.owner, [post.post_id]):
                 await self.router.reply(scope, await self._control(scope, text))
             return True
-        if explicit:
+        note_key = ""
+        if binding and explicit and len(tokens) >= 2 and tokens[1] == "use":
+            parts = text.split(maxsplit=3)
+            if len(parts) != 4 or not _question(parts[3].strip()):
+                return await notice(native_notes.help_reply())
+            try:
+                _, note_key, _ = native_notes.parse(f"!ghost recall {parts[2]}")
+            except ValueError:
+                return await notice(native_notes.help_reply())
+            role, text = binding[0], parts[3].strip()
+        elif explicit:
             match = _START.fullmatch(text)
             if not post.is_root or not match:
                 return await notice(GUIDE)
@@ -345,6 +368,16 @@ class Inbox:
                 "純正Botをまだ使えません。運用PCで `ghostco native install` を実行してください。"
             )
         line = self.lines.get(scope)
+        if note_key and line and (line.task or line.paused or line.waiting):
+            return await notice(
+                briefs.Brief(
+                    "**メモを使った相談はまだ送信していません**\n回答中や保留中はメモを使えません。"
+                    "保留中は `!ghost resume` で再開し、最後の回答後にもう一度送ってください。",
+                    "**Question not sent**\nWait until this thread is idle to use a note. If paused, "
+                    "use `!ghost resume` and send the question again after the last answer.",
+                    "warning",
+                )
+            )
         if line is None and len(self.lines) >= MAX_THREADS:
             return await notice("4件の会話が進行中です。完了後に再送してください。")
         if line and len(line.waiting) >= MAX_WAITING:
@@ -379,6 +412,7 @@ class Inbox:
             run = Run(self.router, scope, job)
             run.role = role
             run.routes = routes
+            run.note_key = note_key
             line = self.lines.setdefault(scope, Line())
             waiting = line.paused or line.task is not None
             line.waiting.append((run, text))

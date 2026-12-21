@@ -314,6 +314,7 @@ class Run:
         self.pending: Pending | None = None
         self.changes = ""
         self.answer: str | None = None
+        self.note_key = ""
         self.link_menu: briefs.Brief | None = None
         self.stopping = False
         self.sending_last_reply = False

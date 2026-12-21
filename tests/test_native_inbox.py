@@ -326,6 +326,55 @@ class NativeInboxTests(unittest.IsolatedAsyncioTestCase):
             )
             self.model.propose.assert_not_awaited()
 
+    async def test_use_passes_only_named_note_once_and_does_not_save_it_as_question(self):
+        await self.send("root", "!ghost dev 始めます")
+        await self.finish()
+        question = "18台中3台が検品中です。貸せるのは何台ですか。"
+        memo = "検品中は引く"
+        with patch("ghostco.native_relay.note_value", return_value=memo) as read:
+            await self.send("use", f"!ghost use 検品 {question}")
+            await self.finish()
+            read.assert_awaited_once_with(self.settings.home, self.scope(), "dev", "検品")
+            args = self.model.propose.await_args.args
+            self.assertNotIn(memo, args[0])
+            self.assertIn(memo, args[1][-1]["content"])
+            self.assertTrue(args[1][-1]["content"].endswith(question))
+            self.assertEqual(self.turns[-1], (self.scope(), "dev", question))
+            await self.send("use", f"!ghost use 検品 {question}")
+            await self.send("ordinary", "通常の続き")
+            await self.finish()
+            self.assertNotIn(memo, str(self.model.propose.await_args))
+            self.assertEqual(read.await_count, 1)
+            self.assertEqual(self.model.propose.await_count, 3)
+
+    async def test_use_missing_invalid_and_busy_notes_never_call_the_model(self):
+        await self.send("root", "!ghost research 開始")
+        await self.finish()
+        with patch("ghostco.native_relay.note_value", return_value=None) as read:
+            await self.send("missing", "!ghost use 検品 質問")
+            await self.finish()
+            self.assertIn("メモが見つかりません", self.last())
+            for i, invalid in enumerate(("!", "@test", "＠test", "", "a" * 4001)):
+                await self.send(f"bad{i}", f"!ghost use 検品 {invalid}")
+            await self.send("invalid", "!ghost use ../other 質問")
+            await self.send("else", "!ghost use 検品 質問", "else")
+            await self.send("pause", "!ghost pause")
+            await self.send("held", "!ghost use 検品 質問")
+            self.assertIn("保留", self.last())
+            self.assertEqual(read.await_count, 1)
+            self.assertEqual(self.model.propose.await_count, 1)
+            self.assertFalse(self.router.native.lines[self.scope()].waiting)
+
+    async def test_use_rejects_changed_route_before_retrieving_text(self):
+        await self.send("root", "!ghost single 開始")
+        await self.finish()
+        self.model.config = ModelConfig("http://localhost:5678/v1", "local")
+        with patch("ghostco.native_relay.note_value") as read:
+            await self.send("changed", "!ghost use 検品 質問")
+            read.assert_not_called()
+        self.assertIn("転送していません", self.last())
+        self.assertEqual(self.model.propose.await_count, 1)
+
     async def test_running_session_rejects_note_change(self):
         _, release = await self.hold_first()
         with patch("ghostco.native_relay.note", new=AsyncMock()) as note:

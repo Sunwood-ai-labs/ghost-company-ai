@@ -12,7 +12,8 @@ GUIDE = (
     "一覧　`!ghost notes`　確認　`!ghost recall 会場`\n"
     "削除　`!ghost forget 会場`\n"
     "名前は24文字、本文は1行240文字まで。リンク・メンション・コマンドは含められません。"
-    "メモはこの会話専用です。メモの操作でモデルは呼び出しません。"
+    "メモはこの会話専用です。保存・確認・削除ではモデルを呼び出しません。\n"
+    "相談　`!ghost use 会場 どこで集合？` と送ると、指定メモと質問が担当のモデルに渡ります。"
 )
 _KEY = re.compile(r"[\w-]{1,24}")
 _PREFIX = "ghostco-note-"
@@ -92,6 +93,18 @@ def manage(session, text):
     return "removed"
 
 
+def checked_value(key, result):
+    if isinstance(result, dict) and set(result) == {"value"}:
+        value = result["value"]
+        if isinstance(value, str) and parse(f"!ghost remember {key} {value}") == (
+            "remember",
+            key,
+            value,
+        ):
+            return value
+    raise ValueError("unexpected note response")
+
+
 def receipt(text, result):
     from .briefs import Brief
 
@@ -110,8 +123,8 @@ def receipt(text, result):
             )
         names = ", ".join(f"`{k}`" for k in result)
         return Brief(
-            f"**この会話のメモ**\n{names}\n\n`!ghost recall {result[0]}` で最初のメモを確認できます。",
-            f"**Notes in this thread**\n{names}\n\nRead the first note with `!ghost recall {result[0]}`.",
+            f"**この会話のメモ**\n{names}\n\n`!ghost recall {result[0]}` で最初のメモを確認できます。\n`!ghost use {result[0]} 質問` でこのメモもモデルに送ります。",
+            f"**Notes in this thread**\n{names}\n\nRead the first note with `!ghost recall {result[0]}`.\nUse `!ghost use {result[0]} question` to send it to the model.",
             "help",
         )
     if verb in ("recall", "forget") and result == "missing":
@@ -139,18 +152,13 @@ def receipt(text, result):
                 f"**Note saved in this thread**\nRead it with `!ghost recall {key}`. It was not sent to the model.",
                 "saved",
             )
-    if verb == "recall" and isinstance(result, dict) and set(result) == {"value"}:
-        value = result["value"]
-        if isinstance(value, str) and parse(f"!ghost remember {key} {value}") == (
-            "remember",
-            key,
-            value,
-        ):
-            return Brief(
-                f"**この会話のメモ**\n`{key}`　`{value}`",
-                f"**Thread note**\n`{key}`  `{value}`",
-                "help",
-            )
+    if verb == "recall":
+        value = checked_value(key, result)
+        return Brief(
+            f"**この会話のメモ**\n`{key}`　`{value}`",
+            f"**Thread note**\n`{key}`  `{value}`",
+            "help",
+        )
     if verb == "forget" and result == "removed":
         return Brief(
             f"**メモを削除しました**\n`{key}` を削除しました。すでに送信した投稿は残ります。",
@@ -165,6 +173,6 @@ def help_reply():
 
     return Brief(
         GUIDE,
-        "**Thread notes**\nSave  `!ghost remember 会場 星見ホール`\nList  `!ghost notes`  Read  `!ghost recall 会場`\nDelete  `!ghost forget 会場`\nUse a name of up to 24 characters and one line of up to 240 characters. Leave out links, mentions and commands. Notes stay in this thread. Managing notes makes no model calls.",
+        "**Thread notes**\nSave  `!ghost remember 会場 星見ホール`\nList  `!ghost notes`  Read  `!ghost recall 会場`\nDelete  `!ghost forget 会場`\nUse a name of up to 24 characters and one line of up to 240 characters. Leave out links, mentions and commands. Saving, reading and deleting notes here make no model calls.\nSend `!ghost use 会場 Where do we meet?` to share that note and the question with this thread's model.",
         "help",
     )

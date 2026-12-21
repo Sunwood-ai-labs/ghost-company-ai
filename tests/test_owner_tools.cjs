@@ -57,7 +57,7 @@ for (const lang of ["en","ja"]) {
         assert.ok(hints.every(n=>n.tag==="strong" && n.parent.tag==="p" && !n.action && !n.href));
         assert.deepEqual(hints.map(n=>n.textContent),[
             "!desk","!models",lang==="ja"?"!models set dev 登録名":"!models set dev NAME",
-            "!ghost single","!ghost notes","!ghost queue","!stop","!consult","!repo list","!repo link NAME issue 12 pr 15","!repo","!usage","!identity show","!memory list dev","!skill list","!rule help","!tools","!tools browser",
+            "!ghost single","!ghost info","!ghost notes","!ghost use","!ghost queue","!stop","!consult","!repo list","!repo link NAME issue 12 pr 15","!repo","!usage","!identity show","!memory list dev","!skill list","!rule help","!tools","!tools browser",
         ]);
         assert.ok(nodes.some(n=>n.href?.endsWith(lang==="ja"?"/docs/repositories.ja.md":"/docs/repositories.md")));
         assert.ok(nodes.some(n=>n.href?.endsWith("/docs/ghost-runtime.md")));

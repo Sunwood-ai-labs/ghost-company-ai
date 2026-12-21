@@ -85,12 +85,19 @@ class NoteTests(unittest.TestCase):
             self.assertIn("登録済み", await note("!ghost remember 会場 別の会場"))
             self.assertIn("星見ホール", await note("!ghost recall 会場"))
 
+            async def read(where):
+                return await native_relay.note_value(home, where, "single", "会場")
+
+            self.assertEqual(await read(scope), "星見ホール")
+            self.assertIsNone(await read(other))
+
             async def answer(messages):
                 self.assertEqual(messages, [{"role": "user", "content": "質問"}])
                 return "回答"
 
             self.assertEqual(await native_relay.turn(home, scope, "single", "質問", answer), "回答")
             self.assertIn("削除しました", await note("!ghost forget 会場"))
+            self.assertIsNone(await read(scope))
             self.assertIn("見つかりません", await note("!ghost recall 会場"))
             self.assertIn("見つかりません", await note("!ghost forget 会場"))
             self.assertFalse((home / "native" / "operator").exists())

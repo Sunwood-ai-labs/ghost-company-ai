@@ -144,7 +144,7 @@ async def turn(home, scope, role, text, reply):
         return actual
 
 
-async def note(home, scope, role, text):
+async def _note_request(home, scope, role, text):
     native_notes.parse(text)
     async with _process(home, scope, role) as proc, asyncio.timeout(20):
         await _send(proc.stdin, {"role": role, "note": text})
@@ -152,4 +152,17 @@ async def note(home, scope, role, text):
         message = await _read(proc.stdout, "note")
         if await proc.wait() != 0 or await proc.stdout.read(1):
             raise ModelError(ERROR)
-        return native_notes.receipt(text, message)
+        return message
+
+
+async def note(home, scope, role, text):
+    return native_notes.receipt(text, await _note_request(home, scope, role, text))
+
+
+async def note_value(home, scope, role, key):
+    """Read one explicit private note. Never parse a localized message as data."""
+    text = f"!ghost recall {key}"
+    raw = await _note_request(home, scope, role, text)
+    if raw == "missing":
+        return None
+    return native_notes.checked_value(key, raw)
