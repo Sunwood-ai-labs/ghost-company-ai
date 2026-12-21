@@ -1,4 +1,6 @@
 .post-message__text:has(~ .gc-rich) {display:none;}
+.gc-rich, .gc-rich :is(h3,h4,h5), .gc-file-links button {font-family:var(--gc-text-font);}
+.gc-rich :is(code,pre) {font-family:var(--gc-code-font);}
 .gc-rich {line-height:1.65; overflow-wrap:anywhere; min-width:0; max-width:100%; overflow-x:auto; color:var(--center-channel-color);}
 .gc-rich :is(h3,h4,h5) {font-size:1.1em; font-weight:700; line-height:1.45; margin:8px 0 4px;}
 .gc-rich h3 {font-size:1.24em;}
@@ -54,7 +56,7 @@
 .gc-brief code {
     border:0; padding:.05em .23em; border-radius:.25em;
     white-space:break-spaces; overflow-wrap:anywhere; word-break:normal;
-    font:.94em/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;
+    font:.94em/1.4 var(--gc-code-font);
     background:rgba(var(--center-channel-color-rgb),.07);
     color:inherit; user-select:text;
     -webkit-box-decoration-break:clone; box-decoration-break:clone;

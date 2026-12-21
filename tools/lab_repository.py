@@ -90,6 +90,41 @@ def verify(row, site, old, latest, outcome):
     require(("The PR has changed" in en) == (old != latest))
 
 
+async def _owner_guide(page, mm, output, lang, card):
+    from playwright.async_api import expect
+
+    from tools.lab_commands import _capture
+
+    # Keep the host language. Changing it to match the reply hides font fallback bugs.
+    async def family(node):
+        return await node.evaluate("el => getComputedStyle(el).fontFamily")
+
+    text = await family(card)
+    mono = await family(card.locator(".gc-chat-command").first)
+    require(text != mono and "monospace" in mono)
+    require(await family(card.locator("code").first) == mono)
+    # The phone's channel menu remains mounted behind the thread. Use its own header.
+    trigger = (
+        "#sbrSearchFormContainer .gc-pocket"
+        if page.viewport_size["width"] <= 768
+        else "#global-header .gc-home"
+    )
+    await page.locator(trigger).click()
+    dialog = page.locator("#gc-workspace[open]")
+    await dialog.locator('[data-go="desk"]').click()
+    item = dialog.locator('details[data-command="!repo"]')
+    label = item.locator("summary")
+    await expect(label.locator("code")).to_have_text("!repo")
+    require(await family(label.locator("code")) == mono)
+    require(await family(label.locator("strong")) == text)
+    await label.press("Enter")
+    await expect(item).to_contain_text("!repo link NAME issue 12 pr 15")
+    await item.scroll_into_view_if_needed()
+    require(await dialog.evaluate("el => el.scrollWidth <= el.clientWidth + 1"))
+    await expect(label).to_be_in_viewport(ratio=0.95)
+    await _capture(mm, page, output / f"office-repository-guide-{lang}.png")
+
+
 async def _screen(mm, output, row):
     from playwright.async_api import async_playwright, expect
 
@@ -167,6 +202,7 @@ async def _screen(mm, output, row):
                     )
                     await expect(card).to_be_in_viewport(ratio=0.98)
                     await _capture(mm, page, output / f"office-repository-{lang}.png")
+                    await _owner_guide(page, mm, output, lang, card)
                 finally:
                     await context.close()
         finally:
