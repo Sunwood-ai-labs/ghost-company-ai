@@ -3,6 +3,9 @@
 import asyncio
 import json
 import os
+import sys
+import tempfile
+import traceback
 from contextlib import asynccontextmanager
 from pathlib import Path
 from unittest.mock import patch
@@ -13,7 +16,7 @@ from ghostco.ledger import Ledger, Scope
 from ghostco.model import ModelConfig
 from tools import lab_gitea
 from tools.acceptance import require
-from tools.lab_mattermost import Lab, local_site
+from tools.lab_mattermost import Lab, lab, local_site
 from tools.lab_office import until
 
 
@@ -93,8 +96,11 @@ async def _screen(mm, output, row):
     from tools.lab_briefs import _thread
     from tools.lab_commands import _capture
     from tools.lab_office_screen import _prepare_user, lab_chrome, lab_session
+    from tools.lab_speakers import provision
 
     require((await mm.api("/users/me"))["id"] == mm.owner)
+    # Provision the same CEO and employee portraits as the other office screens.
+    await provision(mm)
     await _prepare_user(mm, mm.owner, mm.admin)
     output.mkdir(parents=True, exist_ok=True)
     data = json.loads(row["props"]["ghostco_repository"])
@@ -198,8 +204,10 @@ async def exercise(mm, folder):
                 forge_links.read(home, scope).head == old
                 and Ledger(settings.ledger).latest(scope) is None
             )
+            print("PASS repository DM original and current heads after restart", flush=True)
             if location := os.environ.get("GHOSTCO_SCREEN_DIR"):
                 await _screen(mm, Path(location).resolve(), fresh)
+                print("PASS repository screen links=4 en=1440 ja=390", flush=True)
             await query(mm, "!repo unlink", root, "help")
             require(forge_links.read(home, scope) is None)
             require(
@@ -212,3 +220,22 @@ async def exercise(mm, folder):
         "PASS repository real_gitea=true guest_ignored=true checks=failed,none,passed pinned_after_restart=true unlink=local",
         flush=True,
     )
+
+
+async def main():
+    require(sys.platform == "linux" and os.geteuid() != 0)
+    with tempfile.TemporaryDirectory(prefix="repository-lab-") as folder:
+        async with lab() as mm:
+            await exercise(mm, Path(folder))
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except Exception as exc:  # noqa: BLE001 - only show test locations, never report private payloads
+        lines = [
+            f"{Path(f.filename).stem}@{f.lineno}"
+            for f in traceback.extract_tb(exc.__traceback__)
+            if Path(f.filename).parent == Path(__file__).parent
+        ]
+        raise SystemExit(f"FAIL repository {type(exc).__name__} at {lines}") from None
