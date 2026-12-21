@@ -8,7 +8,7 @@
     html[data-gc-cover="news"] {--gc-cover-ratio:2.45;}
     html[data-gc-cover="lounge"] {--gc-cover-ratio:2.08;}
     html[data-gc-cover].gc-channel-art #channel-header .channel-header__title::before {
-        width:auto; aspect-ratio:var(--gc-cover-ratio, 3); background-size:auto 100%;
+        width:auto; aspect-ratio:var(--gc-cover-ratio, 3); background-size:auto 100%; vertical-align:middle;
     }
 }
 
@@ -68,4 +68,34 @@
     #gc-workspace .gc-covers [aria-pressed=true] {outline:2px solid Highlight; outline-offset:-3px;}
     #gc-workspace .gc-covers button:focus-visible {outline-color:Highlight;}
     #gc-workspace .gc-cover-choice[aria-pressed=true]::after {border:1px solid CanvasText; background:Canvas;}
+}
+
+/* Mattermost's file controls otherwise override the browser's hidden rule. */
+#gc-workspace .gc-covers input[type=file][hidden] { display:none !important; }
+@media screen and (min-width:320px) and (max-width:768px) and (forced-colors:none) {
+    html[data-gc-cover]:not([data-gc-cover=default]).gc-channel-art #navbar .navbar-brand:has(#channelHeaderTitle) {
+        min-width:0; flex:1 1 auto; align-items:center;
+    }
+    html[data-gc-cover]:not([data-gc-cover=default]).gc-channel-art #navbar .navbar-brand:has(#channelHeaderTitle)::before {
+        content:""; flex:none; pointer-events:none; height:clamp(19px, calc(10vw - 13px), 25px);
+        aspect-ratio:var(--gc-cover-ratio,3); margin-inline-end:5px;
+        background:var(--gc-room-cover) center / auto 100% no-repeat;
+    }
+    html[data-gc-cover]:not([data-gc-cover=default]).gc-channel-art #navbar #channelHeaderDropdownButton {
+        min-width:0; display:flex; align-items:center; text-align:start;
+    }
+    html[data-gc-cover]:not([data-gc-cover=default]).gc-channel-art #navbar #channelHeaderTitle {
+        display:-webkit-box; white-space:normal; line-height:1.18; max-height:2.36em;
+        overflow-wrap:anywhere; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+    }
+}
+@media screen and (max-width:374px) and (forced-colors:none) {
+    html[data-gc-cover].gc-channel-art #navbar .navbar-header .navbar-toggle.navbar-right__icon {
+        margin-inline-end:3px;
+    }
+    html[data-gc-cover].gc-channel-art #navbar .navbar-header > .navbar-toggle:first-child {
+        flex-basis:44px; padding-inline:6px;
+    }
+    html[data-gc-cover].gc-channel-art #navbar #channelHeaderTitle {font-size:clamp(13px,4vw,14px);}
+    html[data-gc-cover="welcome"] {--gc-cover-ratio:2.72;}
 }
