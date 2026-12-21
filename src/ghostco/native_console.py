@@ -1,0 +1,132 @@
+"""Foreground, opt-in operator console for the verified upstream checkout."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+
+def _address(path):
+    """Never send a key to an address other than the upstream loopback listener."""
+    if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
+        raise ValueError("invalid local address")
+    if not path.exists():
+        return None
+    if not path.is_file() or path.stat().st_size > 64 * 1024:
+        raise ValueError("invalid address file")
+    row = json.loads(path.read_bytes())
+    if not isinstance(row, dict):
+        raise TypeError("invalid host")
+    match = re.fullmatch(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})", str(row.get("url")))
+    if (
+        not match
+        or int(match[1]) > 65535
+        or type(row.get("pid")) is not int
+        or row["pid"] < 1
+        or not isinstance(row.get("token"), str)
+        or not re.fullmatch("[a-zA-Z0-9_-]{1,256}", row["token"])
+    ):
+        raise ValueError("invalid local host")
+    return row
+
+
+def _catalog(onboarding, models):
+    """Browsing ACP choices must not prepare clients, spawn adapters or trigger sign-in."""
+    original = onboarding.offered
+
+    def local(directory, provider, model=None, *args, **kwargs):
+        if not onboarding.providers.is_agent(provider):
+            return original(directory, provider, model, *args, **kwargs)
+        path = Path(directory) / "models.json"
+        rows = models._read(path) if path.is_file() else []
+        choices = {}
+        for row in rows:
+            ident = row.get("model")
+            if row.get("provider") != provider or not ident or row.get("enabled") is False:
+                continue
+            item = {"id": ident, "name": row.get("name") or ident}
+            if row.get("efforts"):
+                item["efforts"] = list(row["efforts"])
+            choices[ident] = item
+        return {
+            "models": list(choices.values()),
+            "current": None,
+            "efforts": choices.get(model, {}).get("efforts", []),
+        }
+
+    return local
+
+
+def _serve(serve, running, idle):
+    if running is not None:
+        raise ValueError("host already running")
+    if not 10 <= idle <= 86400:
+        raise ValueError("invalid idle timeout")
+    return serve(port=0, idle=idle)
+
+
+def main(action, idle=7200):
+    from harness import model_list, onboarding
+    from harness.host import Host, address_file
+    from harness.host.server import serve
+
+    here = Path.cwd()
+    if not (
+        sys.flags.isolated
+        and sys.flags.no_site
+        and sys.dont_write_bytecode
+        and here == Path(os.environ["HOME"])
+        and here / "harness" == Path(os.environ["HARNESS_DATA"])
+        and here / "packages" == Path(os.environ["HARNESS_HOME"])
+        and address_file().resolve() == here / "harness" / "host" / "host.json"
+    ):
+        raise ValueError("dedicated home required")
+    row = _address(address_file())
+    running = None
+    if row:
+        host = Host(row["url"], row["token"], pid=row["pid"])
+        host.timeout = 4
+        try:
+            state = host.info()
+        except OSError:
+            state = None
+        if state is not None:
+            if state.get("pid") != row["pid"] or state.get("url") != row["url"]:
+                raise ValueError("host changed")
+            running = host
+    if action == "status":
+        if running is None:
+            print("stopped")
+        else:
+            print(
+                json.dumps(
+                    {"pid": row["pid"], "idle_limit": state["idle_limit"], "open": state["open"]}
+                )
+            )
+        return 0
+    if action == "serve":
+        onboarding.offered = _catalog(onboarding, model_list)
+        return _serve(serve, running, idle)
+    if not running:
+        raise ValueError("not running")
+    if action == "open":
+        import webbrowser
+
+        if not webbrowser.open(running.page(), new=0):
+            raise ValueError("browser unavailable")
+    elif action == "stop":
+        running.stop(force=False)
+    else:
+        raise ValueError("invalid action")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main(sys.argv[1], int(sys.argv[2])))
+    except (OSError, ValueError, TypeError, RuntimeError, KeyError):
+        print("管理画面の起動状態、使用中の会話、専用ホームを確認してください。", file=sys.stderr)
+        raise SystemExit(1) from None

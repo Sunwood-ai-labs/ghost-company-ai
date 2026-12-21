@@ -23,6 +23,12 @@ CASES = (
     "correction",
     "due",
     "social",
+    "controls",
+    "tree",
+    "reflection",
+    "chats",
+    "skills",
+    "persona",
 )
 
 

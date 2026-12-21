@@ -254,6 +254,13 @@ def main(argv: list[str]) -> int:
     setup.add_argument("--archive", type=Path, help="固定コミットのtar.gz")
     setup.add_argument("--wheels", type=Path, help="固定した7個のwheelがあるフォルダ")
     commands.add_parser("check", help="インストールもホスト起動も行わず、保存済みの版を検証")
+    console = commands.add_parser(
+        "console", help="運用者専用の純正画面をローカルで使う", allow_abbrev=False
+    )
+    console.add_argument("mode", choices=("serve", "status", "open", "stop"))
+    console.add_argument(
+        "--idle-seconds", type=int, default=7200, help="操作がないときの終了秒数（10〜86400）"
+    )
     run = commands.add_parser("run", help="純正CLIを実行。例  ghostco native run ghost list")
     run.add_argument("args", nargs=argparse.REMAINDER)
     python = commands.add_parser("script", help="信頼する運用者の Python ファイルを純正SDKで実行")
@@ -268,8 +275,20 @@ def main(argv: list[str]) -> int:
         if args.action in ("install", "check"):
             print(INFO)
             return 0
-        folder = home / "native" / "operator"
+        folder = _path(home / "native" / "operator")
+        if (
+            args.action == "console"
+            and args.mode != "serve"
+            and not _path(folder / "harness" / "host" / "host.json").is_file()
+        ):
+            if args.mode == "status":
+                print("stopped")
+                return 0
+            raise ValueError("管理画面を起動していません。")
         env = environment(folder)
+        if args.action == "console":
+            args.file = Path(__file__).with_name("native_console.py")
+            args.args = [args.mode, str(args.idle_seconds)]
         words = args.args
         if words[:1] == ["--"]:
             words = words[1:]
