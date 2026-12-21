@@ -49,6 +49,20 @@ def _digest(*values: str) -> bytes:
     return hashlib.sha256(json.dumps(values, ensure_ascii=False).encode()).digest()
 
 
+@dataclass(frozen=True)
+class PendingQuestion:
+    job: Job
+    source: bytes
+    question: bytes
+    edited: bool
+
+    def from_post(self, scope: Scope, post_id: str) -> bool:
+        return self.source == _digest(scope.site, scope.owner, post_id)
+
+    def matches(self, scope: Scope, post_id: str, text: str) -> bool:
+        return self.from_post(scope, post_id) and self.question == _digest(self.job.job_id, text)
+
+
 def _thread(scope: Scope) -> bytes:
     return _digest(scope.site, scope.owner, scope.channel, scope.root)
 
@@ -66,6 +80,10 @@ CREATE TABLE IF NOT EXISTS native_threads (
     thread BLOB PRIMARY KEY, role TEXT NOT NULL, route TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS native_jobs (job_id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS native_pending (
+    job_id TEXT PRIMARY KEY, source BLOB NOT NULL, question BLOB NOT NULL,
+    position INTEGER NOT NULL, edited INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS model_calls (
     job_id TEXT NOT NULL, seq INTEGER NOT NULL, role TEXT NOT NULL, model TEXT NOT NULL,
     outcome TEXT NOT NULL DEFAULT 'unknown', input_tokens INTEGER, output_tokens INTEGER,
@@ -214,7 +232,14 @@ class Ledger:
         return Ledger._job(db, job_id)
 
     def receive_native(
-        self, scope: Scope, post_id: str, role: str, route: str, *, root: bool
+        self,
+        scope: Scope,
+        post_id: str,
+        role: str,
+        route: str,
+        *,
+        root: bool,
+        waiting: str | None = None,
     ) -> Job | None:
         """Malformed requests raise ValueError. Conflicts consume the post and raise Busy."""
         if (
@@ -225,6 +250,10 @@ class Ledger:
             or not post_id
             or not scope.root
             or root is not (post_id == scope.root)
+            or (
+                waiting is not None
+                and (root or not isinstance(waiting, str) or not 0 < len(waiting) <= 4000)
+            )
         ):
             raise ValueError("純正Botの受信条件が不正です。")
         key = _digest(scope.site, scope.owner, post_id)
@@ -250,6 +279,12 @@ class Ledger:
             if allowed:
                 job = self._enqueue(db, now, key, thread, None)
                 db.execute("INSERT INTO native_jobs(job_id) VALUES(?)", (job.job_id,))
+                if waiting is not None:
+                    db.execute(
+                        """INSERT INTO native_pending(job_id,source,question,position)
+                           SELECT ?,?,?,COALESCE(MAX(position),0)+1 FROM native_pending""",
+                        (job.job_id, key, _digest(job.job_id, waiting)),
+                    )
                 return job
         raise Busy("純正Botのスレッド登録が一致しません。")
 
@@ -274,6 +309,8 @@ class Ledger:
 
     @staticmethod
     def _set(db: sqlite3.Connection, now: float, job_id: str, state: str) -> None:
+        # A started or cancelled question can never be reconstructed for another send.
+        db.execute("DELETE FROM native_pending WHERE job_id=?", (job_id,))
         db.execute(
             """UPDATE jobs SET state=?,updated=?,event=event+1 WHERE job_id=?""",
             (state, now, job_id),
@@ -284,10 +321,63 @@ class Ledger:
             (now, state, job_id),
         )
 
+    def pending_native(self, scope: Scope) -> list[PendingQuestion]:
+        """Pending DM receipts contain neither post IDs nor question bodies."""
+        with self._tx() as (db, _):
+            rows = db.execute(
+                """SELECT p.job_id,p.source,p.question,p.edited FROM native_pending p
+                   JOIN jobs j ON p.job_id=j.job_id JOIN native_jobs n ON n.job_id=j.job_id
+                   WHERE j.thread=? AND j.state='RECEIVED' AND j.calls=0
+                   ORDER BY p.position""",
+                (_thread(scope),),
+            )
+            return [
+                PendingQuestion(self._job(db, row[0]), row[1], row[2], bool(row[3])) for row in rows
+            ]
+
+    def modify_native(self, scope: Scope, job_id: str, post_id: str = "", text: str = "") -> bool:
+        """Replace a question with an owner's edit, or move it to the front."""
+        thread = _thread(scope)
+        with self._tx() as (db, _):
+            if not db.execute(
+                """SELECT 1 FROM native_pending p JOIN jobs j USING(job_id)
+                   WHERE p.job_id=? AND j.thread=? AND j.state='RECEIVED' AND j.calls=0""",
+                (job_id, thread),
+            ).fetchone():
+                return False
+            if post_id or text:
+                source = _digest(scope.site, scope.owner, post_id)
+                if (
+                    not post_id
+                    or not text
+                    or not db.execute(
+                        "SELECT 1 FROM posts WHERE key=? AND job_id IS NULL", (source,)
+                    ).fetchone()
+                ):
+                    return False
+                db.execute(
+                    "UPDATE native_pending SET source=?,question=?,edited=1 WHERE job_id=?",
+                    (source, _digest(job_id, text), job_id),
+                )
+            else:
+                db.execute(
+                    """UPDATE native_pending SET position=(
+                       SELECT MIN(position)-1 FROM native_pending) WHERE job_id=?""",
+                    (job_id,),
+                )
+            return True
+
     def recover(self) -> None:
         with self._tx() as (db, now):
+            db.execute(
+                """DELETE FROM native_pending WHERE job_id NOT IN (
+                     SELECT job_id FROM jobs JOIN native_jobs USING(job_id)
+                     WHERE state='RECEIVED' AND calls=0)"""
+            )
             rows = db.execute(
-                "SELECT job_id,state FROM jobs WHERE state IN (?,?,?,?)", _ACTIVE
+                """SELECT job_id,state FROM jobs WHERE state IN (?,?,?,?)
+                   AND job_id NOT IN (SELECT job_id FROM native_pending)""",
+                _ACTIVE,
             ).fetchall()
             for row in rows:
                 state = "UNKNOWN" if row["state"] == "RUNNING" else "CANCELLED"

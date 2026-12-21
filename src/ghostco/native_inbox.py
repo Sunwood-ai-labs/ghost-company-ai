@@ -44,8 +44,38 @@ class Line:
     task: asyncio.Task | None = None
 
 
+async def _recovered_question(run):
+    source = run.waiting_source
+    router, scope = run.router, run.scope
+    try:
+        route = native_relay.fingerprint(router, run.role, run.routes)
+        if router.ledger.native_binding(scope) != (run.role, route):
+            raise ValueError
+        post = await router.transport.waiting_post(
+            scope.channel, scope.root, lambda key: source.from_post(scope, key)
+        )
+        text = post.text.strip()
+        if source.edited:
+            args = text.split(maxsplit=3)
+            if (
+                len(args) != 4
+                or args[:2] != ["!ghost", "edit"]
+                or (args[2].upper() != native_waiting.reference(run))
+            ):
+                raise ValueError
+            text = args[3].strip()
+        if _question(text) and source.matches(scope, post.post_id, text):
+            return text
+    except (RuntimeError, ValueError):
+        pass
+    raise ModelError("再起動前の質問か担当の接続先を確認できません。モデルには送っていません。")
+
+
 async def answer(run, text):
     from .router import _concise_answer, _reply_instructions
+
+    if getattr(run, "waiting_source", None) is not None:
+        text = await _recovered_question(run)
 
     async def reply(messages):
         if isinstance(run.router.transport, Mattermost):
@@ -85,11 +115,14 @@ class Inbox:
         line.waiting.clear()
         return count
 
-    async def _stop(self, scope):
+    async def _stop(self, scope, *, closing=False):
         line = self.lines.pop(scope, None)
         if line is None:
             return 0
-        count = self._discard_waiting(line)
+        if closing and isinstance(self.router.transport, Mattermost):
+            count = 0
+        else:
+            count = self._discard_waiting(line)
         if line.current:
             line.current.stopping = True
             if self.router.ledger.stop(line.current.job_id).state == "CANCELLED":
@@ -100,7 +133,19 @@ class Inbox:
         return count
 
     async def close(self):
-        await asyncio.gather(*(self._stop(s) for s in tuple(self.lines)))
+        await asyncio.gather(*(self._stop(s, closing=True) for s in tuple(self.lines)))
+
+    def _restore(self, scope, role, posts):
+        from .router import Run
+
+        # No message bodies are read and no model work starts just because a DM opened.
+        line = Line(paused=True)
+        for record in posts:
+            run = Run(self.router, scope, record.job)
+            run.role = role
+            run.waiting_source = record
+            line.waiting.append((run, ""))
+        self.lines[scope] = line
 
     def _advance(self, scope, line, *, one=False):
         from .router import Conversation
@@ -125,7 +170,7 @@ class Inbox:
 
         line.task = run.task = asyncio.create_task(process())
 
-    def _change(self, scope, line, text):
+    def _change(self, scope, line, text, post_id):
         fields = text.split(maxsplit=3)
         verb = fields[1]
         if len(fields) != (4 if verb == "edit" else 3):
@@ -146,6 +191,17 @@ class Inbox:
             updated = fields[3].strip()
             if not _question(updated):
                 return native_waiting.INVALID
+            if isinstance(
+                self.router.transport, Mattermost
+            ) and not self.router.ledger.modify_native(scope, run.job_id, post_id, updated):
+                return native_waiting.MISSING
+            if getattr(run, "waiting_source", None) is not None:
+                # An edit after restart must still be tied to the original model route.
+                current = self.router.ledger.pending_native(scope)
+                source = next((r for r in current if r.job.job_id == run.job_id), None)
+                if source is None:
+                    return native_waiting.MISSING
+                run.waiting_source = source
             line.waiting[index] = (run, updated)
         elif verb == "remove":
             self.router.ledger.stop(run.job_id)
@@ -153,6 +209,10 @@ class Inbox:
         else:
             if verb == "send" and (not line.paused or line.task):
                 return native_waiting.NOT_READY
+            if isinstance(
+                self.router.transport, Mattermost
+            ) and not self.router.ledger.modify_native(scope, run.job_id):
+                return native_waiting.MISSING
             del line.waiting[index]
             line.waiting.appendleft((run, question))
             if verb == "send":
@@ -176,15 +236,13 @@ class Inbox:
                     return "4件の会話が進行中です。保留中の会話を再開するか停止してください。"
                 line = self.lines[scope] = Line()
             line.paused = True
-            return (
-                "次の相談から保留します。再開は `!ghost resume`、すべて停止するには `!stop` です。"
-            )
+            return native_waiting.PAUSED
         if not line:
             return "この会話に進行中の相談や順番待ちはありません。"
         if text == "!ghost resume":
             line.paused = False
             self._advance(scope, line)
-            return "この会話の保留を解除しました。"
+            return native_waiting.RESUMED
         if text == "!ghost clear":
             count = self._discard_waiting(line)
             return f"順番待ちの{count}件を取り消しました。"
@@ -205,6 +263,27 @@ class Inbox:
             if db.import_posts(scope.site, scope.owner, [post.post_id]):
                 await self.router.reply(scope, message)
             return True
+
+        if binding and scope not in self.lines and isinstance(self.router.transport, Mattermost):
+            waiting = db.pending_native(scope)
+            if waiting:
+                if len(self.lines) >= MAX_THREADS:
+                    if text in {"!stop", "!ghost clear"}:
+                        if db.import_posts(scope.site, scope.owner, [post.post_id]):
+                            for record in waiting:
+                                db.stop(record.job.job_id)
+                            await self.router.reply(
+                                scope, f"順番待ちの{len(waiting)}件を取り消しました。"
+                            )
+                        return True
+                    return await notice(
+                        "4件の会話が進行中です。完了後に順番待ちを確認してください。"
+                    )
+                self._restore(scope, binding[0], waiting)
+                if text not in CONTROL and not (
+                    explicit and len(tokens) >= 2 and tokens[1] in native_waiting.ACTIONS
+                ):
+                    return await notice(native_waiting.RESTARTED)
 
         if binding and explicit and len(tokens) >= 2 and tokens[1] in native_notes.COMMANDS:
             if not db.import_posts(scope.site, scope.owner, [post.post_id]):
@@ -234,7 +313,7 @@ class Inbox:
             return True
         if binding and explicit and len(tokens) >= 2 and tokens[1] in native_waiting.ACTIONS:
             if db.import_posts(scope.site, scope.owner, [post.post_id]):
-                result = self._change(scope, self.lines.get(scope), text)
+                result = self._change(scope, self.lines.get(scope), text, post.post_id)
                 await self.router.reply(scope, result)
             return True
         if binding and text in CONTROL:
@@ -270,7 +349,15 @@ class Inbox:
         routes = self.router.harnesses.snapshot() if self.router.harnesses else None
         try:
             route = native_relay.fingerprint(self.router, role, routes)
-            job = db.receive_native(scope, post.post_id, role, route, root=post.is_root)
+            queued = line and (line.paused or line.task is not None)
+            job = db.receive_native(
+                scope,
+                post.post_id,
+                role,
+                route,
+                root=post.is_root,
+                waiting=text if queued and isinstance(self.router.transport, Mattermost) else None,
+            )
         except Busy:
             await self.router.reply(
                 scope,

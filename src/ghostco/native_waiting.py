@@ -6,6 +6,21 @@ from .briefs import Brief
 
 ACTIONS = {"first", "edit", "remove", "send"}
 REF = re.compile(r"Q-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}")
+PAUSED = Brief(
+    "**この会話を保留しました**\n回答中の相談は続きます。順番待ちは `!ghost queue`、再開は `!ghost resume`、すべて停止するには `!stop` です。",
+    "**This thread is paused**\nThe current answer will finish. Use `!ghost queue` to view waiting requests, `!ghost resume` to continue or `!stop` to cancel all.",
+    "saved",
+)
+RESUMED = Brief(
+    "**この会話の保留を解除しました**\n順番待ちは `!ghost queue` で確認できます。",
+    "**This thread has resumed**\nUse `!ghost queue` to check waiting requests.",
+    "saved",
+)
+RESTARTED = Brief(
+    "**再起動前の質問を保留しています**\nこの投稿は受け付けていません。待っている質問は `!ghost queue` で確認できます。再開は `!ghost resume`、全件の取消は `!ghost clear` です。",
+    "**Previous requests are paused**\nThis message was not queued. Check `!ghost queue` and use `!ghost resume` to continue or `!ghost clear` to cancel them.",
+    "warning",
+)
 MISSING = Brief(
     "**順番待ちの相談が見つかりません**\nこの会話の `!ghost queue` で現在の番号を確認してください。",
     "**Request not found**\nUse `!ghost queue` to check the current references in this thread.",
@@ -50,6 +65,9 @@ def listing(line):
     paused = line and line.paused
     ja = f"**{'保留中' if paused else '受付中'}**\n回答中 {active}件、順番待ち {len(refs)}件。"
     en = f"**{'Paused' if paused else 'Accepting requests'}**\nAnswering {active} · Waiting {len(refs)}"
+    if line and any(getattr(run, "waiting_source", None) for run, _ in line.waiting):
+        ja += "\n再起動前の質問は、再開時に元の投稿を確認します。受付から15分で失効します。"
+        en += "\nEarlier requests will be checked against the original posts. They expire 15 minutes after receipt."
     if refs:
         sequence = "\n\n" + "\n".join(f"- `{ref}`" for ref in refs) + "\n\n"
         ref = refs[0]

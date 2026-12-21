@@ -30,7 +30,7 @@ from tools.lab_touch import phone
 ORDER = "展示会の申込書には来場者12人、スタッフ2人と記載があります。来場者だけに1台ずつ貸します。必要台数を半角の数字だけで一語で答えて。"
 STOCK = "倉庫の検品記録です。検品合格8台、破損1台、15時に4台入荷予定。今すぐ貸せる合格台数を半角の数字だけで一語で答えて。"
 RULE = "必要台数から検品に合格した台数を引く。入荷予定は含めない。"
-ROLES = ["research", "dev", "qa", "single", "single", "single"]
+ROLES = ["research", "dev", "qa", "single", "single", "single", "research"]
 
 
 def quantity(text):
@@ -66,6 +66,7 @@ def verify_state(home):
         ).fetchall()
         require(jobs == [("DONE", 1, "")] * len(ROLES))
         require(db.execute("SELECT count(*) FROM native_threads").fetchone() == (4,))
+        require(db.execute("SELECT count(*) FROM native_pending").fetchone() == (0,))
         require(db.execute("SELECT count(*) FROM approvals").fetchone() == (0,))
         calls = db.execute(
             "SELECT role,model,outcome,input_tokens,output_tokens FROM model_calls ORDER BY rowid"
@@ -158,6 +159,62 @@ async def capture(mm, root, post, key, name):
         await ui.capture("ghost-" + name)
 
 
+async def hold_for_restart(mm, task, thread):
+    _, pause = await exchange(mm, task, "!ghost pause", thread, control=True)
+    require("保留しました" in pause["message"])
+    _, queued = await exchange(
+        mm, task, "古い注文は11台です。半角の数字だけで答えて。", thread, control=True
+    )
+    (ref,) = re.findall(r"Q-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}", queued["message"])
+    request = (
+        f"!ghost edit {ref} 訂正した注文は17台です。訂正後の台数を半角の数字だけで一語で答えて。"
+    )
+    _, changed = await exchange(mm, task, request, thread, control=True)
+    require(ref in changed["message"] and "差し替えました" in changed["message"])
+    return ref
+
+
+async def resume_after_restart(mm, task, thread, ref):
+    _, queue = await exchange(mm, task, "!ghost queue", thread, control=True)
+    text = queue["message"]
+    require(ref in text and "再起動前" in text and "保留中" in text and "順番待ち 1件" in text)
+    require("11台" not in text and "17台" not in text)
+    before = {item["id"] for item in await mm.posts()}
+    msg = await mm.post("!ghost resume", root=thread)
+    require(msg["user_id"] == mm.owner and msg["root_id"] == thread)
+
+    async def both():
+        require(not task.done())
+        rows = [
+            item
+            for item in await mm.posts()
+            if item["user_id"] == mm.bot and item["id"] not in before
+        ]
+        require(len(rows) <= 2)
+        if len(rows) != 2:
+            return None
+        require(
+            all(
+                row["channel_id"] == mm.dm
+                and row["root_id"] == thread
+                and not row.get("file_ids")
+                and not row["edit_at"]
+                and not row["delete_at"]
+                for row in rows
+            )
+        )
+        (notice,) = [row for row in rows if row["props"].get("ghostco_brief") == "saved"]
+        require(
+            notice["props"]["ghostco_reader"] == mm.owner and "解除しました" in notice["message"]
+        )
+        (answer,) = [row for row in rows if row != notice]
+        require(quantity(answer["message"]) == 17)
+        return True
+
+    await until(both, 108)
+    print("PASS paused request persisted and only the owner's edited order was sent", flush=True)
+
+
 async def exercise(mm, home, work):
     async with receiver(mm, home, work) as task:
         research, order = await exchange(mm, task, "!ghost research " + ORDER)
@@ -192,6 +249,9 @@ async def exercise(mm, home, work):
         require("メモを削除しました" in forgot["message"])
         _, missing = await exchange(mm, task, "!ghost recall 検品", main, control=True)
         require("メモが見つかりません" in missing["message"] and RULE not in missing["message"])
+        ref = await hold_for_restart(mm, task, research)
+    async with receiver(mm, home, work) as task:
+        await resume_after_restart(mm, task, research, ref)
     verify_state(home)
 
 
