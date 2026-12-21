@@ -10,6 +10,16 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
+## v0.6.0 の案件追跡（進行中）
+
+[GitHub・Gitea 連携 #85](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/85) を [v0.6.0 のマイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/19) に追加しました。仕様書や配布資料は引き続き共有ストレージに置き、開発の経緯は案件ごとの Issue と PR から追えるようにします。
+
+- 運用 PC で接続先を登録し、リンとの本人 DM で案件のスレッドに Issue、PR、または両方を紐づけます。
+- 同じスレッドで `!repo` を送ると、紐づけた時点と現在のコミットを見比べて、どの版に対する検査かを確認できます。検査なし、取得失敗、実行中を合格と区別します。
+- こもれび工房の非公開 Gitea と公開 GitHub の両方で、版の更新・スレッドの分離・再起動後の保持を検証します。リポジトリへの書き込みや承認は行いません。
+
+[設定と操作手順](repositories.ja.md) · [タスクと受入条件](tasks.md)
+
 ## v0.5.1 の担当別の相談
 
 [本人の DM での並列相談 #83](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/83) では、調査が不足している情報と確認先、開発が具体的な作業とその影響、検査が試験と合格条件を考えます。[相談の使い方](delegation.md)と[マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/18)から確認できます。
