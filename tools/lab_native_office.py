@@ -252,6 +252,10 @@ async def exercise(mm, home, work):
         ref = await hold_for_restart(mm, task, research)
     async with receiver(mm, home, work) as task:
         await resume_after_restart(mm, task, research, ref)
+        _, info = await exchange(mm, task, "!ghost info", dev, control=True)
+        require("開発" in info["message"] and f"`{MODEL}`" in info["message"])
+        require("成功" in info["message"] and "未報告" not in info["message"])
+        require(STOCK not in info["message"] and RULE not in info["message"])
     verify_state(home)
 
 

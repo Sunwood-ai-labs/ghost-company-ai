@@ -81,6 +81,68 @@ class NativeInboxTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait_for(entered.wait(), 3)
         return first, release
 
+    async def test_info_uses_the_thread_call_even_after_configuration_changes(self):
+        name = "opencode-local/glm-4.7-flash:q4_K_M"
+        self.model.config = ModelConfig("http://localhost:1234/v1", name)
+        from ghostco.usage import capture_tokens
+
+        async def report(*args, **kwargs):
+            capture_tokens({"prompt_tokens": 119, "completion_tokens": 17})
+            return Proposal("15台")
+
+        self.model.propose.side_effect = report
+        await self.send("root", "!ghost dev 台数は")
+        await self.finish()
+        self.model.config = ModelConfig("http://localhost:1234/v1", "other")
+        await self.send("other", "!ghost qa 別の相談", "other")
+        await self.finish("other")
+        await self.send("history", "!ghost info")
+        self.assertIn("開発", self.last())
+        self.assertIn(f"`{name}`", self.last())
+        self.assertIn("入力 119", self.last())
+        self.assertIn("出力 17", self.last())
+        self.assertIn("成功", self.last())
+        for hidden in ("localhost", "other", "台数は", "15台"):
+            self.assertNotIn(hidden, self.last())
+        calls = self.dm.send.await_count
+        await self.send("history", "!ghost info")
+        self.assertEqual(self.dm.send.await_count, calls)
+        await self.send("mismatch", "!ghost info", "fresh")
+        self.assertNotIn(name, self.last())
+        self.assertEqual(self.model.propose.await_count, 2)
+
+    def test_info_is_bilingual_and_never_prints_credentials_or_guesses_counts(self):
+        from ghostco.briefs import native_receipt
+
+        empty = native_receipt("ミオ", "qa", None)
+        self.assertIn("no model call", empty.en)
+        self.assertIn("ありません", empty.ja)
+        for hidden in ("https://example.invalid", "sk-testonly", "github_pat_example", "@mention"):
+            call = {"model": hidden, "outcome": "failed", "input_tokens": 0, "output_tokens": None}
+            receipt = native_receipt("ミオ", "qa", call)
+            self.assertIn("Mio (QA)", receipt.en)
+            self.assertIn("入力 0", receipt.ja)
+            self.assertIn("Output unreported", receipt.en)
+            self.assertNotIn(hidden, receipt.ja + receipt.en)
+            self.assertIn("Failed", receipt.en)
+
+    async def test_info_shows_pending_and_hides_unsafe_names(self):
+        self.model.config = ModelConfig("http://localhost:1234/v1", "www.example.com")
+        _, release = await self.hold_first()
+        try:
+            await self.send("info", "!ghost info")
+            self.assertIn("未確定", self.last())
+            self.assertNotIn("example", self.last())
+            self.assertNotIn("成功", self.last())
+        finally:
+            release.set()
+            await self.finish()
+        await self.send("retry", "!ghost info")
+        self.assertIn("成功", self.last())
+        self.assertIn("未報告", self.last())
+        self.assertNotIn("example", self.last())
+        self.assertEqual(self.model.propose.await_count, 1)
+
     async def test_followup_keeps_role_and_duplicate_posts_do_not_replay(self):
         await self.send("root", "!ghost single 質問")
         await self.send("root", "!ghost single 質問")

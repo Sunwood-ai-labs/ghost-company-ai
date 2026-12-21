@@ -208,6 +208,18 @@ class Ledger:
         ).fetchone()
         return (row[0], row[1]) if row else None
 
+    def latest_native_call(self, scope: Scope) -> sqlite3.Row | None:
+        """A queued or canceled-before-dispatch request has no call of its own."""
+        with self._tx() as (db, _):
+            return db.execute(
+                """SELECT c.model, c.outcome, c.input_tokens, c.output_tokens
+                   FROM jobs j JOIN native_jobs n USING(job_id)
+                   JOIN native_threads t ON t.thread=j.thread
+                   JOIN model_calls c ON c.job_id=j.job_id AND c.role=t.role
+                   WHERE j.thread=? ORDER BY c.rowid DESC LIMIT 1""",
+                (_thread(scope),),
+            ).fetchone()
+
     def native_binding(self, scope: Scope) -> tuple[str, str] | None:
         with self._tx() as (db, _):
             return self._binding(db, _thread(scope))

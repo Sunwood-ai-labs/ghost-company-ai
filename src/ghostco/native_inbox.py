@@ -17,12 +17,12 @@ GUIDE = briefs.Brief(
     "**純正 Ghost Bot と相談**\n"
     "受付のDMで新しい投稿を作り、`!ghost single` の後に質問を書きます。続きは同じ返信欄へ。\n\n"
     "- 受付 `single`　調査 `research`　開発 `dev`　検査 `qa`\n"
-    "- この会話のメモ `!ghost notes`　順番待ち `!ghost queue`　停止 `!stop`\n\n"
+    "- 担当と呼び出し記録 `!ghost info`　メモ `!ghost notes`　順番待ち `!ghost queue`　停止 `!stop`\n\n"
     "運用PCに会話を保存し、直近の履歴と質問を担当のモデルに渡します。コードの実行や外部操作はできません。",
     "**Chat with Ghost Bot**\n"
     "Start a new DM post to the coordinator with `!ghost single` followed by your question. Reply in that thread to continue.\n\n"
     "- Coordinator `single` · Research `research` · Development `dev` · Testing `qa`\n"
-    "- Notes `!ghost notes` · Waiting requests `!ghost queue` · Stop `!stop`\n\n"
+    "- Last model call `!ghost info` · Notes `!ghost notes` · Waiting requests `!ghost queue` · Stop `!stop`\n\n"
     "Chats stay on the host. Your question and recent turns go to the assigned model. This chat cannot run code or perform external actions.",
     "help",
 )
@@ -263,6 +263,11 @@ class Inbox:
             if db.import_posts(scope.site, scope.owner, [post.post_id]):
                 await self.router.reply(scope, message)
             return True
+
+        if binding and text == "!ghost info":
+            role = binding[0]
+            name = self.router.names.name(ROLES[role])
+            return await notice(briefs.native_receipt(name, role, db.latest_native_call(scope)))
 
         if binding and scope not in self.lines and isinstance(self.router.transport, Mattermost):
             waiting = db.pending_native(scope)

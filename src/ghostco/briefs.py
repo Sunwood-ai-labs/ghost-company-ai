@@ -77,6 +77,46 @@ def _identifier(value, english):
     return f"`{value}`" if value else ("ID hidden" if english else "ID非表示")
 
 
+def native_receipt(name, role, call):
+    """Describe the last reservation in this conversation, never current settings."""
+    ja, en = {
+        "single": ("受付", "Coordinator"),
+        "research": ("調査", "Research"),
+        "dev": ("開発", "Development"),
+        "qa": ("検査", "QA"),
+    }[role]
+    head_ja = f"**{name}（{ja}）の直近のモデル呼び出し**\n"
+    head_en = f"**Last model call for {display(name, 'en')} ({en})**\n"
+    if call is None:
+        return Brief(
+            head_ja + "この会話には呼び出し記録がありません。",
+            head_en + "There is no model call on record in this thread.",
+            "help",
+        )
+    status_ja, status_en = {
+        "success": ("成功", "Succeeded"),
+        "failed": ("失敗", "Failed"),
+        "cancelled": ("取消", "Canceled"),
+    }.get(call["outcome"], ("結果は未確定です", "Outcome not confirmed"))
+    model = model_id(call["model"])
+    if model == "unknown" or re.search(r"(?i)^(sk-|gh[pousr]_|github_pat_|xox[a-z]-)", model):
+        model = ""
+    prompt, completion = call["input_tokens"], call["output_tokens"]
+
+    def tokens(value, fallback):
+        return str(value) if type(value) is int and value >= 0 else fallback
+
+    return Brief(
+        head_ja
+        + f"- 呼び出し結果　{status_ja}\n- 指定モデル　{_identifier(model, False)}\n"
+        + f"- トークン数　入力 {tokens(prompt, '未報告')}／出力 {tokens(completion, '未報告')}",
+        head_en
+        + f"- Result　{status_en}\n- Requested model　{_identifier(model, True)}\n"
+        + f"- Tokens　Input {tokens(prompt, 'unreported')} · Output {tokens(completion, 'unreported')}",
+        "help",
+    )
+
+
 def models_help(problem):
     title_ja, title_en = {
         "role": ("担当を確認してください", "Unknown role"),
