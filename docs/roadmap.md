@@ -10,6 +10,17 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
+## v0.6.0 の案件追跡
+
+[GitHub・Gitea 連携 #85](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/85) を [v0.6.0](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/19) に追加しました。仕様書や配布資料を共有ストレージに置いたまま、リンとの本人 DM から案件ごとの Issue・PR と検査結果を確認できます。
+
+- 運用 PC で接続先を登録します。リンに `!repo list` と送り、案件の返信欄で `!repo link hinata issue 1 pr 2` のように登録名と番号を指定します。Issue または PR だけでも使えます。
+- 同じ返信欄で `!repo` と送ると、紐づけ時と現在のコミットを比較できます。検査結果は現在の版について表示し、検査なし、取得失敗、実行中、失敗を合格と区別します。
+- 非公開 Gitea で提出版の変更と再起動後の保持を、別のスレッドで公開 GitHub の Issue とマージ済み PR を確認しました。連携は読み取り専用です。`!repo unlink` でそのスレッドの追跡だけを解除できます。
+- [日本語の書体 #86](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/86) を、リンの返信・会社メニュー・共有資料で揃えました。コマンド例と会話中のコマンドには同じ等幅フォントを使います。
+
+[日英の表示と検証記録](guides/v0.6.0.md) · [接続設定](repositories.ja.md) · [タスクと受入条件](tasks.md)
+
 ## v0.5.1 の担当別の相談
 
 [本人の DM での並列相談 #83](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/83) では、調査が不足している情報と確認先、開発が具体的な作業とその影響、検査が試験と合格条件を考えます。[相談の使い方](delegation.md)と[マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/18)から確認できます。

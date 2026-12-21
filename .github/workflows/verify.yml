@@ -190,6 +190,12 @@ jobs:
         run: GHOSTCO_BROWSER_CHANNEL=chrome python -B -m tools.lab_team
       - if: matrix.suite == 'natural'
         run: python -B -m tools.lab_natural
+      - if: matrix.suite == 'speakers'
+        name: Track both Gitea revisions in a separate owner DM
+        env:
+          GHOSTCO_BROWSER_CHANNEL: chrome
+          GHOSTCO_SCREEN_DIR: ${{ runner.temp }}/office
+        run: timeout -k 10s 480s python -B -m tools.lab_repository
       - if: matrix.suite == 'office' || matrix.suite == 'speakers' || matrix.suite == 'crew'
         name: Check real Mattermost authors, private approvals and rendering
         env:

@@ -11,6 +11,7 @@ from contextlib import AsyncExitStack, contextmanager
 from importlib.metadata import version
 from pathlib import Path
 
+from . import forge_cli, forge_client, forge_config
 from .browser import panel
 from .config import Settings, home_dir, instance_lock, legacy_ids, migrate, restore
 from .harnesses import Registry
@@ -45,7 +46,10 @@ async def serve(
     speaker_tokens: dict[str, str] | None = None,
     names: Names = DEFAULT_NAMES,
 ):
-    with instance_lock(settings.home, settings.workspace):
+    with (
+        instance_lock(settings.home, settings.workspace),
+        forge_client.credentials(forge_config.optional(settings.home).values()) as repository_keys,
+    ):
         if team:
             from .team import Roster, RosterError
             from .workflow import _load_checks
@@ -98,6 +102,7 @@ async def serve(
                 transport,
                 team=team,
                 harnesses=harnesses,
+                repository_keys=repository_keys,
                 office=office,
                 speakers=speakers,
                 names=names,
@@ -136,6 +141,7 @@ def parser():
         "--version", action="version", version="Ghost Company " + version("ghost-company-ai")
     )
     cmd = cli.add_subparsers(dest="command", required=True)
+    forge_cli.configure(cmd)
     cmd.add_parser("ghost", aliases=["agent"], help="専用環境で Ghost Bot を管理")
     demo = cmd.add_parser("demo", help="外部接続なしで承認とファイル作成を試す")
     demo.add_argument("--output", type=Path, help="新規作業フォルダ。省略時は終了後に削除")
@@ -240,6 +246,8 @@ def main():
             from .demo import demo
 
             asyncio.run(demo(args.output))
+        elif args.command == "repo":
+            forge_cli.manage(args, home_dir())
         elif args.command == "harness":
             from .harnesses import manage
 

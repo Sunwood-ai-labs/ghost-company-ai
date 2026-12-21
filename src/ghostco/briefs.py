@@ -3,6 +3,8 @@
 import re
 from dataclasses import dataclass
 
+from .forge_links import Reference
+
 _OPEN = (
     "モデルIDと設定の詳細は下の本人用資料にあります。",
     "Model IDs and setup are in the private file.",
@@ -19,9 +21,19 @@ class Brief:
     en: str
     layout: str
     document: str = ""
+    repository: Reference | None = None
 
     def __post_init__(self):
-        if self.layout not in {"saved", "directory", "help", "warning", "menu"}:
+        if self.layout == "repository":
+            if not isinstance(self.repository, Reference) or self.document:
+                raise ValueError("Invalid repository notice")
+        elif self.repository is not None or self.layout not in {
+            "saved",
+            "directory",
+            "help",
+            "warning",
+            "menu",
+        }:
             raise ValueError("Unknown reply layout")
         for body in (self.ja, self.en):
             if (
@@ -160,12 +172,14 @@ def owner_menu(name):
     return Brief(
         "**本人用メニュー**\n"
         "- `!models`　社員のモデルを選ぶ\n- `!usage`　この案件の利用量と費用\n"
+        "- `!repo`　案件の Issue・PR と検査結果\n"
         "- `!consult 質問`　新しいDM投稿で並列相談\n\n"
         "**設定と権限**\n- `!tools`　連携先と権限\n- `!identity show`　担当と人格\n"
         "- `!memory`　記憶の許可・取消\n- `!skill`　指示の審査と復元\n- `!rule`　予定の判断を試す\n\n"
         f"部屋の案件は{name}との該当DMで管理します。実行には別途承認が必要です。",
         "**Owner tools**\n"
         "- `!models`　Choose employee models\n- `!usage`　Usage and cost for this case\n"
+        "- `!repo`　Issue, PR and checks for this case\n"
         "- `!consult QUESTION`　Ask several roles in a new DM post\n\n"
         "**Settings and permissions**\n- `!tools`　Connections and permissions\n- `!identity show`　Employee identities\n"
         "- `!memory`　Allow or revoke memory\n- `!skill`　Review or restore instructions\n- `!rule`　Try a schedule rule\n\n"
