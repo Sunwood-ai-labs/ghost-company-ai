@@ -31,6 +31,11 @@ CASES = (
     "persona",
     "tasks",
     "triggers",
+    "channels",
+    "terminal",
+    "spending",
+    "recovery",
+    "onboarding",
 )
 
 

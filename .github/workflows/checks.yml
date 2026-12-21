@@ -97,6 +97,7 @@ jobs:
           export GHOSTCO_SCREEN_DIR="$RUNNER_TEMP/disposable-console"
           mkdir -m 700 "$GHOSTCO_SCREEN_DIR"
           python -B -m tools.lab_native all
+          python -B -m tools.lab_native_history
           python -B -m tools.lab_native_turns
           python -B -m tools.lab_native_host
           env -u GHOSTCO_HOME -u GHOSTCO_SCREEN_DIR python -B -m pytest -q tests/test_*native*.py
