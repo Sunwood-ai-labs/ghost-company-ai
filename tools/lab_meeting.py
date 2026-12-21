@@ -47,7 +47,11 @@ ROLES = ("Research", "Dev", "QA")
 
 
 def on_topic(role: str, text: str) -> bool:
-    """Reject cross-role summaries and unsupported details from this synthetic event."""
+    return topic_result(role, text) == "ok"
+
+
+def topic_result(role: str, text: str) -> str:
+    """Report a fixed reason without printing the reply or any source material."""
     if ROOM not in text or re.search(
         r"\d+年|昨年|前年|昨年度|前回|去年|昨シーズン|"
         r"(?:参加者|参加者全員|新入社員|\d+[人名])(?:全員)?の(?:パソコン|PC)|"
@@ -58,7 +62,7 @@ def on_topic(role: str, text: str) -> bool:
         text,
         re.IGNORECASE,
     ):
-        return False
+        return "unsupported"
     # Numbers alone can pass even when Research takes over both other jobs.
     # These exclusions belong to this particular lab brief, not to real meetings.
     outside = {
@@ -67,13 +71,17 @@ def on_topic(role: str, text: str) -> bool:
         "QA": r"投影|プロジェクタ|映像|HDMI|座席",
     }
     if re.search(outside[role], text, re.IGNORECASE):
-        return False
+        return "other-role"
     signal = {
         "Research": r"(?<!\d)(?:12|１２|十二)[人名]",
         "Dev": r"投影|プロジェクタ|映像|接続|HDMI",
         "QA": r"音声|音質|マイク|聞こえ|音量",
     }[role]
-    return bool(re.search(signal, text, re.IGNORECASE))
+    if not re.search(signal, text, re.IGNORECASE):
+        return "missing-topic"
+    if role == "QA" and not re.search(r"遠隔|リモート|配信先|受信側|受け手側|別拠点|他拠点", text):
+        return "missing-recipient"
+    return "ok"
 
 
 def inspect_request(payload, answers, private):
@@ -378,9 +386,10 @@ async def exercise(mm, channel, speakers, revision, answers, failures, task):
                     else:
                         require("ghostco_citation" not in post["props"])
                     require(body == format_message(" ".join(answer.split())))
-                    match = on_topic(role, body)
+                    result = topic_result(role, body)
+                    match = result == "ok"
                     print(
-                        f"Observed meeting role={role} topical={match} chars={len(body)}",
+                        f"Observed meeting role={role} topical={match} reason={result} chars={len(body)}",
                         flush=True,
                     )
                     if not match and (destination := os.getenv("GHOSTCO_SCREEN_DIR")):

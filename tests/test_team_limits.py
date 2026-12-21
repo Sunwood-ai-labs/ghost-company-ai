@@ -9,6 +9,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from ghostco.browser import Browser
+from ghostco.browser.engine import Observation
 from ghostco.host import Request, Result
 from ghostco.ledger import BudgetExceeded, Ledger, Scope
 from ghostco.model import Proposal
@@ -51,7 +53,7 @@ class TeamLimits(unittest.IsolatedAsyncioTestCase):
         self.codes = []
         self.executions = []
 
-        async def ask(selection, question, answer):
+        async def ask(selection, question, answer, *, include_source=True):
             return await answer(question, "合成ページ本文 PAGE_CANARY")
 
         async def propose(instructions, messages, **options):
@@ -125,6 +127,25 @@ class TeamLimits(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([r["role"] for r in rows], ["research"] + ["dev"] * 23)
         self.assertEqual(len(self.prompts), 23)
         self.assertEqual(self.db.get(self.job).step, 3)
+
+    async def test_public_page_heading_and_source_stay_out_of_dev_handoff(self):
+        browser = Browser(self.home)
+        browser._local.save("public", "", True)
+        observation = Observation("docs.example/secret-source", "見出しの例", "PAGE_CANARY")
+        self.router.browser = browser
+        with (
+            patch.object(browser, "select", return_value=browser.select("public")),
+            patch.object(browser._local, "inspect", AsyncMock(return_value=observation)),
+        ):
+            direct = await self.actor.research("public", "調査結果は？")
+            self.assertIn(observation.heading, direct)
+            self.assertIn(observation.location, direct)
+            self.assertIn(SUMMARY, direct)
+            await self.workflow()
+        self.assertTrue(self.prompts)
+        self.assertIn(SUMMARY, self.prompts[0])
+        for text in (observation.heading, observation.location, observation.body):
+            self.assertFalse(any(text in prompt for prompt in self.prompts))
 
     async def test_at23_rework_and_at20_fresh_prompt(self):
         state, report = await self.workflow()

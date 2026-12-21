@@ -411,3 +411,15 @@ def test_qa_distinguishes_a_deadline_from_the_start_of_an_inspection(question, d
     assert term in prompt.split("\n", 2)[2]
     assert doc in prompt
     assert term not in meeting.prompt("Research", question, (), doc)
+
+
+def test_qa_targets_the_recipient_and_a_single_observable_result():
+    question = "会場名を入れて提案して。調査は人数、開発は画面、検査は音声を担当してください。"
+    source = "会場は北棟です。映像は会場内だけ、音声は遠隔拠点にも配信します。"
+    prompt = meeting.prompt("QA", question, (), source)
+    assert source in prompt
+    closing = prompt.split("\n", 2)[2]
+    assert "音声" in closing and "利用者" in closing and "合格条件" in closing
+    assert "会場名" in closing and "音声の試し方" in closing and "受信側" in closing
+    assert "安心" not in closing and "画面" not in closing and "人数" not in closing
+    assert "合格条件" not in meeting.prompt("Dev", question, (), source).split("\n", 2)[2]

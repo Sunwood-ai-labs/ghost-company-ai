@@ -44,7 +44,12 @@ class Browser:
         return "登録ページを確認しました。"
 
     async def ask(
-        self, selection: Selection, question: str, answer: Callable[[str, str], Awaitable[str]]
+        self,
+        selection: Selection,
+        question: str,
+        answer: Callable[[str, str], Awaitable[str]],
+        *,
+        include_source: bool = True,
     ) -> str:
         if isinstance(selection, visits.Registered):
             index, question = visits.parse(question, selection.source)
@@ -58,7 +63,10 @@ class Browser:
             visits.validate(self._local, selection, True)
         else:
             await self._run(selection, "validate")
-        return body.report(result, question) if isinstance(body, Observation) else result
+        # The page heading and location belong in the owner's report only.
+        if include_source and isinstance(body, Observation):
+            return body.report(result, question)
+        return result
 
 
 def panel(

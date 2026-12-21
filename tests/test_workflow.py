@@ -52,7 +52,7 @@ class Run:
         assert detail.startswith(role + " が")
         self.roles.append(role)
 
-    async def research(self, profile_id, question):
+    async def research(self, profile_id, question, *, handoff=False):
         assert profile_id == "work" and self.step == 1
         self.research_text = question
         return self.summary

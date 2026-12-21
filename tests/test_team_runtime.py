@@ -55,7 +55,7 @@ class Browser:
         assert profile == "work"
         return profile
 
-    async def ask(self, selection, question, answer):
+    async def ask(self, selection, question, answer, *, include_source=True):
         return await answer(question, "登録資料")
 
 

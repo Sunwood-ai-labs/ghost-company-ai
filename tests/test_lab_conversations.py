@@ -43,6 +43,15 @@ def test_case_facts(role, text, ok):
     assert group.on_topic(role, text) is ok
 
 
+def test_meeting_diagnostics_reveal_a_reason_without_reproducing_a_reply():
+    sample = "若葉会議室の音声と投影を確認します。"
+    assert group.topic_result("QA", sample) == "other-role"
+    assert group.topic_result("QA", "若葉会議室で確認します。") == "missing-topic"
+    assert group.topic_result("QA", "若葉会議室で13人の音声を確認します。") == "unsupported"
+    assert group.topic_result("QA", "若葉会議室の12人に音声が届くか確認。") == "missing-recipient"
+    assert group.topic_result("QA", "若葉会議室から遠隔拠点に音声が届くか確認。") == "ok"
+
+
 @pytest.mark.parametrize(
     "text,ok",
     [

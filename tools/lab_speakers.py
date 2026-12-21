@@ -44,7 +44,7 @@ class FakeBrowser:
         require(profile == "public")
         return profile
 
-    async def ask(self, selection, question, answer):
+    async def ask(self, selection, question, answer, *, include_source=True):
         require(selection == "public")
         self.questions.append(question)
         return FINDING

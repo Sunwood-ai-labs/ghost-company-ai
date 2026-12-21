@@ -453,10 +453,12 @@ class Run:
         with self._meter(role):
             return await self._agent(role).read(question, body)
 
-    async def research(self, profile_id, question):
+    async def research(self, profile_id, question, *, handoff=False):
         await self.guard_room()
         selection = await asyncio.to_thread(self.router.browser.select, profile_id)
-        return await self.router.browser.ask(selection, question, self._answer)
+        return await self.router.browser.ask(
+            selection, question, self._answer, include_source=not handoff
+        )
 
     def decide(self, token: str, approve: bool) -> bool:
         p = self.pending
