@@ -97,6 +97,10 @@ async def _process(home, scope, role):
     try:
         root = await asyncio.to_thread(native.checked, home)
         folder = location(home, scope, role)
+        # The pinned runtime appends session directories and an atomic-write suffix.
+        # Use the same extended local path for cwd and HOME after validating the path.
+        if sys.platform == "win32" and len(folder.drive) == 2 and folder.drive.endswith(":"):
+            folder = Path("\\\\?\\" + str(folder))
         env = native.environment(folder)
         env["PATH"] = env["TEMP"]
         script = Path(__file__).with_name("native_turn.py")

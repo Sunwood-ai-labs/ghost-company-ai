@@ -261,5 +261,8 @@
       "assets/screens/v0.8.0/touch-ghost-reuse.png": "7cfe7ca0337cb40f6e171a52c7b81fa5f6472b8b78ec90e05b6ec2b1908d31ab",
       "assets/screens/v0.8.0/ghost-tree.png": "782488d32cdcbc6bf39b431f69bc037ccb6f9c6bc3dbcf0c4524972e064c7fc7"
     }
+  },
+  "v0.8.1": {
+    "no_ui": "The Windows receiver opens existing private session files through an extended path. The Mattermost interface and operator console are unchanged."
   }
 }

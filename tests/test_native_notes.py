@@ -69,6 +69,44 @@ class NoteTests(unittest.TestCase):
             shutil.copytree(root, home / "native" / "runtime")
             asyncio.run(self.lifecycle(home))
 
+    @unittest.skipUnless(os.environ.get("GHOSTCO_NATIVE_LAB_HOME"), "requires dedicated native lab")
+    def test_deep_private_session_keeps_history_and_notes(self):
+        root = native.checked(Path(os.environ["GHOSTCO_NATIVE_LAB_HOME"]))
+        scope = Scope("site", "owner", "channel", "long")
+        with tempfile.TemporaryDirectory(prefix="ghost-deep-") as d:
+            base = Path(d).resolve()
+            padding = max(1, 188 - len(str(native_relay.location(base, scope, "single"))) - 1)
+            home = base / "会 話".ljust(padding, "x")
+            (home / "native").mkdir(mode=0o700, parents=True)
+            shutil.copytree(root, home / "native" / "runtime")
+            folder = native_relay.location(home, scope, "single")
+            self.assertGreaterEqual(len(str(folder)), 188)
+            asyncio.run(self.deep_session(home, scope))
+            self.assertTrue((folder / "packages" / "agents" / "single").is_dir())
+            self.assertFalse((home / "native" / "operator").exists())
+
+    async def deep_session(self, home, scope):
+        seen = []
+
+        async def reply(messages):
+            seen.append(messages)
+            return "受け取りました"
+
+        async with asyncio.timeout(60):
+            await native_relay.turn(home, scope, "single", "最初の質問", reply)
+            await native_relay.note(home, scope, "single", "!ghost remember 会場 楓ホール")
+            await native_relay.turn(home, scope, "single", "次の質問", reply)
+            self.assertEqual(
+                await native_relay.note_value(home, scope, "single", "会場"), "楓ホール"
+            )
+        self.assertEqual(len(seen), 2)
+        self.assertEqual(seen[0], [{"role": "user", "content": "最初の質問"}])
+        self.assertEqual(seen[1][0], seen[0][0])
+        self.assertEqual(
+            seen[1][1], {"role": "assistant", "content": '{"summary": "受け取りました"}'}
+        )
+        self.assertEqual(seen[1][2:], [{"role": "user", "content": "次の質問"}])
+
     async def lifecycle(self, home):
         scope = Scope("site", "owner", "channel", "one")
         other = Scope("site", "owner", "channel", "two")

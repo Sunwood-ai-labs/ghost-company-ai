@@ -35,8 +35,10 @@ const versions = new Map([
   ["v0.5.1", ["Role questions", mint, "chat"]],
   ["v0.6.0", ["Issue and PR links", coral, "room"]],
   ["v0.7.0", ["Channel headers", mint, "room"]],
+  ["v0.8.1", ["Windows paths", coral, "folders"]],
 ]);
 const symbols = {
+  folders: '<path d="M-19-4v-13h13l6 6h16v6M-10-2H2l5 5h13v15h-30ZM-20 3v10h4"/>',
   folder: '<path d="M-22-11q0-5 5-5h11l6 6h17q5 0 5 5v16q0 5-5 5h-34q-5 0-5-5zM-22-3h44"/>',
   tick: '<path d="m-19 0 13 13 25-28"/>',
   send: '<path d="m-21-4 41-16-16 41-7-18zM-3 3 20-20"/>',
