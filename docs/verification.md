@@ -2,6 +2,16 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.4.3 で5人が操作中に見つけた問題
+
+[5人のAIが画面から操作を選んだ記録](live-personas.md)では、初回に3人、修正後に5人が担当の課題を達成しました。人を対象とした調査とは別に集計しています。
+
+[変更点と画面8枚](guides/v0.4.3.md)は、次の自動試験で撮影しました。上の5人の結果には加えていません。
+
+- [受付の設定と短答](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50734772549)で、保存後の質問と回答を確認しました。
+- [相談と資料](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50734774662)で、引用版から最新版へ移り、元の会話に戻れることを確認しました。
+- [予定、案件の区別、キーボードでの図の確認](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50734776843)には、強制カラーと200%拡大での検査も含みます。
+
 ## v0.4.2 の社員の返信
 
 [5人の指摘と対応結果](reply-review.md)に、画面幅、言語、操作内容と実行記録をまとめました。複数の実行結果を使っており、各リンク先で検証したコミットを確認できます。

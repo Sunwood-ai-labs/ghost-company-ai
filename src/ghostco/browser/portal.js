@@ -34,7 +34,7 @@ function companyPages({lang, content, put, make, show, items, c, team, portrait,
         route("schedule",tr("予定一覧", "Schedule"),tr("自分の予定を検索・変更・復元", "Find, change or restore plans"));
         route("palette",tr("配色", "Colors"),tr("パステルなど5つのテーマ", "Pastel and four other themes"));
         route("settings",tr("設定と共有", "Settings and sharing"),tr("背景、ブラウザ、資料の共有", "Wallpaper and page access"));
-        route("desk",tr("本人用ツール", "Owner tools"),tr("DMで相談・記憶・権限を管理", "Private advice, memory and permissions"));
+        route("desk",tr("本人用ツール", "Owner tools"),tr("受付と1対1で相談・モデルを変更", "Talk to the coordinator or change models"));
         route("development",tr("開発状況", "Project"),tr("ロードマップと公開Issue", "Roadmap and open issues"));
         put(content,"p",tr("承認や検査結果は依頼主と受付のDMに届きます。同席者は依頼の下の「返信」から進捗を読めます。", "The requester receives approvals and QA results by DM. Everyone in the room can follow the replies under the request."),"gc-note");
     }
@@ -96,6 +96,10 @@ function companyPages({lang, content, put, make, show, items, c, team, portrait,
             "依頼主は"+team[0]+"とのDMで !desk を送ると、使える操作を確認できます。部屋の同席者に内容は届きません。",
             "Message "+team[0]+" with !desk to see the available commands. Only the requester receives private replies."
         ));
+        put(content, "p", tr(
+            "「"+team[0]+"、」で始めた新規DMは受付だけが回答します。続きはその投稿に返信します。実行やチームへの依頼は別の新規DMで送ってください。",
+            "Begin a new DM post with “"+team[0]+", ” for a private answer. Reply in that thread to continue. Start a separate post for team work or execution."
+        ), "gc-note");
         if (ownerCase) {
             const button = make(content, tr("最新の案件をDMで開く　","Open latest case in DM · ")+ownerCase.ticket, openOwner,"gc-primary");
             button.dataset.private = "case";

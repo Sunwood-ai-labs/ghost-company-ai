@@ -72,3 +72,34 @@
     .gc-brief li::marker {color:CanvasText;}
     .gc-rich pre:focus-visible {outline-color:Highlight;}
 }
+
+/* In a short viewport Mattermost's 600px clamp can hide a focused source button.
+   Extra controls follow the last diagram so the composer stays in its native tab order. */
+.gc-figure-nav {display:none;}
+@media (max-height:540px), (forced-colors:active) {
+    .post-message--collapsed:has(> .post-message__text-container > .gc-rich .gc-figure)
+      > .post-message__text-container {
+        max-height:none !important; mask-image:none !important;
+    }
+    .post-message--collapsed:has(> .post-message__text-container > .gc-rich .gc-figure)
+      > .post-collapse {display:none !important;}
+    .gc-figure-nav {
+        display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding:4px 2px;
+        border-top:1px solid rgba(var(--center-channel-color-rgb),.25);
+        color:inherit; font-size:14px;
+    }
+    .gc-figure-nav button {
+        background:transparent; color:var(--link-color, currentColor); border:1px solid currentColor;
+        border-radius:6px; padding:4px 10px; min-height:36px; font:inherit; font-weight:600;
+    }
+    .gc-figure-nav button:focus-visible {outline:3px solid currentColor; outline-offset:-4px;}
+}
+@media (forced-colors:active) {
+    html.gc-enabled :is(.gc-rich,.gc-figure-nav,#create_post,#post-create,#reply-create,#navbar,
+        #channel_view,#sidebar-right)
+    :is(button,textarea,a,[role="button"],pre,figure):focus-visible,
+    html.gc-enabled :is(#post_textbox,#reply_textbox,.gc-pocket):focus-visible {
+        outline:3px solid Highlight !important;
+        outline-offset:-4px !important;
+    }
+}

@@ -70,7 +70,7 @@ test("POST snapshots bytes, sends SDK headers, verifies saved ID with a second G
 });
 test("rejects invalid destinations, labels, IDs and payloads before fetch", async () => {
     const {client, calls, make} = fixture();
-    for (const address of ["/mm", site + "/", site + "/../mm", site + "?x", origin + ".evil",
+    for (const address of ["/mm", site + "/", site + "/../mm", site + "?x",
         "https://user@office.invalid", site + "/%2e%2e"]) {
         assert.throws(() => make(address, user, channel, () => true), /invalid/);
     }
@@ -84,6 +84,12 @@ test("rejects invalid destinations, labels, IDs and payloads before fetch", asyn
     await rejects(client.put("a", "x", -1, bytes), "invalid");
     await rejects(client.read({...row, channel:user}), "invalid");
     assert.equal(calls.length, 0);
+});
+
+test("unsupported origins tell the caller to check the connection settings",()=>{
+    const {make}=fixture();
+    for (const address of ["http://office.invalid/group/mm", "https://other.invalid/group/mm"])
+        assert.throws(() => make(address,user,channel,()=>true), /origin/);
 });
 test("rejects malformed JSON, wrong MIME, oversized body and invalid history", async () => {
     const bad = [null, {}, [row, row], ...[{version:2}, {author:"x"}, {size:0}, {extra:1},

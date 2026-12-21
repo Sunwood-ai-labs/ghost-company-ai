@@ -60,3 +60,43 @@ test("a report has one revision, which is validated again against the live index
         assert.ok(!linkedRow([{...item,...change}],links[0]));
     }
 });
+
+test("discussion shortcuts require the exact private-room request and pinned revision",()=>{
+    const roomId="f".repeat(26), rootId="e".repeat(26), replyId="g".repeat(26);
+    const room={id:roomId,type:"P",name:"private-room"};
+    const parent={id:rootId,channel_id:roomId,user_id:owner,root_id:"",message:
+        "@みんな 相談 〔Welcome／Brief.md／v1〕 原文の要点を確認してください。"};
+    const ref={id:"3".repeat(32),case:"Welcome",author:owner,name:"Brief.md",version:1};
+    const reply={id:replyId,channel_id:roomId,user_id:bot,root_id:rootId,
+        message:"確認します。",props:{ghostco_discussion:"1",ghostco_role:"Research",
+            ghostco_citation:JSON.stringify(ref)}};
+    const state={users:data.users,channels:{currentChannelId:roomId,channels:{[roomId]:room}},
+        posts:{posts:{[rootId]:parent,[replyId]:reply}}};
+    const links=fileLinks(state,reply);
+    assert.deepEqual({...links[0]},{...ref,channel:roomId});
+    const doc = {...ref,channel:roomId};
+    assert.equal(linkedRow([{...doc,author:bot},{...doc,case:"Elsewhere"},doc], links[0]),doc);
+    assert.equal(linkedRow([{...doc,version:2}], links[0]),undefined);
+    for (const change of [
+        {channel_id:channel},
+        {user_id:owner},
+        {props:{...reply.props,ghostco_discussion:"0"}},
+        {props:{...reply.props,ghostco_role:"Other"}},
+        {props:{...reply.props,ghostco_citation:JSON.stringify({...ref,version:2})}},
+        {props:{...reply.props,ghostco_citation:JSON.stringify({...ref,case:"Elsewhere"})}},
+        {props:{...reply.props,ghostco_citation:JSON.stringify({...ref,author:"invalid"})}},
+        {props:{...reply.props,ghostco_drive:JSON.stringify([ref])}},
+        {root_id:""},
+    ]) assert.equal(fileLinks(state,{...reply,...change}).length,0,JSON.stringify(change));
+    for (const change of [
+        {message:"@みんな 相談 〔Welcome／Brief.md〕 原文を確認してください。"},
+        {edit_at:1},
+        {delete_at:1},
+        {channel_id:owner},
+    ]) {
+        const posts={...state.posts.posts,[rootId]:{...parent,...change}};
+        assert.equal(fileLinks({...state,posts:{posts}},reply).length,0,JSON.stringify(change));
+    }
+    assert.equal(fileLinks({...state,channels:{currentChannelId:owner,channels:{[roomId]:room}}},reply).length,0);
+    assert.equal(fileLinks({...state,channels:{currentChannelId:roomId,channels:{[roomId]:{...room,type:"O"}}}},reply).length,0);
+});

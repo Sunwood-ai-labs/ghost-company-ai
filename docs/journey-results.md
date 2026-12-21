@@ -1,4 +1,6 @@
-# Mattermost で試した業務と検証範囲
+# 手順を固定した Mattermost の自動試験15件
+
+[5人のAIが画面を見て次の操作を選んだ調査](live-personas.md)では、初回に迷った場所と修正後の結果を記録しています。
 
 [タスク表](tasks.md) · [シナリオと端末条件](roadmap.md) · [修正と再試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/46)
 

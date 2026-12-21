@@ -223,6 +223,8 @@ async def _theme(page, mm, path):
     await icon.click()
     menu = page.locator("#ghostco-guide:visible")
     await menu.wait_for()
+    if "!models set single" not in await menu.inner_text():
+        raise _Failure("office_coordinator_guide")
     links = await menu.locator("a").evaluate_all("""links => links.map(a => [
         a.href.startsWith('https://github.com/Sunwood-ai-labs/ghost-company-ai/'),
         a.target === '_blank' && a.rel.includes('noreferrer'),
@@ -542,6 +544,18 @@ async def _plans(page, mm, path, dialog, guest):
         form = planner.locator("form")
         await form.locator('[name="title"]').fill(title)
         await form.locator('[name="role"]').select_option("qa")
+        await form.locator('[name="repeat"]').focus()
+        await page.keyboard.press("Tab")
+        if not await form.evaluate("""f => {
+            const note = f.elements.namedItem('note');
+            return document.activeElement === note &&
+                [note, f.querySelector('[data-action=save]')].every(el => {
+                    const r = el.getBoundingClientRect();
+                    return [r.top + 2, r.bottom - 2].every(y =>
+                        document.elementFromPoint(r.x + r.width/2, y) === el);
+                });
+        }"""):
+            raise _Failure("office_plan_hidden_field")
         await form.locator('[name="note"]').fill(note)
         await check_width()
         await change("save")

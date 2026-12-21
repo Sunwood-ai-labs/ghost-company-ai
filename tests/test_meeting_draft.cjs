@@ -28,7 +28,7 @@ class Element {
         }
     }
 }
-async function view({type="P",lang="ja",bytes=Buffer.from("private body"),row={},read,canDraft=true,inThread=false}={}) {
+async function view({type="P",lang="ja",bytes=Buffer.from("private body"),row={},read,listError,canDraft=true,inThread=false}={}) {
     const root=new Element(), calls=[];
     root.root=true;
     const c={id:room,type}, work={open:true};
@@ -43,7 +43,7 @@ async function view({type="P",lang="ja",bytes=Buffer.from("private body"),row={}
     const make=(parent,label,click,cls)=>Object.assign(put(parent,"button",label,cls),{click});
     const open=vm.runInNewContext(source+"\nopenDrive",{
         TextDecoder,TextEncoder,queueMicrotask,location:{},ghostSiteBase:()=>"",
-        ghostDriveClient:()=>({list:async()=>rows,read:read|| (async()=>bytes)}),
+        ghostDriveClient:()=>({list:async()=>{if(listError) throw Error(listError); return rows;},read:read|| (async()=>bytes)}),
         tr:(ja,en)=>lang==="en"?en:ja,isId:s=>/^[a-z0-9]{26}$/.test(s)
     });
     const options={content:root,put,make,work,entities:()=>state,current:()=>true,c,lang,
@@ -56,6 +56,7 @@ async function view({type="P",lang="ja",bytes=Buffer.from("private body"),row={}
     assert.deepEqual(calls,[]);
     return {get,root,state,work,c,calls};
 }
+const textOf = root => root?.children?.map(child => child.textContent || textOf(child)).join("") || "";
 
 test("only a click prepares a reference to the selected revision",async()=>{
     for (const [type,lang,label,verb] of [["P","ja","この版を相談","相談"],["G","en","Discuss this version","discuss"]]) {
@@ -124,4 +125,53 @@ test("reject unsafe names and non-text data, enforce byte limits",async()=>{
     for (const name of ["あ".repeat(84)+".md","a.csv","a.txt"])
         for (const size of [1,12288])
             assert.ok((await view({bytes:Buffer.alloc(size,65),row:{name,case:"あ".repeat(85)}})).get("discuss"));
+});
+
+test("shared history flags an older version and only opens the latest on request",async()=>{
+    for (const [type,lang,label] of [["P","en","Open latest (v2)"],["G","ja","最新版を開く（第2版）"]]) {
+        const reads=[];
+        const v=await view({type,lang,read:async r=>{
+            reads.push(r.version);
+            return Buffer.from(r.version===1?"Willow Hall":"Cedar Hall");
+        }});
+        const selector=v.get("version");
+        assert.equal(v.get("latest"),undefined);
+        selector.value="1";
+        await selector.events.change();
+        assert.equal(v.get("preview").textContent,"Willow Hall");
+        assert.deepEqual(reads,[2,1]);
+        const action=v.get("latest");
+        assert.equal(action?.textContent,label);
+        assert.match(textOf(action.parent),lang==="en"?/Viewing version 1/:/第1版を表示中/);
+        await action.click();
+        assert.equal(selector.value,"2");
+        assert.equal(v.get("preview").textContent,"Cedar Hall");
+        assert.equal(v.get("latest"),undefined);
+        action.click();
+        assert.deepEqual(reads,[2,1,2]);
+        assert.deepEqual(v.calls,[]);
+    }
+});
+
+test("a private approval never gets a shortcut to another version and an old room cannot switch",async()=>{
+    for (const type of ["D","P"]) {
+        const reads=[];
+        const v=await view({type,read:async r=>{reads.push(r.version);return Buffer.from("content");}});
+        const selector=v.get("version");
+        selector.value="1";
+        await selector.events.change();
+        if(type==="D") assert.equal(v.get("latest"),undefined);
+        else {
+            const action=v.get("latest");
+            v.state.channels.currentChannelId=owner;
+            await action.click();
+            assert.equal(selector.value,"1");
+        }
+        assert.deepEqual(reads,[2,1]);
+    }
+});
+
+test("unsupported origin explains where to check the connection settings",async()=>{
+    const v=await view({listError:"origin"});
+    assert.match(textOf(v.root),/設定でMattermostのURLとプラグインの接続先/);
 });

@@ -10,13 +10,13 @@
 
 調べるのはシオリ、修正案を作るのはタクミ、検査はミオ。受付のリンは、実行してよいかを本人だけの DM で確認します。部屋では案件ごとに資料を共有し、会話には要点と対象の版を残します。1対1の相談なら受付 Bot だけで始められます。
 
-**v0.4.2**　[変更点と実画面](docs/guides/v0.4.2.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [前回の画面レビュー](docs/usability.md) · [社員の実行先を選ぶ](docs/harnesses.md) · [5人の利用シナリオ15件と修正結果](docs/journey-results.md)
+**v0.4.3**　[変更点と実画面](docs/guides/v0.4.3.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [前回の画面レビュー](docs/usability.md) · [社員の実行先を選ぶ](docs/harnesses.md) · [手順を固定した15件の試験](docs/journey-results.md) · [5人のAIが画面を見て選んだ操作と改善結果](docs/live-personas.md)
 
 <p align="center">
-  <a href="assets/screens/v0.4.2/meeting.png"><img src="assets/screens/v0.4.2/meeting.png" alt="開発室で12人の説明会について、担当ごとに作業前の提案を返信"></a>
+  <a href="assets/screens/v0.4.3/meeting.png"><img src="assets/screens/v0.4.3/meeting.png" alt="開発室で12人の説明会について、担当ごとに作業前の提案を返信"></a>
 </p>
 
-*12人が参加する説明会で、座席、投影、遠隔参加者の音声をどう確認するか。資料を読んだ3人が担当別に提案し、「会場名だけもう一度」と指名されたシオリが「若葉会議室」と返しています。* [実際の検証記録](docs/reply-review.md)
+*12人が参加する説明会で、座席、投影、遠隔参加者の音声をどう確認するか。資料を読んだ3人が担当別に提案し、「会場名だけもう一度」と指名されたシオリが「若葉会議室」と返しています。* [実際の検証記録](docs/guides/v0.4.3.md)
 
 ## 部屋の資料を見ながら相談する
 
@@ -24,6 +24,13 @@ PC は検索欄の右の **資料**、スマホ幅では **Ghost → 資料** �
 
 <p align="center">
   <a href="assets/screens/v0.4.0/drive-en.png"><img src="assets/screens/v0.4.0/drive-en.png" alt="英語に切り替えた共有ストレージ。案件、資料名、作成者、版を確認できる"></a>
+</p>
+
+社員の提案にある **資料を開く** で、提案時の版を読めます。更新があれば **最新版を開く** で照合し、閉じると会話に戻れます。
+
+<p align="center">
+  <a href="assets/screens/v0.4.3/cited.png"><img src="assets/screens/v0.4.3/cited.png" alt="提案に使った第1版。新しい版への案内が表示される" width="340"></a>
+  <a href="assets/screens/v0.4.3/latest.png"><img src="assets/screens/v0.4.3/latest.png" alt="最新版の第2版に切り替えた同じ資料" width="340"></a>
 </p>
 
 同じ資料を更新しても旧版を開けます。部屋に参加している人が読む資料と、本人 DM の承認原文や差分は別々に保存されます。v0.3 から更新する場合は、[サーバー機能を含む Linux amd64 版のプラグインと受信プログラム](docs/drive.ja.md)を同時に更新してください。
@@ -66,11 +73,11 @@ PC は検索欄の右の **資料**、スマホ幅では **Ghost → 資料** �
 リンとの本人 DM で `!models` と送ると、登録済みの接続名が分かります。リンには `!models set single office`、タクミには `!models set dev engineering` と送ってください。次の新しい会話から切り替わり、進行中のスレッドは元の接続先を使い続けます。
 
 <p align="center">
-  <a href="assets/screens/v0.4.2/models.png"><img src="assets/screens/v0.4.2/models.png" alt="リンの新規の単独依頼に適用するモデル名と、接続をまだ確認していないことを分けて表示" width="340"></a>
-  <a href="assets/screens/v0.4.2/answer.png"><img src="assets/screens/v0.4.2/answer.png" alt="新しい質問にリンが受付端末で選ぶ英字の名前だけを回答" width="340"></a>
+  <a href="assets/screens/v0.4.3/models.png"><img src="assets/screens/v0.4.3/models.png" alt="リンの新規の単独依頼に適用するモデル名と、接続をまだ確認していないことを分けて表示" width="340"></a>
+  <a href="assets/screens/v0.4.3/answer.png"><img src="assets/screens/v0.4.3/answer.png" alt="新しい質問にリンが受付端末で選ぶ英字の名前だけを回答" width="340"></a>
 </p>
 
-保存しただけでは接続できるかわかりません。別の質問を送ると、リンが OpenCode 経由でローカルの Qwen を使い、案内文から受付端末で選ぶ **LANTERN** と答えました。[設定手順](docs/harnesses.md) · [検証結果](docs/guides/v0.4.2.md)
+保存しただけでは接続できるかわかりません。別の質問を送ると、リンが OpenCode 経由でローカルの Qwen を使い、案内文から受付端末で選ぶ **LANTERN** と答えました。[設定手順](docs/harnesses.md) · [検証結果](docs/guides/v0.4.3.md)
 
 ### 社員ごとの接続先を確認する
 
@@ -125,7 +132,7 @@ PC は検索欄の右の **資料**、スマホ幅では **Ghost → 資料** �
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone --branch v0.4.2 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.4.3 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -139,7 +146,7 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone --branch v0.4.2 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.4.3 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -249,7 +256,7 @@ PC は検索欄の隣の「会社」、スマホ幅は上部の Ghost から[組
 
 ## Mattermost の検索欄から依頼と案件を開く
 
-管理者が [Linux amd64 用のサーバー機能付きプラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.4.2/ghost-company-v0.4.2.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
+管理者が [Linux amd64 用のサーバー機能付きプラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.4.3/ghost-company-v0.4.3.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
 
 - 「依頼」で全員か1人を選ぶと、書きかけの下書きの先頭に宛先が入ります。内容を確認して自分で送信してください。
 - 「案件」はこの部屋で読み込んだ最新30スレッドまでを表示します。通知時刻を確認し、[部屋の返信や本人の DM へ移動](docs/chat-design.md)できます。
@@ -353,7 +360,7 @@ ghostco agent about --identity shiori
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.4.2
+python -m tools.check_docs --tag v0.4.3
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools

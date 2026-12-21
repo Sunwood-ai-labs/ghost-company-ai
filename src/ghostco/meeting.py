@@ -7,7 +7,7 @@ from collections import OrderedDict
 from collections.abc import Mapping
 from threading import Lock
 
-from .drive import Drive, _label
+from .drive import Drive, Revision, _label
 from .ledger import Scope
 from .names import reading
 from .team import _SECRET
@@ -146,10 +146,14 @@ _ASSIGNMENT = re.compile(
 
 
 _EN_START = re.compile(
-    r"(?:^|(?<=[.!?\n]))[ \t]*(?:Assignments:\s*)?(?=(?:Research|Dev|QA)\s*:)", re.IGNORECASE
+    r"(?:^|(?<=[.!?\n]))[ \t]*(?:Assignments:\s*)?"
+    r"(?=(?:Development|Research|Dev|QA)\s*:)",
+    re.IGNORECASE,
 )
-_EN_PAIR = re.compile(r"(Research|Dev|QA)[ \t]*:[ \t]*([^,;:.!?\n]{1,50})", re.IGNORECASE)
-_EN_ROLES = {role.lower(): role for role in _TITLES}
+_EN_PAIR = re.compile(
+    r"(Development|Research|Dev|QA)[ \t]*:[ \t]*([^,;:.!?\n]{1,50})", re.IGNORECASE
+)
+_EN_ROLES = {"research": "Research", "dev": "Dev", "development": "Dev", "qa": "QA"}
 
 
 def _assignment(role: str, question: str) -> tuple[str, str] | None:
@@ -163,7 +167,15 @@ def _assignment(role: str, question: str) -> tuple[str, str] | None:
         match = _EN_START.search(question)
         if not match:
             return None
-        parts = re.split(r"\s*[,;\n]\s*", question[match.end() :].strip().removesuffix("."))
+        # A language preference sometimes follows the assignments. Preserve it in
+        # the original question and never drop arbitrary trailing instructions.
+        duties_text = re.sub(
+            r"(?<=\.)\s+(?:please\s+)?(?:reply|respond|answer) in English\.?\s*\Z",
+            "",
+            question[match.end() :],
+            flags=re.IGNORECASE,
+        )
+        parts = re.split(r"\s*[,;\n]\s*", duties_text.strip().removesuffix("."))
         if not 2 <= len(parts) <= 3:
             return None
         duties = {}
@@ -185,6 +197,13 @@ _ADVICE = {
 }
 
 
+_EN_ADVICE = {
+    "Research": "Suggest a practical step using the relevant quantity or date from the source, including units.",
+    "Dev": "Suggest a concrete setup step and name the equipment or software it involves.",
+    "QA": "Suggest one test and give the expected result a person can check.",
+}
+
+
 _PROPOSAL = "提案に限り、実施済み・決定済みとは述べないでください。"
 
 
@@ -192,12 +211,14 @@ def instructions(role: str, question: str) -> str:
     if _assignment(role, question):
         if not _ASSIGNMENT.search(question):
             return (
-                _FOCUS[role]
-                + " Reply in English with one concrete proposal for your assigned topic. "
-                "Quote names and numbers exactly. Never claim action was taken or a decision was made."
+                f"You are the {role} employee. Reply in English with one concise sentence for your "
+                "assigned topic only. Do not mention, enumerate, or propose other roles' assignments. "
+                "Use facts from the question or shared material; do not invent facts. "
+                "Quote names and numbers exactly, and never claim action was taken or a decision was made."
             )
         return (
-            "同僚に送る短い日本語のチャットです。自分の担当で次にすることを具体的な一文にします。"
+            "同僚に送る短い日本語のチャットです。自分の担当だけを、他の人の分担や提案を列挙せず、"
+            "次にすることを具体的な一文にします。"
             + _ADVICE[role]
             + _PROPOSAL
             + " 資料の固有名詞と数字は正確にそのまま記載します。挨拶、分担の紹介、不要な背景説明、実行は禁止です。"
@@ -235,10 +256,16 @@ def prompt(role: str, question: str, history: tuple[str, ...], document: str = "
         common, topic = split
         closing = (
             f"{_TITLES[role]}担当のあなたが提案する対象は「{topic}」です。"
-            "他の人の分担には触れず、資料の事実に基づく具体的な一案を60字程度で伝えます。"
+            "自分の担当だけを、他の人の分担や提案を列挙せず、資料の事実に基づく具体的な一案を"
+            "60字程度の一文で伝えます。"
         )
         if not _ASSIGNMENT.search(question):
-            closing = f'Propose one next step in English only for "{topic}".'
+            closing = (
+                f'Answer in English with one concise sentence for the {role} assignment only: "{topic}". '
+                f"{_EN_ADVICE[role]} Start with a verb and include any requested place name. "
+                "Do not mention, enumerate, or propose other roles' assignments. "
+                "Use facts from the question or shared material; do not invent facts or claim action or a decision."
+            )
             if common:
                 closing += f"\nShared requirements: {common}"
         elif common:
@@ -288,7 +315,9 @@ def reference(body: str) -> tuple[str, tuple[str, str, int] | None]:
     return question.strip(), selected
 
 
-async def excerpt(drive: Drive, channel: str, selected: tuple[str, str, int]) -> str:
+async def excerpt(
+    drive: Drive, channel: str, selected: tuple[str, str, int]
+) -> tuple[str, Revision]:
     matches = [
         item
         for item in await drive.list(channel)
@@ -299,7 +328,7 @@ async def excerpt(drive: Drive, channel: str, selected: tuple[str, str, int]) ->
     data = await drive.read(matches[0])
     text = data.decode("utf-8-sig")
     _check(text)
-    return text
+    return text, matches[0]
 
 
 def response(text: str) -> str:

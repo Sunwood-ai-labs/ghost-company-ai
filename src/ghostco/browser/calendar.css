@@ -33,7 +33,10 @@
 #gc-workspace .gc-plan-row[data-role=research] {border-inline-start-color:#a299e9;}
 #gc-workspace .gc-plan-row[data-role=qa] {border-inline-start-color:#67c2a1;}
 #gc-workspace .gc-plan-row strong {font-size:16px;color:var(--gc-text);}
-#gc-workspace .gc-plan-form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;}
+#gc-workspace .gc-plan-fields {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start;
+    gap:12px; padding:5px; scroll-padding-block:8px;
+}
 #gc-workspace .gc-plan-form label:not([hidden]) {display:grid;gap:4px;min-width:0;font-weight:600; line-height:1.35;}
 #gc-workspace .gc-plan-form :is(input,select,textarea) {box-sizing:border-box;width:100%;min-width:0;max-width:100%;font-size:16px;font-weight:400;}
 #gc-workspace .gc-plan-form [data-field=allDay] {display:flex!important;align-items:center;gap:10px;}
@@ -41,6 +44,33 @@
 #gc-workspace .gc-plan-form :is([data-field=title],[data-field=allDay],[data-field=note],[data-field=repeat],.gc-plan-tools) {grid-column:1 / -1;}
 #gc-workspace .gc-plan-form textarea {min-height:72px;resize:vertical;}
 #gc-workspace .gc-plan-form button {flex:1;}
+#gc-workspace .gc-planner .gc-view-state {
+    display:block; padding:6px 10px; font-weight:700; color:var(--gc-text);
+    background:#f2f0ff; border-inline-start:4px solid #7166bf; border-radius:4px;
+}
+#gc-workspace .gc-plan-form > .gc-plan-actions {
+    flex:none; margin:0; padding-block:10px 0; border-top:1px solid var(--gc-border);
+}
+/* Only the fields scroll. The footer never covers a focused control. */
+@media (min-height:560px) {
+    #gc-workspace[open]:has(.gc-plan-form),
+    #gc-workspace:has(.gc-plan-form) :is(.gc-body,.gc-planner,.gc-plan-form) {
+        display:flex; flex-direction:column; min-height:0;
+    }
+    #gc-workspace:has(.gc-plan-form) :is(.gc-dialog-head,.gc-tabs,.gc-feedback) {flex:none;}
+    #gc-workspace .gc-plan-fields {overflow:auto; min-height:112px; overscroll-behavior:contain;}
+}
+@media (max-height:559px) {
+    #gc-workspace:has(.gc-plan-form) :is(.gc-dialog-head,.gc-tabs,.gc-feedback) {position:static;}
+    #gc-workspace:has(.gc-plan-form) {scroll-padding:8px;}
+}
+@media (min-width:820px) {
+    #gc-workspace:has(.gc-plan-form) {width:min(796px,calc(100vw - 24px));}
+    #gc-workspace .gc-plan-fields {grid-template-columns:repeat(4,minmax(0,1fr));}
+    #gc-workspace .gc-plan-form [data-field=title] {grid-column:span 2;}
+    #gc-workspace .gc-plan-form [data-field=repeat] {grid-column:span 1;}
+    #gc-workspace .gc-plan-form [data-field=note] {grid-column:span 3;}
+}
 #gc-workspace .gc-memo {white-space:pre-wrap;overflow-wrap:anywhere; padding:10px;background:#fff7e3;border-radius:10px;}
 #gc-workspace .gc-planner .gc-primary {background:#cef3e2;color:#234e47;border-color:#79bc9f;}
 #gc-workspace .gc-planner [data-action=confirm-cancel] {color:#803e2f;background:#ffebe1;}
@@ -56,12 +86,12 @@
     #gc-workspace .gc-planner .gc-plan-tools {margin-block:6px;}
     #gc-workspace .gc-plan-nav {grid-template-columns:1.2fr 1fr .9fr; gap:4px;}
     #gc-workspace .gc-date-grid {gap:0;}
-    #gc-workspace .gc-plan-form {column-gap:8px;}
+    #gc-workspace .gc-plan-fields {column-gap:8px;}
     #gc-workspace .gc-plan-form :is(input,select) {padding-inline:4px;}
     #gc-workspace .gc-dates strong {font-size:14px;}
 }
 @media(max-width:365px) {
-    #gc-workspace .gc-plan-form {grid-template-columns:minmax(0,1fr);}
+    #gc-workspace .gc-plan-fields {grid-template-columns:minmax(0,1fr);}
     #gc-workspace .gc-plan-nav button {font-size:13px;}
 }
 @media (forced-colors:active) {

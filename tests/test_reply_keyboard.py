@@ -10,11 +10,12 @@ ASSETS = Path(__file__).resolve().parents[1] / "src/ghostco/browser"
 
 
 @pytest.mark.skipif(os.getenv("GHOSTCO_TEST_CHROMIUM") != "1", reason="requires Chromium")
-def test_keyboard_across_a_short_thread():
-    asyncio.run(_thread())
+@pytest.mark.parametrize("permalink", [False, True])
+def test_keyboard_across_a_short_thread(permalink):
+    asyncio.run(_thread(permalink))
 
 
-async def _thread():
+async def _thread(permalink):
     from playwright.async_api import async_playwright, expect
 
     from tools.lab_briefs import _enter_thread
@@ -71,6 +72,22 @@ async def _thread():
             await expect(page.locator("#after")).to_be_focused()
             await page.keyboard.press("Tab")
             await expect(page.locator("#format")).to_be_focused()
+            if permalink:
+                # The first Shift+Tab on a highlighted permalink returns focus
+                # to the post itself on keyup, after the normal Tab movement.
+                await page.evaluate("""() => {
+                    const section = document.querySelector('section');
+                    const post = document.createElement('div');
+                    post.className = 'a11y__section post';
+                    post.tabIndex = -1;
+                    post.append(...section.children);
+                    section.append(post);
+                    document.addEventListener('keyup', function jump(event) {
+                        if (event.key !== 'Tab' || !event.shiftKey) return;
+                        document.removeEventListener('keyup', jump);
+                        post.focus();
+                    });
+                }""")
             await _enter_thread(page, block, more)
             await expect(block).to_be_focused()
             assert await block.evaluate("""e => {

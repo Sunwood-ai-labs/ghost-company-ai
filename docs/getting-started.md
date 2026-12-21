@@ -2,7 +2,7 @@
 
 Start with a local file you can inspect. Then connect one Mattermost bot and try rejecting a proposal before you approve one. Add a private room only after the owner DM works.
 
-This guide covers v0.4.2. Start in the root of your [Ghost Company source checkout](https://github.com/Sunwood-ai-labs/ghost-company-ai). Use the same revision for the receiver and plugin. Some CLI messages and bot replies are in Japanese. The [disposable lab guide](self-checks.md) shows what has been verified before connecting any account.
+This guide covers v0.4.3. Start in the root of your [Ghost Company source checkout](https://github.com/Sunwood-ai-labs/ghost-company-ai). Use the same revision for the receiver and plugin. Some CLI messages and bot replies are in Japanese. The [disposable lab guide](self-checks.md) shows what has been verified before connecting any account.
 
 ## 1. Try the offline demo
 
@@ -31,7 +31,7 @@ The demo simulates the DM, model and approval. It runs a fixed program locally a
 
 ## 2. Install the required Mattermost plugin
 
-The offline demo is the only step here that can simulate approval. For the connected walkthrough, use Mattermost 10.11.0 or later on Linux amd64. Back up the installation. Download `ghost-company-v0.4.2.tar.gz` from the [release](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.4.2) and compare its SHA-256 with `SHA256SUMS.txt`. To build the archive yourself, use the activated Python environment, Go 1.24.3 or newer and a POSIX shell. Choose an unused archive name.
+The offline demo is the only step here that can simulate approval. For the connected walkthrough, use Mattermost 10.11.0 or later on Linux amd64. Back up the installation. Download `ghost-company-v0.4.3.tar.gz` from the [release](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.4.3) and compare its SHA-256 with `SHA256SUMS.txt`. To build the archive yourself, use the activated Python environment, Go 1.24.3 or newer and a POSIX shell. Choose an unused archive name.
 
 ```sh
 python -m pip install .
@@ -87,7 +87,7 @@ Docker mounts the workspace at `/work` and runs as UID/GID 65534 with a read-onl
 
 ### Choose a model for a new request
 
-For a local setup, follow [the OpenCode and Ollama guide](harnesses.md). Check each connection on the receiver. In Rin's DM, use `!models` to find the registered names. The [example](../examples/harnesses-opencode-local.json) uses `!models set single office` for Rin and `!models set dev engineering` for Takumi. Send a fresh request after switching. The highlighted part is what you can copy and send. No command runs when you select it.
+For a local setup, follow [the OpenCode and Ollama guide](harnesses.md). Check each connection on the receiver. In Rin's DM, use `!models` to find the registered names. The [example](../examples/harnesses-opencode-local.json) uses `!models set single office` for Rin and `!models set dev engineering` for Takumi. To ask Rin alone, start a new DM post with Rin’s name and a comma. Try “Rin, when does a 30-minute meeting starting at 10 end?” Open the replies under that post and ask a follow-up there. With the team enabled, this conversation still uses the `single` connection. It cannot run code, browse, or delegate a task. Start a separate request for team work. A saved assignment does not confirm connectivity. The highlighted part is what you can copy and send. No command runs when you select it.
 
 ## 3. Prepare Research, Dev and QA
 

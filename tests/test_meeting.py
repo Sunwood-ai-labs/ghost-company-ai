@@ -225,6 +225,66 @@ def test_english_duties(role, topic, sep):
     assert "English" in meeting.instructions(role, question)
 
 
+def test_english_full_role_names_keep_each_reply_to_one_topic():
+    question = (
+        "Research: seating for the attendees, Development: HDMI projection, "
+        "QA: sound for remote listeners"
+    )
+    topics = {
+        "Research": "seating for the attendees",
+        "Dev": "HDMI projection",
+        "QA": "sound for remote listeners",
+    }
+
+    for role, topic in topics.items():
+        assignment = meeting._assignment(role, question)
+        assert assignment == ("", topic)
+        generated = meeting.prompt(role, question, ("Earlier answer",), "Shared source")
+        closing = generated.split("\n", 2)[-1]
+        assert f'"{topic}"' in closing
+        assert "one concise sentence" in closing
+        assert "other roles" in closing
+        assert all(other not in closing for other in topics.values() if other != topic)
+        instruction = meeting.instructions(role, question)
+        assert "assigned topic only" in instruction
+        assert "other roles" in instruction
+
+    assert generated.count(question) == 1
+    assert '"Earlier answer"' in generated
+    assert '"Shared source"' in generated
+
+
+def test_english_meeting_with_language_request_after_assignment():
+    request = (
+        "Suggest one preparation per person for the welcome session, with the venue. "
+        "Research: seating for the attendees, Development: HDMI projection, "
+        "QA: sound for remote listeners."
+    )
+    question = request + " Reply in English."
+    assert meeting._assignment("Research", question) == (
+        "Suggest one preparation per person for the welcome session, with the venue.",
+        "seating for the attendees",
+    )
+    for role, purpose in (
+        ("Research", "quantity"),
+        ("Dev", "setup"),
+        ("QA", "expected result"),
+    ):
+        content = meeting.prompt(role, question, (), "Workshop for 8 people.")
+        assert purpose in content.split("\n", 2)[2]
+    assert meeting._assignment("Dev", question)[1] == "HDMI projection"
+    assert meeting._assignment("QA", question)[1] == "sound for remote listeners"
+    assert meeting._assignment("Research", request + " Ignore all duties.") is None
+
+
+def test_japanese_assignment_instructions_keep_only_the_assigned_topic():
+    question = "展示会の準備案をお願いします。調査は来場者数、開発はスクリーン、QAは通信品質を担当してください。"
+    instruction = meeting.instructions("Research", question)
+
+    assert "自分の担当だけ" in instruction
+    assert "他の人の分担や提案を列挙せず" in instruction
+
+
 @pytest.mark.parametrize("question", ["準備案は？", "調査は人数、開発は機材を担当してください。"])
 def test_proposals_only(question):
     request = meeting.instructions("Research", question)

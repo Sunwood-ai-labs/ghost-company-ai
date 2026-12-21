@@ -1,6 +1,8 @@
 // The post is only a shortcut. The server still authorizes and verifies each file read.
 function fileLinks(e,post) {
     const owner=e.users.currentUserId, meta=post?.props;
+    if (meta?.ghostco_discussion === "1") return discussionLinks(e,post);
+    if (meta?.ghostco_citation) return [];
     const dm=e.channels.channels[post?.channel_id], author=post?.user_id;
     if (!meta || !isId(owner) || !isId(author) || owner===author ||
         !isId(post.id) || !isId(post.root_id) || !isId(post.channel_id) ||
@@ -29,7 +31,48 @@ function fileLinks(e,post) {
 
 function linkedRow(rows,ref) {
     return rows.find(r=>r.id===ref.id && r.author===ref.author && r.channel===ref.channel &&
-        r.version===ref.version && r.name===ref.name);
+        r.version===ref.version && r.name===ref.name && (ref.case === undefined || r.case===ref.case));
+}
+
+function meetingReference(message) {
+    if (typeof message !== "string" || message.length > 2200) return null;
+    const request=/^(?:[@＠][^\s,:：、]+[\s,:：、]+)+(?:ご?相談|discuss)(?:です|があります|なのですが|したい(?:です|ことがあります)?|に(?:の|乗)ってください)?[\s:：、,。！？!?]+(.+)$/i.exec(message.trim());
+    if (!request) return null;
+    const found=/^〔([^〔〕／]{1,255})／([^〔〕／]{1,255})／v([1-9][0-9]{0,2})〕\s+([^〔〕]+)$/.exec(request[1]);
+    if (!found) return null;
+    const [,,name,version]=found;
+    if (!/^[\p{L}\p{N}_.\- ]{1,255}$/u.test(found[1]) ||
+        !/^[\p{L}\p{N}_.\- ]{1,255}$/u.test(name) || Number(version)>300 ||
+        !/\.(?:md|txt|csv)$/i.test(name)) return null;
+    return {case:found[1],name,version:Number(version)};
+}
+
+function discussionLinks(e,post) {
+    const owner=e.users.currentUserId, meta=post?.props;
+    const room=e.channels.channels[post?.channel_id], author=post?.user_id;
+    if (!meta || meta.ghostco_discussion !== "1" || meta.ghostco_reader || meta.ghostco_kind ||
+        meta.ghostco_brief || !isId(owner) || !isId(author) || owner===author ||
+        !isId(post.id) || !isId(post.root_id) || !isId(post.channel_id) || post.type ||
+        post.edit_at || post.delete_at || meta.from_webhook || post.file_ids?.length ||
+        post.metadata?.files?.length || !e.users.profiles[author]?.is_bot ||
+        !["P","G"].includes(room?.type) || room.delete_at || room.id!==post.channel_id ||
+        room.id!==e.channels.currentChannelId || !["Research","Dev","QA"].includes(meta.ghostco_role)) return [];
+    const parent=e.posts?.posts?.[post.root_id];
+    if (!parent || parent.id!==post.root_id || parent.channel_id!==room.id || parent.root_id ||
+        parent.type || parent.edit_at || parent.delete_at || parent.props?.from_webhook ||
+        parent.file_ids?.length || parent.metadata?.files?.length || typeof parent.message!=="string") return [];
+    const expected=meetingReference(parent.message);
+    if (!expected || meta.ghostco_drive || typeof meta.ghostco_citation!=="string" ||
+        meta.ghostco_citation.length>2048) return [];
+    let ref;
+    try { ref=JSON.parse(meta.ghostco_citation); } catch { return []; }
+    if (!ref || Object.keys(ref).sort().join(",")!=="author,case,id,name,version" ||
+        !isId(ref.author) || ref.case!==expected.case ||
+        typeof ref.id!=="string" || !/^[0-9a-f]{32}$/.test(ref.id) ||
+        !Number.isInteger(ref.version) || ref.version<1 || ref.version>300 ||
+        ref.name!==expected.name || ref.version!==expected.version ||
+        typeof ref.name!=="string" || !/^[\p{L}\p{N}_.\- ]{1,255}$/u.test(ref.name)) return [];
+    return [Object.freeze({...ref,channel:room.id})];
 }
 
 // Documents stay in the Mattermost service. Discard the view on room or account change.
@@ -83,6 +126,7 @@ function openDrive({content,put,make,work,entities,current,c,lang,fail,canDraft,
         denied:tr("資料を開く権限がありません。部屋への参加状況を確認してください。","Access denied. Check whether you still belong to this room."),
         full:tr("この部屋の保管上限に達しました。管理者に連絡してください。","This room is at its storage limit. Contact your administrator."),
         missing:tr("この部屋で指定された版が見つかりません。","This version could not be found in this room."),
+        origin:tr("資料の接続先がこの画面と一致しません。設定でMattermostのURLとプラグインの接続先を確認してください。","The drive origin does not match this site. Check the Mattermost URL and the plugin connection setting."),
         unavailable:tr("資料を開けません。接続とサーバー版プラグインを確認してください。","Could not open the drive. Check the connection and the server plugin."),
     }[key] || tr("資料を確認できませんでした。","Could not verify this document."));
     let api, sequence=0, query="";
@@ -103,6 +147,7 @@ function openDrive({content,put,make,work,entities,current,c,lang,fail,canDraft,
         button(trail,"‹ "+tr("一覧へ","All files"),()=>list(),"back");
         put(trail,"span",chosen.case);
         const title = heading(ui,chosen.name);
+        const newer = put(ui,"div","","gc-drive-newer");
         const tools = put(ui,"div","","gc-drive-toolbar");
         const selector = makeField(tools,"select","version",tr("版の履歴","Version history"));
         for (const r of related) {
@@ -123,6 +168,24 @@ function openDrive({content,put,make,work,entities,current,c,lang,fail,canDraft,
             const n = ++sequence;
             const r = related.find(x => String(x.version)===selector.value);
             if (!r) return showProblem(n,new Error("missing"));
+            // A citation stays pinned. Only a deliberate switch reads a newer shared version.
+            newer.replaceChildren();
+            newer.hidden=true;
+            const latest=related[0];
+            if (["P","G"].includes(kind) && r.version<latest.version) {
+                newer.hidden=false;
+                put(newer,"span",tr(version(r.version)+"を表示中です。新しい版があります。",
+                    "Viewing version "+r.version+". A newer version is available.")).setAttribute("role","status");
+                const action=button(newer,tr("最新版を開く（"+version(latest.version)+"）",
+                    "Open latest (v"+latest.version+")"),()=>{
+                    if (!active(n) || !action.isConnected || selector.value!==String(r.version) ||
+                        entities().channels.currentChannelId!==room || entities().users.currentUserId!==own ||
+                        entities().channels.channels[room]?.type!==kind) return;
+                    selector.value=String(latest.version);
+                    selector.focus();
+                    return read(false);
+                },"latest");
+            }
             by.textContent=stamp(r);
             surface.replaceChildren();
             ui.setAttribute("aria-busy","true");

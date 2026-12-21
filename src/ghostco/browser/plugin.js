@@ -216,6 +216,9 @@
                     put(roles, "li", name);
                 }
                 put(main, "p", tr("依頼主は通知の「この案件のDMを開く」からリンとの返信欄へ。検査後は !review で差分を確認できます。ほかの参加者は部屋で進捗を追えます。", "Choose Open this case in DM to go to the private thread with Rin. After QA, send !review to see the changes. Other members can follow progress in the room."));
+                put(main, "h3", tr("受付だけに相談する", "Ask the coordinator directly"));
+                put(main, "p", tr("受付のDMで、名前に読点を付けて「リン、」のように新しい質問を始めます。回答はその投稿の返信欄に届きます。", "Start a new DM post with the coordinator’s name and a comma, such as “Rin, ”. Open its replies to see the answer."));
+                put(main, "p", tr("接続先は !models で確認できます。受付だけを変えるには !models set single 登録名 を送ります。", "Send !models to see the available connections. To change only the coordinator’s, send !models set single NAME."));
                 put(main, "h3", tr("使い方と設定", "Help and settings"));
                 const links = put(main, "nav");
                 links.setAttribute("aria-label", tr("GitHubの公開資料を別タブで開く", "Open public GitHub guides in a new tab"));
