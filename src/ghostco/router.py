@@ -22,7 +22,7 @@ from .harnesses import ROLES, Registry
 from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
-from .model import Model, ModelError, NextStep, Proposal, ProviderError, exact_source
+from .model import WORK_REQUEST, Model, ModelError, NextStep, Proposal, ProviderError, exact_source
 from .names import DEFAULT_NAMES, Names
 from .office import LABEL, Office, command, help_text, targeted
 from .records import save_approval, save_document
@@ -44,10 +44,6 @@ _SHORT_ANSWER = re.compile(
     r"\b(?:reply|respond|answer|summarize|write) (?:only |in )?(?:a |one )?(?:short )?(?:sentence|line|word)\b",
     re.IGNORECASE,
 )
-_WORK = re.compile(
-    r"実行|操作|ファイル|書き込|保存|テスト|変更|修正|読み込|検索|スクリプト|プログラム|\b(?:file|run|test|python|execute|write to|save)\b",
-    re.IGNORECASE,
-)
 # Do not offer a program to someone asking for a list of suggestions.
 _POINTS = re.compile(
     r"箇条書き|(?:[二三四五六七八九十]|(?<![0-9０-９])[2-9２-９])(?:つ|点|項目|個)(?:だけ|ずつ|に|を|挙げ|教え|[。、？?]|$)|"
@@ -66,7 +62,7 @@ def _wants_list(text):
     return (
         _POINTS.search(text)
         and not _ONE_WORD.search(text)
-        and not _WORK.search(text)
+        and not WORK_REQUEST.search(text)
         and not _OTHER_FORMAT.search(text)
     )
 
@@ -588,17 +584,12 @@ class Run:
                 if proposal.code is not None:
                     raise Halt("FAILED", "ファイル名の回答にプログラムを含めることはできません。")
             elif not turn and conversation.changes:
-                proposal = await self.propose(
-                    instructions,
-                    messages,
-                    changes=conversation.changes,
-                    program=bool(_WORK.search(text)),
-                )
+                proposal = await self.propose(instructions, messages, changes=conversation.changes)
             elif not turn and _wants_list(text):
                 proposal = await self.propose("", messages, report=True, outline=True)
                 if proposal.code is not None:
                     raise Halt("FAILED", "一覧の回答にプログラムを含めることはできません。")
-            elif not turn and _SHORT_ANSWER.search(text) and not _WORK.search(text):
+            elif not turn and _SHORT_ANSWER.search(text) and not WORK_REQUEST.search(text):
                 proposal = await self.propose(
                     _reply_instructions(text),
                     messages,
@@ -607,8 +598,6 @@ class Run:
                 if proposal.code is not None:
                     raise Halt("FAILED", "回答だけを求める依頼で実行の提案を拒否しました。")
                 proposal = replace(proposal, summary=_concise_answer(text, proposal.summary))
-            elif _WORK.search(text):
-                proposal = await self.propose(instructions, messages, program=True)
             else:
                 proposal = await self.propose(instructions, messages)
             if verbatim and not turn and proposal.code != verbatim:

@@ -182,6 +182,11 @@ def _outline(content: str) -> Proposal:
     return Proposal(summary)
 
 
+WORK_REQUEST = re.compile(
+    r"実行|操作|ファイル|書き込|保存|テスト|変更|修正|読み込|検索|スクリプト|プログラム|\b(?:file|run|test|python|execute|write to|save)\b",
+    re.IGNORECASE,
+)
+
 _ANSWER = """あなたは Ghost Company の担当者。返答全体はコード枠で囲まず、JSON オブジェクト1個だけ。
 summary は質問の言語で結論から書く。複数の要点は Markdown で、短い見出しを **太字** にし、改行して各項目を「- 」で始める。識別子はインラインコードにする。
 複数の要点を返す場合の書式例。項目ごとに改行し、ハイフンの直後は半角スペースを一つ空ける。
@@ -223,7 +228,6 @@ class Agent:
         source: str | None = None,
         report: bool = False,
         outline: bool = False,
-        program: bool = False,
         after_success: bool = False,
         changes: str = "",
         paths: tuple[str, ...] = (),
@@ -296,8 +300,9 @@ JSON 以外は出力しない。"""
                 + instructions
             )
         else:
-            # Do not teach the program generator to put Markdown around Python.
-            preamble = _PROGRAM_INSTRUCTIONS if program else INSTRUCTIONS
+            # Prompt style is an internal detail. Other agents still receive the original request.
+            prompt = messages[-1].get("content", "") if messages else ""
+            preamble = _PROGRAM_INSTRUCTIONS if WORK_REQUEST.search(prompt) else INSTRUCTIONS
             instructions = f"{preamble}\n{instructions}"
             properties["code"] = {"type": ["string", "null"]}
         if changes:

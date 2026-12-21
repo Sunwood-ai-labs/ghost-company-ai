@@ -68,6 +68,31 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("桜会議室", self.dm.sent[-1][1])
         self.assertTrue(self.dm.tickets.empty())
 
+    async def test_program_style_is_internal_to_the_model_for_fixed_lab_cases(self):
+        from tools.lab_scenarios import FixedProposals, cases
+
+        for case, prompt in list(cases().items())[:14]:
+            with self.subTest(case=case):
+                model = FixedProposals(case, prompt, self.work)
+                self.router.model = model
+                await self.send(case, prompt, root=case)
+                run = self.router.active
+                ticket = asyncio.create_task(self.dm.tickets.get())
+                try:
+                    done, _ = await asyncio.wait(
+                        (run.task, ticket),
+                        return_when=asyncio.FIRST_COMPLETED,
+                        timeout=3,
+                    )
+                    self.assertIn(ticket, done)
+                    self.assertTrue(model.proposed)
+                    self.assertEqual(self.ledger.get(run.job_id).state, "WAITING")
+                finally:
+                    ticket.cancel()
+                    await asyncio.gather(ticket, return_exceptions=True)
+                    await self.router.close()
+        self.assertFalse(list(self.work.iterdir()))
+
     async def test_program_prompt_keeps_formatting_examples_out_of_file_requests(self):
         systems = []
 

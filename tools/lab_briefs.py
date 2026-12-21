@@ -187,7 +187,7 @@ async def _keyboard(mm, page, output):
         "xpath=ancestor::*[contains(@class,'post-message--collapsed')][1]"
     ).locator("#showMoreButton")
     toggle = article.locator("figure button")
-    await _capture(mm, page, output / "office-brief-keyboard-start.png")
+    await _capture(mm, page, output / "office-brief-forced-200-keyboard-start.png")
     await article.evaluate("""article => {
         window.gcFocusTrace = [];
         document.addEventListener('focusin', e => {
@@ -248,10 +248,35 @@ async def _keyboard(mm, page, output):
         finally { s.removeAllRanges(); }
     }""")
     )
-    await _capture(mm, page, output / "office-brief-keyboard.png")
+    await _capture(mm, page, output / "office-brief-forced-200-keyboard.png")
     await page.keyboard.press("Tab")
     await expect(toggle).to_be_focused()
     print("PASS mixed post code focus, scroll both axes and select verbatim", flush=True)
+
+
+async def _display_modes(mm, page, output):
+    """Hold the post and zoom fixed while comparing the two accessibility settings."""
+    thread = page.locator("#threadViewerScrollContainer")
+
+    async def verify(forced, contrast, wallpaper):
+        state = await thread.evaluate("""node => [
+            innerWidth, devicePixelRatio, document.documentElement.dataset.gcPalette,
+            matchMedia('(forced-colors: active)').matches, matchMedia('(prefers-contrast: more)').matches,
+            getComputedStyle(node).backgroundImage.includes("data:image/png;base64,")
+        ]""")
+        require(state == [640, 2, "pastel", forced, contrast, wallpaper])
+
+    await verify(True, True, False)
+    try:
+        await page.emulate_media(forced_colors="none", contrast="more")
+        await verify(False, True, False)
+        await page.emulate_media(forced_colors="none", contrast="no-preference")
+        await verify(False, False, True)
+        await _capture(mm, page, output / "office-brief-pastel-200.png")
+    finally:
+        await page.emulate_media(forced_colors="active", contrast="more")
+    await verify(True, True, False)
+    print("PASS same DM at 200%: pastel wallpaper restored without changing palette", flush=True)
 
 
 async def _access(pw, mm, post, output, identifier):
@@ -290,7 +315,8 @@ async def _access(pw, mm, post, output, identifier):
                 await command.evaluate("""e=>!e.closest('button,a,[role=button]') &&
                 getComputedStyle(e).outlineStyle !== 'none'""")
             )
-            await _capture(mm, page, output / "office-brief-zoom.png")
+            await _capture(mm, page, output / "office-brief-forced-200-model.png")
+            await _display_modes(mm, page, output)
             print("PASS model ID 128 characters at 200% and forced colors", flush=True)
             await _keyboard(mm, page, output)
         finally:
