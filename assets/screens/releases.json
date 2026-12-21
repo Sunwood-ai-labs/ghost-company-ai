@@ -264,5 +264,8 @@
   },
   "v0.8.1": {
     "no_ui": "The Windows receiver opens existing private session files through an extended path. The Mattermost interface and operator console are unchanged."
+  },
+  "v0.8.2": {
+    "no_ui": "This release changes the operator CLI and the environment supplied to local processes. The Mattermost interface and operator console have no visual changes."
   }
 }

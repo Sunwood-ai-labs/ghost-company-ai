@@ -10,7 +10,9 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
-## v0.8.2　容量点検の誤報を受け渡し時に見つける
+## v0.8.2　点検表の照合と Grok の保存先
+
+[更新ガイド](guides/v0.8.2.md) · [英語の変更点](releases/v0.8.2.md)
 
 [警告件数を照合する機能](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/99)を追加しました。運用 PC で元のバイト数から警告件数を計算し直し、申告違いと点検表の差し替えを区別します。[コマンドの使い方](ghost-runtime.md#4-手元で点検する)と[実測記録](verification.md)を掲載しています。定期実行と担当間の引き継ぎを長期で確かめる作業は [#96](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/96) で続けます。
 
