@@ -288,6 +288,7 @@ def main(argv: list[str]) -> int:
     for action, hint in (
         ("local", "導入済みの Ollama モデルを運用者用の選択肢に追加"),
         ("probe", "登録済みの Ollama モデルに検査用の短い質問を1回送る"),
+        ("acp-check", "このPCの OpenCode を一時起動し、純正 ACP からローカルモデルへ疎通確認"),
     ):
         local = commands.add_parser(action, help=hint, allow_abbrev=False)
         local.add_argument("model", help="タグ付きのモデル名")
@@ -307,7 +308,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if args.profile and (
         len(args.profile) != 1
-        or args.action in {"install", "check", "capacity", "lessons"}
+        or args.action in {"install", "check", "capacity", "lessons", "acp-check"}
         or not re.fullmatch(r"[a-z][a-z0-9-]{0,31}", args.profile[0])
     ):
         parser.error(
@@ -321,6 +322,19 @@ def main(argv: list[str]) -> int:
         root = checked(home)
         if args.action in ("install", "check"):
             print(INFO)
+            return 0
+        if args.action == "acp-check":
+            from .native_acp import check
+
+            try:
+                check(root, args.model, args.origin)
+            except subprocess.TimeoutExpired:
+                raise ValueError(
+                    "ACP の接続試験が制限時間を超えました。OpenCode と Ollama の応答を確認してください。"
+                ) from None
+            print(
+                f"OpenCode の ACP から {args.model} の応答を確認しました。社員の設定は変わりません。"
+            )
             return 0
         folder = _path(home / "native" / profile)
         if (
