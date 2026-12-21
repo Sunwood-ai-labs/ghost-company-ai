@@ -27,6 +27,7 @@ function commandHints(text) {
     if (/^(?: {4}| {0,3}\t)/m.test(text)) return [];
     const args = {
         repo: /^ (?:list|unlink|link (?:NAME|[a-z][a-z0-9-]{0,23}) (?:issue [1-9][0-9]*(?: pr [1-9][0-9]*)?|pr [1-9][0-9]*))\b/,
+        ghost: /^ (?:single|research|dev|qa|queue|pause|resume|clear)\b/,
         models: /^ set (?:single|research|dev|qa) (?:[a-zA-Z0-9_-]+|登録名)/,
         approve: /^ (?:[a-f0-9]{8}|番号)(?![a-zA-Z0-9_-])/,
         reject: /^ (?:[a-f0-9]{8}|番号)(?![a-zA-Z0-9_-])/,

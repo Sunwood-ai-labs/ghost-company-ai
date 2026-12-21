@@ -10,7 +10,20 @@ import sys
 import tempfile
 from pathlib import Path
 
-CASES = ("memory", "learning", "commons", "board", "transfer", "rights", "acp", "queue", "company")
+CASES = (
+    "memory",
+    "learning",
+    "commons",
+    "board",
+    "transfer",
+    "rights",
+    "acp",
+    "queue",
+    "company",
+    "correction",
+    "due",
+    "social",
+)
 
 
 def child(name: str):
@@ -44,7 +57,7 @@ def child(name: str):
                 expected = [sys.executable, "-I", "-S", "-B", "-u", "-c", _PEER]
             expected_cmd = subprocess.list2cmdline(expected) if os.name == "nt" else expected
             if (
-                name not in {"transfer", "acp"}
+                name not in {"transfer", "acp", "correction"}
                 or cmd != expected_cmd
                 or not Path(args[2]).resolve().is_relative_to(base)
             ):
