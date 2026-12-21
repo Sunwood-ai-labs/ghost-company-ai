@@ -82,6 +82,16 @@ test('fenced code is a localized keyboard focus target with literal selectable t
     assert.equal(pre.props['aria-label'], english ? 'Code block' : 'コードブロック');
     assert.deepEqual(tags(pre.children), ['code']);
     assert.deepEqual(pre.children[0].children, [raw]);
+    const scroll = [];
+    const block = {
+      matches: (what) => what === ':focus-visible',
+      scrollIntoView: ({block, inline}) => scroll.push([block, inline]),
+    };
+    pre.props.onFocus({target: block, currentTarget: block});
+    pre.props.onFocus({target: {}, currentTarget: block});
+    block.matches = () => false;
+    pre.props.onFocus({target: block, currentTarget: block});
+    assert.deepEqual(scroll, [['center', 'nearest']]);
     if (draw === localized) english = true;
   }
 });

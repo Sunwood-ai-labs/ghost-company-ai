@@ -58,7 +58,13 @@ function renderRichText(h, source, diagram) {
       }
       const label = typeof tr === 'function' ? tr('コードブロック', 'Code block') : 'コードブロック';
       blocks.push(h('pre', {
-        key: 'r' + serial++, tabIndex: 0, role: 'region', 'aria-label': label
+        key: 'r' + serial++, tabIndex: 0, role: 'region', 'aria-label': label,
+        onFocus(event) {
+          const box = event.currentTarget;
+          if (event.target === box && box.matches(':focus-visible')) {
+            box.scrollIntoView({block: 'center', inline: 'nearest'});
+          }
+        }
       }, element('code', code)));
       i = end + 1;
     } else if (title) {

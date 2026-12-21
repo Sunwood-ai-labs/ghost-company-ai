@@ -110,14 +110,41 @@ async def _ordinary(page, mm, post, output):
     await _capture(mm, page, output / "office-brief-answer-en.png")
 
 
-async def _seek_reverse(page, target):
-    # Other posts in the centre column can also contain figures. As in
-    # journey_access, traverse the workspace, not just the first 40 controls.
-    for _ in range(72):
-        await page.keyboard.press("Shift+Tab")
-        if await target.evaluate("e => e.matches(':focus')", timeout=1500):
+async def _enter_thread(page, region, more):
+    # Mattermost focuses its channel editor on a permalink jump. Ctrl+F6 is
+    # the web client's shortcut for moving between its navigation regions.
+    # Enter the thread with the keyboard before traversing its controls.
+    async def location():
+        return await page.evaluate("""() => {
+            const node = document.activeElement;
+            if (node.closest('#threadViewerScrollContainer')) return 'posts';
+            if (node.closest('#rhsContainer, .sidebar--right'))
+                return node.matches('textarea,[contenteditable=true]') ? 'editor' : 'panel';
+            return 'outside';
+        }""")
+
+    where = await location()
+    for _ in range(12):
+        if where != "outside":
+            break
+        await page.keyboard.press("Control+F6")
+        where = await location()
+    print(f"Keyboard workspace region {where}", flush=True)
+    if where == "outside":
+        raise AssertionError("thread is unreachable from the keyboard")
+    step = "Shift+Tab" if where == "editor" else "Tab"
+    for _ in range(36):
+        if (
+            await region.evaluate("e => e.matches(':focus')", timeout=1500)
+            and not await more.is_visible()
+        ):
             return
-    raise AssertionError("code demo is unreachable by keyboard")
+        if await more.count() and await more.evaluate("e => e.matches(':focus')"):
+            await page.keyboard.press("Enter")
+            await more.wait_for(state="hidden", timeout=2500)
+            step = "Shift+Tab"
+        await page.keyboard.press(step)
+    raise AssertionError("code demo is unreachable within the thread")
 
 
 async def _keyboard(mm, page, output):
@@ -154,6 +181,7 @@ async def _keyboard(mm, page, output):
         "xpath=ancestor::*[contains(@class,'post-message--collapsed')][1]"
     ).locator("#showMoreButton")
     toggle = article.locator("figure button")
+    await _capture(mm, page, output / "office-brief-keyboard-start.png")
     await article.evaluate("""article => {
         window.gcFocusTrace = [];
         document.addEventListener('focusin', e => {
@@ -167,11 +195,9 @@ async def _keyboard(mm, page, output):
         });
     }""")
     try:
-        if await more.is_visible():
-            await _seek_reverse(page, more)
-            await page.keyboard.press("Enter")
-            await more.wait_for(state="hidden", timeout=2500)
-        await _seek_reverse(page, toggle)
+        await _enter_thread(page, region, more)
+        await expect(region).to_be_focused()
+        await page.keyboard.press("Tab")
         await expect(toggle).to_be_focused()
         await page.keyboard.press("Shift+Tab")
     finally:
