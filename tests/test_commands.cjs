@@ -190,6 +190,37 @@ test("emphasize the verified original summary and preserve exact vote lines", ()
     }
 });
 
+test("case controls are highlighted after the optional subject and assignment", () => {
+    const options={root_id:"",props:{}};
+    const details="案件 G-34A7-52FA　種別 修正と検査　リン（受付）\nこの投稿の「返信」を開き、承認・拒否を送ってください。\n";
+    const tail="!status で確認　!stop で停止";
+    for (const subject of ["", "件名　登録資料でログインの待機時間\n", "件名　login timeout\n"]) {
+        const text=subject+details+tail;
+        assert.equal(hint(text,options),subject+details+"**!status** で確認　**!stop** で停止");
+        for (const extra of [{edit_at:1},{user_id:"other"},{props:{from_webhook:"true"}}])
+            assert.equal(hint(text,{...options,...extra}),text);
+    }
+    for (const subject of ["!usage","@all", "x".repeat(27), "name\n!stop", "漢".repeat(25), "https://example.org", "**title**"]) {
+        const text="件名　"+subject+"\n"+details+tail;
+        assert.equal(hint(text,options),text);
+    }
+});
+
+test("emphasize both the original review heading and the verified case and change count", () => {
+    const props={ghostco_kind:"review",ghostco_reader:"me",ghostco_drive:"refs"};
+    const head="変更と検査　1/2　QA 合格・未反映";
+    const details="\n提出版 Pabc12345…\n次のページは !review 2。判断方法は最終ページにあります。";
+    for (const suffix of ["","　変更ファイル 2件","　案件 G-72D3-042B","　案件 G-72D3-042B　変更ファイル 2件"]) {
+        assert.equal(hint(head+suffix+details,{props}),"**"+head+suffix+"**"+details.replace("!review 2","**!review 2**"));
+        const text=head+suffix+details;
+        assert.equal(hint(text,{props:{...props,ghostco_reader:"other"}}),text);
+    }
+    for (const suffix of ["　案件 G-0000", "　変更ファイル 0件", "　変更ファイル -1件", "　案件 G-72D3-042B　**extra**", "　変更ファイル 2件　採用"]) {
+        const label=head+suffix;
+        assert.equal(hint(label,{props}),label);
+    }
+});
+
 test("receipt headings keep the version together and never inherit command styling", () => {
     const title = "承認待ち　Dev · タクミ　修正案を作成（第1版）";
     const span = textContent => {
