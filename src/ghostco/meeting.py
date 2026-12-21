@@ -264,9 +264,10 @@ def prompt(role: str, question: str, history: tuple[str, ...], document: str = "
     if split := _assignment(role, question):
         common, topic = split
         closing = (
-            f"{_TITLES[role]}担当のあなたが提案する対象は「{topic}」です。"
-            "自分の担当だけを、他の人の分担や提案を列挙せず、資料の事実に基づく具体的な一案を"
-            "60字程度の一文で伝えます。"
+            (f"共通条件：{common}\n" if common else "")
+            + f"{_TITLES[role]}担当として「{topic}」だけに一文で答えます。"
+            "資料全体の要約は不要です。ほかの作業を連ねず、必要な固有名詞と数字を残します。"
+            + _ADVICE[role]
         )
         if not _ASSIGNMENT.search(question):
             closing = (
@@ -277,8 +278,18 @@ def prompt(role: str, question: str, history: tuple[str, ...], document: str = "
             )
             if common:
                 closing += f"\nShared requirements: {common}"
-        elif common:
-            closing += f"\n自分の回答でも必ず守る条件：{common}"
+        elif re.search(r"人数|台数|数量|必要数|個数|日付|時刻|何時", topic):
+            closing += (
+                f" 「{topic}」は単位を含めて示し、それ以外の手順や準備品に触れないでください。"
+            )
+        if _ASSIGNMENT.search(question) and common:
+            # Keep a named fact requested for every role, even for numeric briefs.
+            required = re.search(r"([一-鿿ァ-ヶー]{1,10}名)を(?:入れ|含め|添え|明記)", common)
+            if required:
+                name = required[1]
+                closing += f"\n資料から「{name}」と「{topic}」の両方を含む一文にしてください。"
+                if re.search(r"人数|台数|個数|数量|必要数", topic):
+                    closing += f" 書式は「（{name}）の{topic}は（数と単位）です。」とし、括弧は実際の値に置き換えます。"
     return (
         f"あなたは社員の{role}（{_DUTIES[role]}）です。"
         "最新の依頼は最後のquestionです。historyは過去の応答です。"

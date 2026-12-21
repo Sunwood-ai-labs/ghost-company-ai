@@ -59,6 +59,15 @@ def on_topic(role: str, text: str) -> bool:
         re.IGNORECASE,
     ):
         return False
+    # Numbers alone can pass even when Research takes over both other jobs.
+    # These exclusions belong to this particular lab brief, not to real meetings.
+    outside = {
+        "Research": r"投影|プロジェクタ|映像|HDMI|パソコン|音声|音質|マイク|音量",
+        "Dev": r"音声|音質|マイク|音量|席の確保|座席",
+        "QA": r"投影|プロジェクタ|映像|HDMI|座席",
+    }
+    if re.search(outside[role], text, re.IGNORECASE):
+        return False
     signal = {
         "Research": r"(?<!\d)(?:12|１２|十二)[人名]",
         "Dev": r"投影|プロジェクタ|映像|接続|HDMI",

@@ -22,6 +22,8 @@ Use one Mattermost team per company. Register existing private department channe
 
 **Remove → Confirm removal** hides the department from everyone’s list. The channel, membership, files and saved plans remain. Register the same channel again to reopen department plans. To revoke file access, remove the member in Mattermost and check they cannot fetch the file again. Copies already downloaded remain.
 
+Personal plans use the signed-in member’s Mattermost preferences. Removing access to a channel closes the current view once the Web App receives the update. It does not erase a member’s own private notes. A membership change and a preferences write cannot be committed together. If they overlap, a save to that member’s original department category may succeed even if the final check reports a change.
+
 ## If a change fails
 
 Choose **Reload** and check the latest list before repeating a change. If the destination changed, select it again. For access errors, check team and channel membership, read access and management permission. If the directory still fails to load, verify the HTTPS site, sign-in and enabled server plugin. If a plan save was uncertain, reopen the same scope and check for the plan before adding it again.

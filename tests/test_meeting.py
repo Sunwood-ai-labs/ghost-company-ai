@@ -186,7 +186,8 @@ def test_explicit_split_preserves_shared_request_and_highlights_only_one_topic(r
         question not in prompt and f'"question": "展示会の準備案をお願いします。 {topic}"' in prompt
     )
     tail = prompt.split("\n", 2)[-1]
-    assert tail.endswith("展示会の準備案をお願いします。")
+    assert tail.startswith("共通条件：展示会の準備案をお願いします。")
+    assert tail.index("展示会の準備案") < tail.index(topic)
     assert f"「{topic}」" in tail and "展示会の準備案" in tail
     assert "広告" not in tail and "別の議題" not in tail
     request = meeting.instructions(role, question)
@@ -384,3 +385,15 @@ def test_explicit_duties_do_not_pass_colleagues_tasks_to_the_model_or_its_histor
         for sent in (history, prompt):
             assert own in sent and "展示会の準備を相談します。" in sent
             assert all(t not in sent for t in tasks if t != own)
+
+
+@pytest.mark.parametrize("label", ["会場名", "支店名", "プロジェクト名"])
+def test_shared_required_name_survives_a_numeric_assignment(label):
+    text = f"{label}を入れて、説明会の準備を提案して。調査は人数、開発は機材、検査は音声を担当してください。"
+    for role in ALL:
+        prompt = meeting.prompt(role, text, (), "商品名を添えて、予算も提示して。")
+        closing = prompt.split("\n", 2)[2]
+        expected = {"Research": "人数", "Dev": "機材", "QA": "音声"}[role]
+        assert f"「{label}」と「{expected}」の両方" in closing.splitlines()[-1]
+        assert "商品名" not in closing
+        assert "手順や準備品" not in closing or role == "Research"
