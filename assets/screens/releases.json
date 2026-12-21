@@ -180,5 +180,27 @@
       "assets/screens/v0.4.2/permission.png": "883ca81ce54f592c6bc4e2a9707ff7add738f694ba4e842353b3656f36bc351d",
       "assets/screens/v0.4.2/decision.png": "e4ff9908d28af190fb77e48c244e5ea3d05794517fbe8188f4fa6b43be6bee32"
     }
+  },
+  "v0.4.3": {
+    "runs": {
+      "assets/screens/v0.4.3/models.png": 50734772549,
+      "assets/screens/v0.4.3/answer.png": 50734772549,
+      "assets/screens/v0.4.3/meeting.png": 50734774662,
+      "assets/screens/v0.4.3/cited.png": 50734774662,
+      "assets/screens/v0.4.3/latest.png": 50734774662,
+      "assets/screens/v0.4.3/schedule.png": 50734776843,
+      "assets/screens/v0.4.3/review.png": 50734776843,
+      "assets/screens/v0.4.3/source.png": 50734776843
+    },
+    "images": {
+      "assets/screens/v0.4.3/models.png": "6b2ebeb8b0fc4f3b92e6d05337405e2462df3b8b8dd4b7144f2ed2f41ff65e3b",
+      "assets/screens/v0.4.3/answer.png": "0d049ba97bc172b470329c090f0e765cef0a4833a771280bf93898ea08fb1780",
+      "assets/screens/v0.4.3/meeting.png": "230a72d29bd7d5959fe6320bc458f643d4f63d42b0a6b4bdd051db93a209662c",
+      "assets/screens/v0.4.3/cited.png": "263037f0d1ad9740db9ec0c4102ffb61008ad7cb7c7b78d8b19402a4cb567230",
+      "assets/screens/v0.4.3/latest.png": "e3d382df5c00fd77a141f474a23cce9f006d9b7ec846ed7d0404f019b90b9c6a",
+      "assets/screens/v0.4.3/schedule.png": "29e4d8ede219634a79bb63883501a9ffccf5e5c87b77897008cef11172fd09ea",
+      "assets/screens/v0.4.3/review.png": "0d16b78bb430116ef1a6fcc946912518a145a981ef808160b72d0de1e321b908",
+      "assets/screens/v0.4.3/source.png": "17e7712059218153c43f98172fc8926204db4474cac5d40871a66121e099ff55"
+    }
   }
 }
