@@ -246,3 +246,29 @@ class NativeInboxTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("入らない質問", [t[2] for t in self.turns])
         for job in queued:
             self.assertEqual(self.db.get(job.job_id).state, "CANCELLED")
+
+    async def test_notes_only_in_bound_thread_without_model_or_duplicate(self):
+        with patch("ghostco.native_relay.note", new=AsyncMock(return_value="保存済み")) as note:
+            await self.send("new", "!ghost remember sample 席数", "new")
+            note.assert_not_called()
+            await self.send("root", "!ghost qa 席数の確認")
+            await self.finish()
+            self.model.propose.reset_mock()
+            await self.send("memo", "!ghost remember sample 席数")
+            self.assertEqual(self.last(), "保存済み")
+            await self.send("memo", "!ghost remember sample 席数")
+            await self.send("bad", "!ghost forget *")
+            await self.send("else", "!ghost recall sample", "elsewhere")
+            note.assert_awaited_once_with(
+                self.settings.home, self.scope(), "qa", "!ghost remember sample 席数"
+            )
+            self.model.propose.assert_not_awaited()
+
+    async def test_running_session_rejects_note_change(self):
+        _, release = await self.hold_first()
+        with patch("ghostco.native_relay.note", new=AsyncMock()) as note:
+            await self.send("busy", "!ghost forget name")
+            self.assertIn("回答後", self.last())
+            note.assert_not_called()
+        release.set()
+        await self.finish()

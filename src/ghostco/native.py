@@ -14,6 +14,7 @@ import tarfile
 import tempfile
 import time
 import zipfile
+from contextlib import nullcontext
 from pathlib import Path, PurePosixPath
 
 import httpx
@@ -261,6 +262,11 @@ def main(argv: list[str]) -> int:
     console.add_argument(
         "--idle-seconds", type=int, default=7200, help="操作がないときの終了秒数（10〜86400）"
     )
+    clone = commands.add_parser(
+        "clone", help="運用者の個体を記憶と接続設定を除いて複製。追加の反応は無効"
+    )
+    clone.add_argument("source")
+    clone.add_argument("target")
     run = commands.add_parser("run", help="純正CLIを実行。例  ghostco native run ghost list")
     run.add_argument("args", nargs=argparse.REMAINDER)
     python = commands.add_parser("script", help="信頼する運用者の Python ファイルを純正SDKで実行")
@@ -289,17 +295,23 @@ def main(argv: list[str]) -> int:
         if args.action == "console":
             args.file = Path(__file__).with_name("native_console.py")
             args.args = [args.mode, str(args.idle_seconds)]
+        if args.action == "clone":
+            args.file = Path(__file__).with_name("native_clone.py")
+            args.args = [args.source, args.target]
+            env["PATH"] = env["TEMP"]
         words = args.args
         if words[:1] == ["--"]:
             words = words[1:]
         if args.action == "run" and not words:
             words = ["--help"]
-        return subprocess.run(
-            command(root, *words, script=getattr(args, "file", None)),
-            cwd=folder,
-            env=env,
-            check=False,
-        ).returncode
+        exclusive = args.action == "clone" or (args.action == "console" and args.mode == "serve")
+        with _locks(folder) if exclusive else nullcontext():
+            return subprocess.run(
+                command(root, *words, script=getattr(args, "file", None)),
+                cwd=folder,
+                env=env,
+                check=False,
+            ).returncode
     except (
         OSError,
         ValueError,

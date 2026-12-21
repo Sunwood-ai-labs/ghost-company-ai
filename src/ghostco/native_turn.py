@@ -105,6 +105,18 @@ def main():
     from harness_agent.runtime.session import Session
 
     req = read()
+    if (
+        isinstance(req, dict)
+        and set(req) == {"role", "note"}
+        and req["role"] in ("single", "research", "dev", "qa")
+    ):
+        import runpy
+
+        manage = runpy.run_path(str(Path(__file__).with_name("native_notes.py")))["manage"]
+        with closing(Session(Identity(req["role"]), None, session="mattermost")) as session:
+            message = manage(session, req["note"])
+        emit({"note": message})
+        return
     role, text = req["role"], req["text"]
     if (
         role not in ("single", "research", "dev", "qa")

@@ -29,6 +29,8 @@ CASES = (
     "chats",
     "skills",
     "persona",
+    "tasks",
+    "triggers",
 )
 
 

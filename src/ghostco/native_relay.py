@@ -7,10 +7,11 @@ import hashlib
 import json
 import os
 import sys
+from contextlib import asynccontextmanager
 from dataclasses import astuple
 from pathlib import Path
 
-from . import native
+from . import native, native_notes
 from .config import _path
 from .harnesses import ROLES
 from .model import ModelError
@@ -89,8 +90,9 @@ def _messages(history, text):
     return [*result, {"role": "user", "content": text}]
 
 
-async def turn(home, scope, role, text, reply):
-    if role not in ROLES or not 0 < len(text) <= MAX_TEXT:
+@asynccontextmanager
+async def _process(home, scope, role):
+    if role not in ROLES:
         raise ModelError(ERROR)
     try:
         root = await asyncio.to_thread(native.checked, home)
@@ -112,6 +114,22 @@ async def turn(home, scope, role, text, reply):
     except (OSError, ValueError) as exc:
         raise ModelError(ERROR) from exc
     try:
+        yield proc
+    except (OSError, ValueError) as exc:
+        raise ModelError(ERROR) from exc
+    finally:
+        if proc.returncode is None:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+            await asyncio.wait_for(proc.wait(), timeout=5)
+
+
+async def turn(home, scope, role, text, reply):
+    if not 0 < len(text) <= MAX_TEXT:
+        raise ModelError(ERROR)
+    async with _process(home, scope, role) as proc:
         async with asyncio.timeout(20):
             await _send(proc.stdin, {"role": role, "text": text})
             messages = _messages(await _read(proc.stdout, "history"), text)
@@ -124,12 +142,14 @@ async def turn(home, scope, role, text, reply):
             if actual != answer or await proc.wait() != 0 or await proc.stdout.read(1):
                 raise ModelError(ERROR)
         return actual
-    except (OSError, ValueError) as exc:
-        raise ModelError(ERROR) from exc
-    finally:
-        if proc.returncode is None:
-            try:
-                proc.kill()
-            except ProcessLookupError:
-                pass
-            await asyncio.wait_for(proc.wait(), timeout=5)
+
+
+async def note(home, scope, role, text):
+    native_notes.parse(text)
+    async with _process(home, scope, role) as proc, asyncio.timeout(20):
+        await _send(proc.stdin, {"role": role, "note": text})
+        proc.stdin.close()
+        message = await _read(proc.stdout, "note")
+        if await proc.wait() != 0 or await proc.stdout.read(1):
+            raise ModelError(ERROR)
+        return native_notes.receipt(text, message)

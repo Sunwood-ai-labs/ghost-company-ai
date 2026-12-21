@@ -7,18 +7,24 @@ import re
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import native_relay, readiness
+from . import briefs, native_notes, native_relay, readiness
 from .harnesses import ROLES
 from .ledger import Busy
 from .mattermost import Mattermost
 from .model import ModelError
 
-GUIDE = (
+GUIDE = briefs.Brief(
     "**純正 Ghost Bot と相談**\n"
-    "新しい本人DMで `!ghost single 質問` を送ってください。続きは同じ返信欄で話せます。\n"
-    "受付は `single`、調査は `research`、開発は `dev`、検査は `qa` です。\n"
-    "会話はこのPCの専用領域に保存され、履歴と質問をその担当のモデルに渡します。"
-    "コードの実行や外部操作はできません。"
+    "受付のDMで新しい投稿を作り、`!ghost single` の後に質問を書きます。続きは同じ返信欄へ。\n\n"
+    "- 受付 `single`　調査 `research`　開発 `dev`　検査 `qa`\n"
+    "- この会話のメモ `!ghost notes`　順番待ち `!ghost queue`　停止 `!stop`\n\n"
+    "運用PCに会話を保存し、直近の履歴と質問を担当のモデルに渡します。コードの実行や外部操作はできません。",
+    "**Chat with Ghost Bot**\n"
+    "Start a new DM post to the coordinator with `!ghost single` followed by your question. Reply in that thread to continue.\n\n"
+    "- Coordinator `single` · Research `research` · Development `dev` · Testing `qa`\n"
+    "- Notes `!ghost notes` · Waiting requests `!ghost queue` · Stop `!stop`\n\n"
+    "Chats stay on the host. Your question and recent turns go to the assigned model. This chat cannot run code or perform external actions.",
+    "help",
 )
 _START = re.compile(r"!ghost[ \t　]+(single|research|dev|qa)\s+(.+)", re.DOTALL)
 CONTROL = {"!ghost pause", "!ghost resume", "!ghost queue", "!ghost clear", "!stop"}
@@ -66,6 +72,7 @@ class Inbox:
     def __init__(self, router):
         self.router = router
         self.lines = {}
+        self.notes_in_progress = set()
 
     def _discard_waiting(self, line):
         count = len(line.waiting)
@@ -142,7 +149,8 @@ class Inbox:
 
     async def handle(self, scope, post, text):
         """Called only after Mattermost verifies the owner and excludes Office topics."""
-        explicit = text.split(maxsplit=1)[0] == "!ghost"
+        tokens = text.split(maxsplit=2)
+        explicit = tokens[0] == "!ghost"
         if post.office or (post.is_root and not explicit):
             return False
         db = self.router.ledger
@@ -155,6 +163,32 @@ class Inbox:
                 await self.router.reply(scope, message)
             return True
 
+        if binding and explicit and len(tokens) >= 2 and tokens[1] in native_notes.COMMANDS:
+            if not db.import_posts(scope.site, scope.owner, [post.post_id]):
+                return True
+            line = self.lines.get(scope)
+            if scope in self.notes_in_progress or (line and (line.task or line.waiting)):
+                await self.router.reply(
+                    scope, "処理中です。回答後か順番待ちを取り消した後に、もう一度送ってください。"
+                )
+                return True
+            self.notes_in_progress.add(scope)
+            try:
+                try:
+                    native_notes.parse(text)
+                    if isinstance(self.router.transport, Mattermost):
+                        await self.router.transport._private_target(scope.channel, scope.root)
+                    message = await native_relay.note(
+                        self.router.settings.home, scope, binding[0], text
+                    )
+                except ValueError:
+                    message = native_notes.help_reply()
+                except (RuntimeError, OSError):
+                    message = "メモの保存状態を確認できません。あとで同じ返信欄から `!ghost notes` で確認してください。"
+                await self.router.reply(scope, message)
+            finally:
+                self.notes_in_progress.discard(scope)
+            return True
         if binding and text in CONTROL:
             if db.import_posts(scope.site, scope.owner, [post.post_id]):
                 await self.router.reply(scope, await self._control(scope, text))
@@ -172,6 +206,8 @@ class Inbox:
             return await notice(
                 "この会話には4,000文字以内の質問だけを送ってください。担当の変更は新しいDMから行えます。"
             )
+        if scope in self.notes_in_progress:
+            return await notice("この会話のメモを確認中です。完了後にもう一度送ってください。")
         if not (self.router.settings.home / "native" / "runtime").is_dir():
             return await notice(
                 "純正Botをまだ使えません。運用PCで `ghostco native install` を実行してください。"
