@@ -290,6 +290,14 @@ def prompt(role: str, question: str, history: tuple[str, ...], document: str = "
                 closing += f"\n資料から「{name}」と「{topic}」の両方を含む一文にしてください。"
                 if re.search(r"人数|台数|個数|数量|必要数", topic):
                     closing += f" 書式は「（{name}）の{topic}は（数と単位）です。」とし、括弧は実際の値に置き換えます。"
+        if role == "QA" and re.search(r"\d{1,2}(?:時|[:：]\d{2})", question + "\n" + document):
+            closing += (
+                "\n開場や納期の時刻を検査開始の時刻と混同しないでください。"
+                "検査日時の指定がなければ、時刻を決めずに利用前の確認方法と合格条件だけを提案します。"
+                if _ASSIGNMENT.search(question)
+                else "\nAn opening or deadline is not an inspection start. Unless a test time is specified, "
+                "suggest a pre-use check and a pass condition without inventing a time."
+            )
     return (
         f"あなたは社員の{role}（{_DUTIES[role]}）です。"
         "最新の依頼は最後のquestionです。historyは過去の応答です。"

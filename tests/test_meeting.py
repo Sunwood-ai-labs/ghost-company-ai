@@ -397,3 +397,17 @@ def test_shared_required_name_survives_a_numeric_assignment(label):
         assert f"「{label}」と「{expected}」の両方" in closing.splitlines()[-1]
         assert "商品名" not in closing
         assert "手順や準備品" not in closing or role == "Research"
+
+
+@pytest.mark.parametrize(
+    "question,doc,term",
+    [
+        ("調査は人数、QAは点灯確認を担当してください。", "10時開場。来場は16人。", "検査開始"),
+        ("Research: audience, QA: audio", "Opening at 10:30.", "inspection start"),
+    ],
+)
+def test_qa_distinguishes_a_deadline_from_the_start_of_an_inspection(question, doc, term):
+    prompt = meeting.prompt("QA", question, (), doc)
+    assert term in prompt.split("\n", 2)[2]
+    assert doc in prompt
+    assert term not in meeting.prompt("Research", question, (), doc)
