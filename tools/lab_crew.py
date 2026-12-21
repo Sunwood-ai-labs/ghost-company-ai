@@ -36,6 +36,21 @@ REQUEST = (
 QA = "from pathlib import Path\nassert Path('timeout.txt').read_bytes() == b'30'\n"
 
 
+def code_shape(source: str) -> str:
+    """Only syntax counts may leave the disposable lab when a vote is denied."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return "invalid-syntax"
+    nodes = list(ast.walk(tree))
+    return (
+        f"statements={len(tree.body)} "
+        f"imports={sum(isinstance(n, (ast.Import, ast.ImportFrom)) for n in nodes)} "
+        f"calls={sum(isinstance(n, ast.Call) for n in nodes)} "
+        f"with={sum(isinstance(n, ast.With) for n in nodes)}"
+    )
+
+
 def delivery_cli(cfg, job_id, revision, *, adopted):
     """Run the installed CLI with a temporary home and no chat credentials."""
     target = cfg.workspace.parent / "adopted"
@@ -241,7 +256,13 @@ async def exercise(mm, cfg, channel, speakers, ui):
     dev_prompt, _ = await receive("承認待ち　Dev ")
     proposed, _ = await approval_files(mm, dev_prompt)
     require(len(proposed) <= 240 and "#" not in proposed and "\x00" not in proposed)
-    require(ast.dump(ast.parse(proposed)) in CREW_ALLOWED)
+    try:
+        allowed = ast.dump(ast.parse(proposed)) in CREW_ALLOWED
+    except (SyntaxError, ValueError):
+        allowed = False
+    if not allowed:
+        phase("Dev proposal refused before approval " + code_shape(proposed))
+        raise ValueError("unexpected Dev proposal")
     dev = await checked_vote(mm, dev_prompt, proposed)
     job = ledger.latest(scope)
     require(job.state == "WAITING" and job.step == 2 and job.calls == 2)

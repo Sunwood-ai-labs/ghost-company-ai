@@ -133,7 +133,13 @@ async def _develop(
         elif source is None and not decide:
             instruction = _DEV
             if submit_on_change:
-                instruction += "\n修正は1つのプログラムにまとめる。変更が入るとその版をQAに渡す。"
+                instruction += (
+                    "\n修正は1つのプログラムにまとめる。変更が入るとその版をQAに渡す。"
+                    "\n指定した内容の新しいテキストファイルを1つ作るだけなら、"
+                    "from pathlib import Path と Path の write_text だけを使う。"
+                    "ファイル名と本文は依頼の文字列をそのまま指定し、指定の文字コードと改行を守る。"
+                    "余計な出力や検査を加えない。"
+                )
             proposal = await run.propose(instruction, messages)
         elif not turn:
             proposal = await run.propose(_DEV, messages, source=source)

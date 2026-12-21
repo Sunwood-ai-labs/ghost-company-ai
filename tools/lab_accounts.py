@@ -179,6 +179,7 @@ async def run_profiles(mm, root):
             patch.object(BrowserType, "launch_persistent_context", temporary),
         ):
             for key in names:
+                print(f"STEP verify {key} session", flush=True)
                 await authenticate(key, key)
             work, personal = await select("work"), await select("personal")
             await accepted(work)
@@ -199,6 +200,22 @@ async def run_profiles(mm, root):
         await runner.cleanup()
 
 
+def diagnosis(error: Exception) -> str:
+    """Show the failure site behind the DM-safe BrowserError without exception text."""
+    parts = []
+    for _ in range(3):
+        sites = " ".join(
+            f"{frame.name}:{frame.lineno}"
+            for frame in traceback.extract_tb(error.__traceback__)
+            if frame.filename == __file__
+        )
+        parts.append(f"{type(error).__name__} at {sites}".rstrip())
+        if not isinstance(error.__context__, Exception):
+            break
+        error = error.__context__
+    return " <- ".join(parts)
+
+
 async def main():
     async with lab() as mm:
         await exercise(mm)
@@ -208,9 +225,4 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except Exception as exc:  # noqa: BLE001 - redact credentials and driver details
-        sites = " ".join(
-            f"{frame.name}:{frame.lineno}"
-            for frame in traceback.extract_tb(exc.__traceback__)
-            if frame.filename == __file__
-        )
-        raise SystemExit(f"Account lab failed ({type(exc).__name__}) at {sites}") from None
+        raise SystemExit(f"Account lab failed {diagnosis(exc)}") from None
