@@ -252,5 +252,14 @@
       "assets/screens/v0.7.0/channel-header-dev.png": "3f94115afa07c542b115473c8eff848089d3f13012b02d466d9653b37a875666",
       "assets/screens/v0.7.0/channel-header-choices.png": "dc3766ec300594662dffc0ac233e99059d0844f294ec6d0ec7fa4debba972006"
     }
+  },
+  "v0.8.0": {
+    "run": 50876901942,
+    "images": {
+      "assets/screens/v0.8.0/touch-ghost-review.png": "9a6e9d5dfb11ce8d82cf3a1be86d6bc99f4ae97b575f2d84ce77dcef39a7bfeb",
+      "assets/screens/v0.8.0/touch-ghost-memory.png": "ee158c43bae6058339c00e70721094561e818b715becb3f57247977911b1d484",
+      "assets/screens/v0.8.0/touch-ghost-reuse.png": "7cfe7ca0337cb40f6e171a52c7b81fa5f6472b8b78ec90e05b6ec2b1908d31ab",
+      "assets/screens/v0.8.0/ghost-tree.png": "782488d32cdcbc6bf39b431f69bc037ccb6f9c6bc3dbcf0c4524972e064c7fc7"
+    }
   }
 }

@@ -1,5 +1,9 @@
 # Ghost Bot と M3 Code から何を取り入れたか
 
+[v0.8.0 の82項目と検査範囲](comparison/ghost-v080.md) · [v0.7.0 時点](comparison/ghost-v070.md) · [本人 DM と管理画面の使い方](ghost-runtime.md)
+
+v0.8.0 では、本人 DM、運用者の端末、管理画面、純正 SDK の入口を分けて検査しています。下の表は更新前の v0.3.0 の比較記録です。
+
 [README in English](../README.md) · [日本語](../README.ja.md) · [実行先の選択を15の観点で比べる](comparison/providers.md) · [開発タスク](tasks.md)
 
 Ghost Company v0.3.0 では、Mattermost の本人DMや登録した部屋から仕事を依頼できます。調査・開発・検査の役割を分け、依頼主が実行を承認します。Ghost Bot の自律学習や M3 Code の汎用開発環境まで備えた製品ではありません。

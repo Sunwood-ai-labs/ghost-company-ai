@@ -5,7 +5,7 @@ on:
       suite:
         description: "Select isolated checks"
         type: choice
-        options: [all, runtime, transport, inference, team, natural, office, speakers, crew, scenarios, drive, dialogue, meeting, journeys, journeys-ui]
+        options: [all, runtime, transport, inference, team, natural, office, speakers, crew, scenarios, drive, dialogue, ghost, meeting, journeys, journeys-ui]
         default: all
       capture_cert:
         description: "Optional base64 DER X.509 public certificate for encrypted synthetic office screenshots"
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.suite == 'all' && '["runtime","transport","inference","team","natural","office","speakers","crew","scenarios","drive","dialogue","meeting","journeys"]' || format('["{0}"]', inputs.suite)) }}
+        suite: ${{ fromJSON(inputs.suite == 'all' && '["runtime","transport","inference","team","natural","office","speakers","crew","scenarios","drive","dialogue","ghost","meeting","journeys"]' || format('["{0}"]', inputs.suite)) }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install '.[test,browser]'
-      - if: contains(fromJSON('["inference","natural","crew","office","speakers","scenarios","drive","dialogue","meeting","journeys","journeys-ui"]'), matrix.suite)
+      - if: contains(fromJSON('["inference","natural","crew","office","speakers","scenarios","drive","dialogue","ghost","meeting","journeys","journeys-ui"]'), matrix.suite)
         name: Check Chrome and load Japanese fonts before using the Web App
         env:
           LAB_SUITE: ${{ matrix.suite }}
@@ -123,6 +123,22 @@ jobs:
           echo '{"passed":false}' > "$GHOSTCO_SCREEN_DIR/office-layout.json"
           timeout -k 10s 900s python -B -m tools.lab_dialogue
           echo '{"passed":true,"turns":3,"readiness_checks":2}' > "$GHOSTCO_SCREEN_DIR/office-layout.json"
+      - if: matrix.suite == 'ghost'
+        name: Check native Ghost chats and hand off a rental decision across four roles
+        env:
+          GHOSTCO_BROWSER_CHANNEL: chrome
+          GHOSTCO_SCREEN_DIR: ${{ runner.temp }}/office
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$GHOSTCO_SCREEN_DIR" "$RUNNER_TEMP/console"
+          echo '{"passed":false}' > "$GHOSTCO_SCREEN_DIR/office-layout.json"
+          export GHOSTCO_NATIVE_LAB_HOME="$RUNNER_TEMP/ghost-native"
+          GHOSTCO_HOME="$GHOSTCO_NATIVE_LAB_HOME" timeout -k 5s 210s ghostco native install
+          GHOSTCO_HOME="$GHOSTCO_NATIVE_LAB_HOME" GHOSTCO_SCREEN_DIR="$RUNNER_TEMP/console" \
+            timeout -k 5s 115s python -B -m tools.lab_native_host
+          cp "$RUNNER_TEMP/console/native-tree.png" "$GHOSTCO_SCREEN_DIR/office-ghost-tree.png"
+          timeout -k 10s 1100s python -B -m tools.lab_native_office
+          echo '{"passed":true,"roles":4,"model_calls":7,"restarted":true,"resumed":1,"approvals":0,"executions":0}' > "$GHOSTCO_SCREEN_DIR/office-layout.json"
       - if: matrix.suite == 'meeting'
         name: Run a scripted discussion with three model-backed employees
         env:
@@ -211,7 +227,7 @@ jobs:
           else
             python -B -m tools.lab_office
           fi
-      - if: always() && (((matrix.suite == 'inference' || matrix.suite == 'drive' || matrix.suite == 'dialogue' || matrix.suite == 'meeting' || startsWith(matrix.suite,'journeys')) && inputs.suite == matrix.suite) || matrix.suite == 'crew' || (matrix.suite == 'speakers' && inputs.suite == 'speakers') || (matrix.suite == 'office' && inputs.suite == 'office')) && inputs.capture_cert != ''
+      - if: always() && (((matrix.suite == 'inference' || matrix.suite == 'drive' || matrix.suite == 'dialogue' || matrix.suite == 'ghost' || matrix.suite == 'meeting' || startsWith(matrix.suite,'journeys')) && inputs.suite == matrix.suite) || matrix.suite == 'crew' || (matrix.suite == 'speakers' && inputs.suite == 'speakers') || (matrix.suite == 'office' && inputs.suite == 'office')) && inputs.capture_cert != ''
         name: Seal only synthetic screenshots for the requesting operator
         env:
           PUBLIC_CERT: ${{ inputs.capture_cert }}
@@ -223,7 +239,7 @@ jobs:
           find . -maxdepth 1 -type f \( -name 'office-*.png' -o -name 'office-layout.json' \) -print0 \
             | tar --null --files-from=- -czf - \
             | openssl cms -encrypt -binary -aes-256-gcm -outform DER -out ../office.cms ../recipient.pem
-      - if: always() && (((matrix.suite == 'inference' || matrix.suite == 'drive' || matrix.suite == 'dialogue' || matrix.suite == 'meeting' || startsWith(matrix.suite,'journeys')) && inputs.suite == matrix.suite) || matrix.suite == 'crew' || (matrix.suite == 'speakers' && inputs.suite == 'speakers') || (matrix.suite == 'office' && inputs.suite == 'office')) && inputs.capture_cert != ''
+      - if: always() && (((matrix.suite == 'inference' || matrix.suite == 'drive' || matrix.suite == 'dialogue' || matrix.suite == 'ghost' || matrix.suite == 'meeting' || startsWith(matrix.suite,'journeys')) && inputs.suite == matrix.suite) || matrix.suite == 'crew' || (matrix.suite == 'speakers' && inputs.suite == 'speakers') || (matrix.suite == 'office' && inputs.suite == 'office')) && inputs.capture_cert != ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: office-encrypted

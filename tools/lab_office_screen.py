@@ -426,6 +426,7 @@ async def _ready_desk(dialog, *, guest=False):
     commands = await controls.evaluate_all("rows=>rows.map(row=>row.dataset.command)")
     expected = [
         "!models",
+        "!ghost",
         "!consult",
         "!repo",
         "!usage",

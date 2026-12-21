@@ -10,7 +10,9 @@
 
 The human owner sets priorities and approves each run. Rin handles requests, Shiori looks things up, Takumi proposes changes and Mio checks the submitted revision. In a private room, ask for opinions on a specific document or send the team a task. Execution decisions stay in the owner’s direct messages.
 
-[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.7.0](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.7.0) · [What changed](docs/releases/v0.7.0.md) · [Employee runtimes](docs/harnesses.md) · [15 scripted browser tests](docs/journey-results.md) · [Five AI agents exploring Mattermost (Japanese)](docs/live-personas.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
+[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.8.0](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.8.0) · [What changed](docs/releases/v0.8.0.md) · [Employee runtimes](docs/harnesses.md) · [15 scripted browser tests](docs/journey-results.md) · [Five AI agents exploring Mattermost (Japanese)](docs/live-personas.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
+
+**Ask a Ghost Bot in a private thread.** Once the [optional runtime](docs/ghost-runtime.en.md) is installed, send `!ghost auto` followed by a question in your DM with Rin. Keep a note for that conversation or manage its waiting questions. [See the DM and operator console](docs/releases/v0.8.0.md).
 
 **Which commit passed?** Keep the brief in the shared drive and [link its GitHub or Gitea issue and pull request](docs/repositories.md) in Rin’s private thread. Reply `!repo` to compare the original commit with the current one and see checks for that revision.
 
@@ -141,7 +143,7 @@ Reply with `!status` in the original DM. Check the job state, the delivery statu
 Install Git and Python 3.11 or newer. Choose a new output directory. Installation downloads dependencies. The demo itself runs offline.
 
 ```sh
-git clone --branch v0.7.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.8.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -152,7 +154,7 @@ cat ../ghostco-demo/hello.txt
 
 The demo simulates the DM, model and approval with a fixed local script. It checks that the folder is empty before approval, that `hello.txt` contains `テスト` (“test”) afterward, and that redelivery creates no additional run. See the [PowerShell commands](docs/getting-started.md#1-try-the-offline-demo) for Windows.
 
-Follow the [Mattermost and Docker setup](docs/getting-started.md#2-install-the-required-mattermost-plugin). Download the [Linux amd64 plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.7.0/ghost-company-v0.7.0.tar.gz) and compare its SHA-256 with `SHA256SUMS.txt` from the release. A Mattermost administrator can upload and enable the plugin in the System Console. Reload the Web App. The native mobile apps keep their own interface.
+Follow the [Mattermost and Docker setup](docs/getting-started.md#2-install-the-required-mattermost-plugin). Download the [Linux amd64 plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.8.0/ghost-company-v0.8.0.tar.gz) and compare its SHA-256 with `SHA256SUMS.txt` from the release. A Mattermost administrator can upload and enable the plugin in the System Console. Reload the Web App. The native mobile apps keep their own interface.
 
 To export the five optional 256 px avatars, run `ghostco avatars ./ghost-avatars` with a new destination. The human owner's avatar is `ceo.png`.
 
@@ -192,7 +194,7 @@ Sign-in and sharing are separate. Work and personal profiles require OS user iso
 - **One active job.** A request gets up to 900 seconds and 24 primary model calls. Approval expires after five minutes or when the job deadline arrives, whichever comes first. A stopped job may already have written files.
 - **Uncertain results.** When the status is `UNKNOWN`, further runs on that workspace pause. Check `!status` in the original thread before taking action. See [recovery steps](docs/getting-started.md#when-something-stops).
 - **Data handling.** Mattermost may retain DMs. The configured model can receive requests, selected document text, tool output and authorized page text. Keep secrets, personal profiles and unrelated files out of the workspace.
-- **Scope.** The workflow uses fixed roles. Compare [82 Ghost Bot features and 94 M3 Code features](docs/comparison.md), with source links and a separate inventory of command and tool definitions. [Upstream Ghost commands](docs/upstream.md) use an isolated local environment.
+- **Scope.** The workflow uses fixed roles. Compare [82 Ghost Bot features and 94 M3 Code features](docs/comparison.md), with source links and a separate inventory of command and tool definitions. [Ghost Bot verification](docs/comparison/ghost-v080.md) lists the entry point and limits for each feature. The [older management commands](docs/upstream.md) use a separate Python environment.
 
 ## Contribute and verify
 
@@ -202,7 +204,7 @@ Sign-in and sharing are separate. Work and personal profiles require OS user iso
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.7.0
+python -m tools.check_docs --tag v0.8.0
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools
