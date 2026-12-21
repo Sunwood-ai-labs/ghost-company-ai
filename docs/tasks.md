@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **80 / 84**　`█████████▌ 95.2%`
+確認済み **81 / 84**　`█████████▋ 96.4%`
 
 登録85件のうち対象外1件を除き、63件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 1 ・ 検証待ち 1 ・ 保留 2
+一部 1 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -32,7 +32,7 @@
 | v0.4.2 | 6 / 6 | `██████████ 100%` |
 | v0.4.3 | 5 / 5 | `██████████ 100%` |
 | v0.5.0 | 6 / 6 | `██████████ 100%` |
-| v0.5.1 | 0 / 1 | `·········· 0%` |
+| v0.5.1 | 1 / 1 | `██████████ 100%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -123,7 +123,7 @@
 | [#79](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/79) | GROUPS79 | 運用 | v0.5.0 | 確認済み | 全社・所属部署・共同案件を折りたためる見出しで区切り非公開の鍵と個人の並び順を保つ | [資料](../tools/lab_channel_groups_ui.py) |
 | [#80](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/80) | DESK80 | 運用 | v0.5.0 | 確認済み | 常設の工房を本人限定の入口から開きサービス再起動後も同じ共同案件の資料と会話を確認する | [資料](../docs/resident.ja.md) |
 | [#81](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/81) | CHROME81 | 調査 | v0.5.0 | 確認済み | 本人のDMから登録したリンクを社員専用のWindows版Chromeで開き実際の見出しと回答を照合する | [資料](../src/ghostco/browser/visits.py) |
-| [#83](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/83) | CONSULT83 | 社員 | v0.5.1 | 検証待ち | 本人の並列相談で調査は不足情報・開発は実現方法と影響・検査は合格条件を問われる。同じ意見でも回答と参照を残し再試行や実行をしない | [資料](../tests/test_delegation.py) |
+| [#83](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/83) | CONSULT83 | 社員 | v0.5.1 | 確認済み | 本人の並列相談で調査は不足情報・開発は実現方法と影響・検査は合格条件を問われる。同じ意見でも回答と参照を残し再試行や実行をしない | [資料](../tests/test_delegation.py) |
 
 ## 比較元からたどる
 
