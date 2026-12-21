@@ -6,9 +6,9 @@
 
 ## タスクの進捗
 
-確認済み **63 / 66**　`█████████▌ 95.5%`
+確認済み **64 / 67**　`█████████▌ 95.5%`
 
-登録67件のうち対象外1件を除き、49件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録68件のうち対象外1件を除き、50件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
 一部 1 ・ 保留 2
 
@@ -29,6 +29,7 @@
 | v0.3.2 | 16 / 16 | `██████████ 100%` |
 | v0.4.0 | 8 / 8 | `██████████ 100%` |
 | v0.4.1 | 2 / 2 | `██████████ 100%` |
+| v0.4.2 | 1 / 1 | `██████████ 100%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -102,6 +103,7 @@
 | [#58](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/58) | COMMAND | Web | v0.4.0 | 確認済み | 投稿のコマンド名だけを強調し、本文のコピーと実際の投票が変わらないことをPCとスマホ幅で確認する | [資料](../docs/drive-results.md) |
 | [#60](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/60) | SIDEBAR | Web | v0.4.0 | 確認済み | 部屋の用途と非公開の鍵を見分ける。未読・移動・配色と標準表示への復帰を確認する | [資料](../docs/drive-results.md) |
 | [#63](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/63) | COMMANDARGS | Web | v0.4.1 | 確認済み | 投稿の引数とBotが案内する操作全体を強調する。PCとスマホ幅で原文の選択と承認の動作を保つ | [資料](../docs/office.md) |
+| [#65](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/65) | REPLIES | Web | v0.4.2 | 確認済み | 5人の視点で社員の返信を見直し、日英の案内・相談の区別・案件と版・拡大時の読みやすさを確認する | [資料](../docs/reply-review.md) |
 
 ## 比較元からたどる
 

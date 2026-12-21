@@ -10,13 +10,13 @@
 
 The human owner sets priorities and approves each run. Rin handles requests, Shiori looks things up, Takumi proposes changes and Mio checks the submitted revision. In a private room, ask for opinions on a specific document or send the team a task. Execution decisions stay in the owner’s direct messages.
 
-[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.4.1](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.4.1) · [What changed](docs/releases/v0.4.1.md) · [Employee runtimes](docs/harnesses.md) · [15 browser tests across five roles](docs/journey-results.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
+[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.4.2](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.4.2) · [What changed](docs/releases/v0.4.2.md) · [Employee runtimes](docs/harnesses.md) · [15 browser tests across five roles](docs/journey-results.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
 
 <p align="center">
-  <a href="assets/screens/v0.4.0/meeting.png"><img src="assets/screens/v0.4.0/meeting.png" alt="Three teammates discuss the room capacity, projector and remote sound in a Japanese Mattermost thread"></a>
+  <a href="assets/screens/v0.4.2/meeting.png"><img src="assets/screens/v0.4.2/meeting.png" alt="Research, Development and QA suggest preparations for a meeting of twelve in a Mattermost thread"></a>
 </p>
 
-*The team is preparing a meeting for twelve. The owner asks Shiori to repeat just the venue. Her reply gives the room name, and nothing else.* [Read the test record](docs/drive-results.md).
+*The team is preparing a meeting for twelve. The owner asks Shiori to repeat just the venue. Her reply gives the room name, and nothing else.* [Read the test record](docs/reply-review.md).
 
 ## Work from the same revision
 
@@ -30,13 +30,13 @@ The selected version stays explicit even if someone saves a newer one. The [setu
 
 <p align="center">
   <a href="assets/screens/v0.4.0/sidebar.png"><img src="assets/screens/v0.4.0/sidebar.png" alt="Narrow Mattermost sidebar with icons for chat, town square, engineering and announcements and a lock on private rooms" width="266"></a>
-  <a href="assets/screens/v0.4.0/dialogue.png"><img src="assets/screens/v0.4.0/dialogue.png" alt="Rin answers a follow-up with just the requested date in a Japanese DM" width="266"></a>
-  <a href="assets/screens/v0.4.1/vote.png"><img src="assets/screens/v0.4.1/vote.png" alt="The owner replies with the complete highlighted command and a masked number" width="266"></a>
+  <a href="assets/screens/v0.4.2/handover.png"><img src="assets/screens/v0.4.2/handover.png" alt="Rin separates room booking and reception into two pending tasks without being asked for Markdown" width="266"></a>
+  <a href="assets/screens/v0.4.2/permission.png"><img src="assets/screens/v0.4.2/permission.png" alt="The private request identifies the developer’s working copy, the files to inspect and two masked choices" width="266"></a>
 </p>
 
-**From left to right** · The lock still marks a private room. Rin remembers the thread’s date. The command and its masked number share one highlight. Selecting the text never approves a request.
+**From left to right** · A lock marks the private room. Rin turns a handover into two tasks. In a different thread, the owner can inspect the source and execution terms before allowing one change to a working copy.
 
-Select any screenshot for its full resolution. We used disposable Mattermost accounts and Chrome on desktop and at narrow widths. See [the conversations and files in v0.4.0](docs/releases/v0.4.0.md) and [the commands and model checks in v0.4.1](docs/releases/v0.4.1.md). The [earlier workspace tour](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50591245797) below uses scripted replies.
+Select any screenshot for its full resolution. We used disposable Mattermost accounts and Chrome on desktop and at narrow widths. See [the conversations and files in v0.4.0](docs/releases/v0.4.0.md) and [the commands and model checks in v0.4.1](docs/releases/v0.4.1.md). The [earlier workspace tour](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50591245797) below uses scripted replies. [How we tested the new replies](docs/releases/v0.4.2.md)
 
 ## Meet the team
 
@@ -64,11 +64,17 @@ Rin can answer a question about a room booking with Qwen while Takumi uses GLM f
 In your DM with Rin, send `!models` to see the names your administrator registered. Send `!models set single office` for Rin or `!models set dev engineering` for Takumi. Start a new conversation to use the change. Earlier threads keep their original assignment.
 
 <p align="center">
-  <a href="assets/screens/v0.4.1/models.png"><img src="assets/screens/v0.4.1/models.png" alt="The owner assigns the local connection to Rin and sees the command for all roles in the reply" width="340"></a>
-  <a href="assets/screens/v0.4.1/answer.png"><img src="assets/screens/v0.4.1/answer.png" alt="Rin reads a meeting invitation and replies with the check-in screen label LANTERN" width="340"></a>
+  <a href="assets/screens/v0.4.2/models.png"><img src="assets/screens/v0.4.2/models.png" alt="Rin confirms the change for new solo requests, shows the model ID and explains that the connection is untested" width="340"></a>
+  <a href="assets/screens/v0.4.2/answer.png"><img src="assets/screens/v0.4.2/answer.png" alt="A new request asks which label to select at reception. Rin replies LANTERN" width="340"></a>
 </p>
 
-In this test the Qwen connection was named `local`. Rin read the meeting invitation and returned **LANTERN**, the English label on the check-in screen. [Set up and test an employee connection](docs/harnesses.md) · [See the two checks](docs/releases/v0.4.1.md)
+Saving a connection does not test it. The second screen shows a separate question sent to local Qwen through OpenCode. Rin read the invitation and answered **LANTERN**. [Set up an employee connection](docs/harnesses.md) · [See the checks](docs/releases/v0.4.2.md)
+
+### Who uses which model?
+
+Send `!models` to see all four assignments. Check each row for a missing credential or local service. Open the private record for full identifiers. If you need a list of tasks, ask a question like “What are the two things I should prepare?” Rin can reply with a heading and two bullets.
+
+[![An English DM lists four employees and their connections. Longer details stay in a private file](assets/screens/v0.4.2/directory.png)](assets/screens/v0.4.2/directory.png)
 
 ## Get a second opinion
 
@@ -91,7 +97,7 @@ Use `@team` in a registered group DM or private channel. The alias `@all` may al
 <p align="center">
   <a href="assets/screens/en/thread.png"><img src="assets/screens/en/thread.png" alt="The room thread shows separate Dev and QA approval requests and a shortcut to the DM" width="266"></a>
   <a href="assets/screens/en/cases.png"><img src="assets/screens/en/cases.png" alt="A completed case with separate links to the room and the private thread" width="266"></a>
-  <a href="assets/screens/v0.4.0/decision.png"><img src="assets/screens/v0.4.0/decision.png" alt="Rin records adoption of a reviewed revision and leaves the working tree untouched" width="266"></a>
+  <a href="assets/screens/v0.4.2/decision.png"><img src="assets/screens/v0.4.2/decision.png" alt="Rin identifies the case and the chosen revision and reports that adoption has been recorded without applying it" width="266"></a>
 </p>
 
 1. **Locate the case.** Select **Open this case in DM** or use **Cases → Open private thread**. People in the room can see progress. The private shortcut is for the requester.
@@ -109,7 +115,7 @@ Reply with `!status` in the original DM. Check the job state, the delivery statu
 Install Git and Python 3.11 or newer. Choose a new output directory. Installation downloads dependencies. The demo itself runs offline.
 
 ```sh
-git clone --branch v0.4.1 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.4.2 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -120,7 +126,7 @@ cat ../ghostco-demo/hello.txt
 
 The demo simulates the DM, model and approval with a fixed local script. It checks that the folder is empty before approval, that `hello.txt` contains `テスト` (“test”) afterward, and that redelivery creates no additional run. See the [PowerShell commands](docs/getting-started.md#1-try-the-offline-demo) for Windows.
 
-Follow the [Mattermost and Docker setup](docs/getting-started.md#2-install-the-required-mattermost-plugin). Download the [Linux amd64 plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.4.1/ghost-company-v0.4.1.tar.gz) and compare its SHA-256 with `SHA256SUMS.txt` from the release. A Mattermost administrator can upload and enable the plugin in the System Console. Reload the Web App. The native mobile apps keep their own interface.
+Follow the [Mattermost and Docker setup](docs/getting-started.md#2-install-the-required-mattermost-plugin). Download the [Linux amd64 plugin](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.4.2/ghost-company-v0.4.2.tar.gz) and compare its SHA-256 with `SHA256SUMS.txt` from the release. A Mattermost administrator can upload and enable the plugin in the System Console. Reload the Web App. The native mobile apps keep their own interface.
 
 To export the five optional 256 px avatars, run `ghostco avatars ./ghost-avatars` with a new destination. The human owner's avatar is `ceo.png`.
 
@@ -170,7 +176,7 @@ Sign-in and sharing are separate. Work and personal profiles require OS user iso
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.4.1
+python -m tools.check_docs --tag v0.4.2
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools

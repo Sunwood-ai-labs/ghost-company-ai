@@ -68,6 +68,75 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("桜会議室", self.dm.sent[-1][1])
         self.assertTrue(self.dm.tickets.empty())
 
+    async def test_program_style_is_internal_to_the_model_for_fixed_lab_cases(self):
+        from tools.lab_scenarios import FixedProposals, cases
+
+        for case, prompt in list(cases().items())[:14]:
+            with self.subTest(case=case):
+                model = FixedProposals(case, prompt, self.work)
+                self.router.model = model
+                await self.send(case, prompt, root=case)
+                run = self.router.active
+                ticket = asyncio.create_task(self.dm.tickets.get())
+                try:
+                    done, _ = await asyncio.wait(
+                        (run.task, ticket),
+                        return_when=asyncio.FIRST_COMPLETED,
+                        timeout=3,
+                    )
+                    self.assertIn(ticket, done)
+                    self.assertTrue(model.proposed)
+                    self.assertEqual(self.ledger.get(run.job_id).state, "WAITING")
+                finally:
+                    ticket.cancel()
+                    await asyncio.gather(ticket, return_exceptions=True)
+                    await self.router.close()
+        self.assertFalse(list(self.work.iterdir()))
+
+    async def test_program_prompt_keeps_formatting_examples_out_of_file_requests(self):
+        systems = []
+
+        def answer(req):
+            system = json.loads(req.content)["messages"][0]["content"]
+            systems.append(system)
+            payload = json.dumps({"summary": "確認します。", "code": None})
+            return httpx.Response(200, json={"choices": [{"message": {"content": payload}}]})
+
+        self.router.model = Model(
+            ModelConfig("http://localhost/v1", "local"), transport=httpx.MockTransport(answer)
+        )
+        for num, request in enumerate(
+            [
+                "hello.txt に「テスト」とだけ書いてください。ファイルを1件作成してください。",
+                "Save this note to a file.",
+                "会議の準備についてアドバイスをください。",
+            ]
+        ):
+            key = f"request-{num}"
+            await self.send(key, request, root=key)
+            await asyncio.wait_for(self.router.active.task, 3)
+        self.assertEqual(len(systems), 3)
+        for system in systems[:2]:
+            self.assertNotIn("**見出し**", system)
+            self.assertIn("実行可能な Python", system)
+            self.assertIn("外部通信、公開", system)
+        self.assertIn("**見出し**", systems[-1])
+        self.assertTrue(self.dm.tickets.empty())
+
+    async def test_broken_program_stops_before_approval_and_host_preparation(self):
+        self.model.propose.side_effect = [Proposal("ファイルを作成", 'open("sensitive.txt", "w"')]
+        with patch.object(self.host, "prepare", wraps=self.host.prepare) as prepare:
+            await self.send("root", "ファイルを作成して")
+            run = self.router.active
+            await asyncio.wait_for(run.task, 3)
+        prepare.assert_not_called()
+        self.assertTrue(self.dm.tickets.empty())
+        self.assertEqual(self.ledger.get(run.job_id).state, "FAILED")
+        self.assertIn("構文", self.dm.sent[-1][1])
+        self.assertNotIn("sensitive", repr(self.dm.sent))
+        self.assertFalse(list(self.work.iterdir()))
+        self.assertEqual(self.model.propose.await_count, 1)
+
     async def test_one_word_request_cannot_ask_the_agent_for_a_program(self):
         self.model.propose.side_effect = [Proposal("LANTERN")]
         await self.send("root", "回答は英大文字の LANTERN の1語だけにしてください")
@@ -91,6 +160,45 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("一文", follow.args[0])
         self.assertTrue(follow.kwargs["report"])
         self.assertTrue(self.dm.tickets.empty())
+
+    async def test_lists_are_answers_without_tools_in_either_language(self):
+        questions = [
+            "必要な準備を二つ教えて。",
+            "要点だけ箇条書きで教えて。",
+            "List three steps to get ready.",
+            "What are the two tasks?",
+            "要点を３点だけ教えて",
+        ]
+        self.model.propose.side_effect = [Proposal("要点")] * len(questions)
+        for i, question in enumerate(questions):
+            await self.send(f"turn{i}", question, root=f"turn{i}")
+            await asyncio.wait_for(self.router.active.task, 3)
+            self.assertTrue(self.model.propose.await_args.kwargs.get("outline"), question)
+            self.assertTrue(self.model.propose.await_args.kwargs.get("report"))
+        self.assertTrue(self.dm.tickets.empty())
+
+    async def test_list_request_cannot_turn_into_an_approval(self):
+        await self.send("root", "やることを2つ教えて。")
+        run = self.router.active
+        await asyncio.wait_for(run.task, 3)
+        self.assertEqual(self.ledger.get(run.job_id).state, "FAILED")
+        self.assertTrue(self.dm.tickets.empty())
+        self.assertFalse(self.path.exists())
+
+    async def test_explicit_operations_and_exact_answers_stay_out_of_list_mode(self):
+        questions = [
+            "ファイルを二つ作成して",
+            "Run two checks and list errors.",
+            "二つの候補から一語だけで答えて",
+            "2人分の費用は？",
+            "選択肢を二つ、一文で",
+            "案を二つ、表で比較して",
+        ]
+        self.model.propose.side_effect = [Proposal("回答")] * len(questions)
+        for i, question in enumerate(questions):
+            await self.send(f"turn{i}", question, root=f"turn{i}")
+            await asyncio.wait_for(self.router.active.task, 3)
+            self.assertFalse(self.model.propose.await_args.kwargs.get("outline"), question)
 
     async def test_a_program_cannot_replace_a_requested_sentence(self):
         await self.send("root", "明日の予定を一文でまとめて。")

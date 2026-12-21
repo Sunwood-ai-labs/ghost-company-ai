@@ -13,6 +13,7 @@ import httpx
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
+from .briefs import Brief
 from .drive import Drive, Revision
 from .names import Names
 from .office import LABEL
@@ -79,6 +80,12 @@ def _prose(text: str, *, examples=False) -> str:
     value = re.sub(r"\](?=\s*[\[(：])", "］", value)
     value = value.replace("<", "＜").replace("~~~", "～～～")
     if examples:
+        # Keep a simple identifier copyable without relaxing link, mention or fence handling.
+        value = re.sub(
+            r"(?<!｀)｀([A-Za-z0-9_][A-Za-z0-9_.+-]{0,94}(?:：[A-Za-z0-9_][A-Za-z0-9_.-]{0,94})?)｀(?!｀)",
+            lambda m: "`" + m[1].replace("：", ":") + "`",
+            value,
+        )
 
         def block(match):
             return "```" + match[1] + "\n" + match[2].replace("：", ":") + "\n```"
@@ -197,7 +204,7 @@ class Mattermost:
         self._pinned_name = self.bot_name
         return self._bot
 
-    async def check_owner(self) -> None:
+    async def check_owner(self) -> str:
         owner = await self._request("/users/" + self._owner)
         if (
             not isinstance(owner, dict)
@@ -206,6 +213,9 @@ class Mattermost:
             or owner.get("delete_at", 0) != 0
         ):
             raise RuntimeError("CEO の本人確認に失敗しました")
+
+        locale = owner.get("locale")
+        return "en" if isinstance(locale, str) and locale.lower().split("-")[0] == "en" else "ja"
 
     async def _login(self) -> None:
         me = await self._request("/users/me")
@@ -406,13 +416,18 @@ class Mattermost:
         assert self._bot
         return Drive(self._client, self._api.removesuffix("/api/v4"), self._token, self._bot)
 
-    async def contribute(self, channel: str, root: str, role: str, text: str) -> None:
+    async def contribute(
+        self, channel: str, root: str, role: str, text: str, *, discussion: bool = False
+    ) -> None:
         """Post read-only discussion text with no private reply metadata."""
         from .meeting import response
 
         if role not in ("Research", "Dev", "QA") or not await self.validate_room(channel, root):
             raise RuntimeError("担当または相談先を確認できません")
-        await self._deliver(channel, root, format_message(response(text)), {"ghostco_role": role})
+        props = {"ghostco_role": role}
+        if discussion:
+            props["ghostco_discussion"] = "1"
+        await self._deliver(channel, root, format_message(response(text)), props)
 
     async def private_drive(self, channel: str, root: str) -> Drive:
         # Recheck membership and the parent before any document is written or read.
@@ -424,7 +439,7 @@ class Mattermost:
         self,
         channel: str,
         root: str,
-        text: str,
+        text: str | Brief,
         *,
         approval: bool = False,
         origin: tuple[str, str] | None = None,
@@ -433,6 +448,9 @@ class Mattermost:
         files: tuple[Revision, ...] = (),
     ) -> None:
         props = {}
+        brief = isinstance(text, Brief)
+        if brief and (approval or report is not None or kind not in {"", "details", "result"}):
+            raise ValueError("この案内と実行操作を組み合わせることはできません。")
         if report is not None:
             header = re.match(r"^DONE　J-[a-f0-9]{32}\n(?:Dev　)?", text)
             if (
@@ -452,11 +470,19 @@ class Mattermost:
                 raise ValueError("専用DMと依頼元を確認してください。")
             # Only the owner's private replies carry the exact public origin.
             props = {"ghostco_room": room, "ghostco_root": parent}
-        message = (
-            _prose(report, examples=True)
-            if report is not None
-            else format_message(text, approval=approval)
-        )
+        if brief:
+            locale = await self.check_owner()
+            message, alternate = text.localize(locale)
+            props.update(
+                ghostco_reader=self._owner,
+                ghostco_lang=locale,
+                ghostco_brief=text.layout,
+                ghostco_alt=alternate,
+            )
+        elif report is not None:
+            message = _prose(report, examples=True)
+        else:
+            message = format_message(text, approval=approval)
         if kind == "models":
             if files or approval or report is not None:
                 raise ValueError("接続一覧には他の操作を含められません。")
@@ -501,7 +527,13 @@ class Mattermost:
                     separators=(",", ":"),
                 ),
             )
-        if not files and not approval and report is None and re.search(r"![a-z]", message):
+        if (
+            not brief
+            and not files
+            and not approval
+            and report is None
+            and re.search(r"![a-z]", message)
+        ):
             # Presentation only. The client separately checks the DM and bot author.
             props["ghostco_hints"] = "1"
         await self._deliver(channel, root, message, props)

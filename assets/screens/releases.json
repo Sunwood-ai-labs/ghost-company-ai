@@ -154,5 +154,31 @@
       "assets/screens/v0.4.1/models.png": "607be728bf9fdd9efa0f7a5b0de2ee2868bcbcd12acbac0dc13642077c0cb69d",
       "assets/screens/v0.4.1/answer.png": "cb231eb3872f2432aa0e9f29126b135b8bdab98b438638578fe7bcc1c89e5773"
     }
+  },
+  "v0.4.2": {
+    "runs": {
+      "assets/screens/v0.4.2/models.png": 50696687251,
+      "assets/screens/v0.4.2/answer.png": 50696687251,
+      "assets/screens/v0.4.2/handover.png": 50698252579,
+      "assets/screens/v0.4.2/dialogue.png": 50698252579,
+      "assets/screens/v0.4.2/meeting.png": 50697079026,
+      "assets/screens/v0.4.2/meeting-tablet.png": 50697079026,
+      "assets/screens/v0.4.2/directory.png": 50700833600,
+      "assets/screens/v0.4.2/formatted.png": 50700833600,
+      "assets/screens/v0.4.2/permission.png": 50699073373,
+      "assets/screens/v0.4.2/decision.png": 50699073373
+    },
+    "images": {
+      "assets/screens/v0.4.2/models.png": "7d924521551113c78a75301b8321fb4560c22cdb3a406340bccb488aa2836e2b",
+      "assets/screens/v0.4.2/answer.png": "b148a20a9a6e36e28eb5c08679e7e458fe3c1c8edcd547067f93f311c67ca420",
+      "assets/screens/v0.4.2/handover.png": "e6e43597cd6f3f346ee6372617bc4ffef4c5f0d2957a5da02238be07e668edcc",
+      "assets/screens/v0.4.2/dialogue.png": "cd4be5d23ddd6d1dc70d48bff751196b765e33f92a0b075d863b5b973cf15d19",
+      "assets/screens/v0.4.2/meeting.png": "1d1c080b493154c0db4e59cf9b0bc0e493260e6b7a43ef3b99b483d93352aa20",
+      "assets/screens/v0.4.2/meeting-tablet.png": "f161e4213815cefed55c2fb5ec5bc62db6bee9aba6c190aac94ab04ec79f8aef",
+      "assets/screens/v0.4.2/directory.png": "b93632f82c2b6369898a0fa36d03975ac57e4083842a06c2b7bda979d98f3de9",
+      "assets/screens/v0.4.2/formatted.png": "c496fff0c3838ed67efebb391b241b721cf6c1a8fe90f8f55282341075f8f2d3",
+      "assets/screens/v0.4.2/permission.png": "883ca81ce54f592c6bc4e2a9707ff7add738f694ba4e842353b3656f36bc351d",
+      "assets/screens/v0.4.2/decision.png": "e4ff9908d28af190fb77e48c244e5ea3d05794517fbe8188f4fa6b43be6bee32"
+    }
   }
 }

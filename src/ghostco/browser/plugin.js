@@ -128,8 +128,9 @@
             const commands = postCommands(p, store);
             const privateReport = p?.props?.ghostco_root && e.channels.channels[p.channel_id]?.type === "D" &&
                 e.users.profiles[p.user_id]?.is_bot;
-            if (commands.length) return h(GhostCommandMarker, {
-                postId, tokens:commands.map(c=>c.value), privateReport,
+            const title = receiptTitle(p, store);
+            if (commands.length || title) return h(GhostCommandMarker, {
+                postId, tokens:commands.map(c=>c.value), privateReport, title,
             });
             if (privateReport) {
                 return h("span", {hidden: true, className: "gc-private-marker"});
@@ -250,7 +251,8 @@
             const removeIdentity = mountIdentity(store, logo, __GHOST_IDENTITY__);
             // Mattermost's global Escape handler can consume the dialog's native cancel.
             const onKey = (event) => {
-                if (!dialog.open || event.key !== "Escape" || event.isComposing) return;
+                if (!dialog.open) return keepCodeArrows(event);
+                if (event.key !== "Escape" || event.isComposing) return;
                 event.preventDefault();
                 event.stopPropagation();
                 dialog.close();

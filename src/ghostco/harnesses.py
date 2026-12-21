@@ -11,7 +11,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import glm_api, ollama_identity, opencode
+from . import briefs, glm_api, ollama_identity, opencode
 from .config import _path
 from .model import Agent, Model, ModelConfig, ModelError, ProviderError
 from .names import DEFAULT_NAMES, Names
@@ -160,24 +160,24 @@ def install(home: Path, spec: dict, *, previous: dict | None = None):
 def _prerequisites(target):
     """Report missing local dependencies only. Never forward paths, keys or probe input."""
     if target == "setup":
-        return ""
+        return "", ""
     provider = target.split("/", 1)[0]
     if provider in ("zai", "zhipu", "claude-glm"):
         key = {"zai": "ZAI_API_KEY", "zhipu": "ZHIPU_API_KEY", "claude-glm": "ZAI_CODING_API_KEY"}[
             provider
         ]
         if not re.fullmatch(r"[!-~]+", os.getenv(key, "")):
-            return "  [認証未設定 / Missing credentials]"
+            return "認証未設定", "Missing credentials"
     try:
         if provider == "opencode-local":
             try:
                 ollama_identity.origin()
             except ValueError:
-                return "  [ローカル接続未設定 / Local server not configured]"
+                return "ローカル接続未設定", "Local server not configured"
             try:
                 opencode._ripgrep()
             except (OSError, ValueError):
-                return "  [rg 未設定 / Install ripgrep]"
+                return "rg 未設定", "Install ripgrep"
         if provider in ("opencode", "opencode-local"):
             opencode._binary()
         elif provider == "claude-glm":
@@ -185,8 +185,8 @@ def _prerequisites(target):
 
             claude_glm._binary()
     except (ValueError, OSError, RuntimeError):
-        return "  [CLI未設定 / CLI unavailable]"
-    return ""
+        return "CLI未設定", "CLI unavailable"
+    return "", ""
 
 
 class Registry:
@@ -212,13 +212,13 @@ class Registry:
     def snapshot(self):
         return Registry(self.home, self.parent, self._spec)
 
-    def _alias(self, role):
+    def alias(self, role):
         if role not in ROLES:
             raise ValueError(_GUIDE)
         return self._spec["roles"].get(role, self._spec["default"])
 
     def target(self, role):
-        return self._spec["instances"][self._alias(role)]
+        return self._spec["instances"][self.alias(role)]
 
     def client(self, role):
         target = self.target(role)
@@ -244,10 +244,13 @@ class Registry:
     def describe(self, names: Names = DEFAULT_NAMES):
         lines = ["社員と実行先 / Employee runtimes"]
         for role, title in ROLES.items():
-            lines.append(f"{names.name(title)} ({role})  {self._alias(role)}  {self.label(role)}")
+            label = briefs.model_id(self.label(role)) or "[ID hidden]"
+            lines.append(f"{names.name(title)} ({role})  {self.alias(role)}  {label}")
         lines.append("接続一覧 / Connections")
         for alias, target in self._spec["instances"].items():
-            lines.append(f"{alias}  {target}{_prerequisites(target)}")
+            ja, en = _prerequisites(target)
+            warning = f"  [{ja} / {en}]" if ja else ""
+            lines.append(f"{alias}  {target}{warning}")
         lines.append(
             "設定の確認のみ。接続未検証。/ Local configuration only, not a connection test."
         )
@@ -261,20 +264,39 @@ class Registry:
         )
         return "\n".join(lines)
 
-    def command(self, text: str, names: Names) -> str:
+    def reply(self, text: str, names: Names) -> briefs.Brief:
         if text == "!models":
-            return self.describe(names)
+            roles = [(role, names.name(title), self.alias(role)) for role, title in ROLES.items()]
+            connections = {
+                alias: (
+                    briefs.model_id(
+                        self.parent.config.model if target == "setup" and self.parent else target
+                    ),
+                    _prerequisites(target),
+                )
+                for alias, target in self._spec["instances"].items()
+            }
+            return briefs.directory(roles, connections, self.describe(names))
         fields = text.split()
         if len(fields) != 4 or fields[:2] != ["!models", "set"]:
-            return _GUIDE
+            return briefs.models_help("syntax")
         role, alias = fields[2:]
+        if role not in ROLES:
+            return briefs.models_help("role")
+        if alias not in self._spec["instances"]:
+            return briefs.models_help("alias")
         self.select(role, alias)
-        return (
-            f"{names.name(ROLES[role])} ({role})  {alias}  {self.label(role)}\n"
-            "保存しました。新規の依頼から適用します。/ Saved for new requests.\n"
-            "接続の確認は未実施です。/ Connection untested.\n"
-            "!models で全員の設定を確認できます。/ View all roles."
+        return briefs.saved(
+            names.name(ROLES[role]),
+            role,
+            alias,
+            briefs.model_id(self.label(role)),
+            _prerequisites(self.target(role)),
         )
+
+    def command(self, text: str, names: Names) -> str:
+        response = self.reply(text, names)
+        return response.document or response.ja
 
 
 async def manage(args):

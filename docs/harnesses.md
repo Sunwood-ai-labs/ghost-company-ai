@@ -76,6 +76,15 @@ Only `opencode-local/` uses the local inventory. `opencode/` calls the hosted se
 
 A save confirmation names just the changed employee. It does not run a model. A provider limit, an authentication failure or a timeout now has a distinct private notice. No response body, service address or credential is copied from an HTTP error into chat. Use `!models` to inspect the complete assignment.
 
+## Read the reply before switching
+
+- **Saved** means the selected employee will use that connection for new requests. Existing conversations keep their original route. Other employees retain their assignments.
+- **Connection not tested** means no request was sent to the provider. To try Rin, start a new DM thread. For another role, run `ghostco harness check dev` on the receiver, replacing `dev` with the role to test. This check sends a request.
+- **Missing credentials** identifies which assignment needs attention. Check credentials on the receiver. Never put a key in a message. A provider limit calls for waiting. For a timeout, check latency before starting a fresh request.
+- **Unknown connection** means the assignment did not change. Copy a registered connection name from `!models`. Check the role separately if the reply says **Unknown role**.
+
+The directory keeps all four employees in the DM. If the list would exceed 600 characters in either language, open the private file for the full list. A failed save leaves the assignments visible and omits the file button. A model ID containing unsafe markup appears as **ID hidden**.
+
 ## Switch without sending a prompt
 
 Send these commands as separate messages to the coordinator. Replace `engineering` with an alias from your own list.

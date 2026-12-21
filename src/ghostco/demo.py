@@ -17,7 +17,7 @@ _CODE = 'from pathlib import Path\nPath("hello.txt").write_text("テスト", enc
 
 class Script:
     async def propose(self, instructions, messages, *, after_success=False):
-        if len(messages) == 1:
+        if len(messages) == 1 and not after_success:
             return Proposal("hello.txt にテストと書きます。", _CODE)
         return Proposal("hello.txt を作成しました。")
 
@@ -50,7 +50,11 @@ async def demo(output: Path | None = None):
                 post = Post("root", "demo", "root", "hello.txt にテストと書いて")
                 await router.handle(post)
                 task = router.active.task
-                token = await console.approval
+                await asyncio.wait((task, console.approval), return_when=asyncio.FIRST_COMPLETED)
+                if task.done():
+                    await task
+                    raise RuntimeError("デモの承認依頼が届く前に処理が終了しました。")
+                token = console.approval.result()
                 if list(work.iterdir()):
                     raise RuntimeError("承認前にファイルが存在します。")
                 print("確認　承認前のファイルは0件。デモ用の承認を送ります。")

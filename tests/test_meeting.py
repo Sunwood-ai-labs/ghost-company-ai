@@ -209,3 +209,51 @@ def test_explicit_split_preserves_question_and_highlights_only_one_topic(role, t
 def test_ambiguous_or_absent_assignments_cannot_add_a_focus(split):
     body = meeting.prompt("Research", "前の計画です。" + split, ())
     assert "対象は「" not in body.splitlines()[-1]
+
+
+@pytest.mark.parametrize(
+    "role,topic", list(zip(ALL, ("attendance", "projection", "audio"), strict=True))
+)
+@pytest.mark.parametrize("sep", ["; ", ", ", "\n"])
+def test_english_duties(role, topic, sep):
+    question = "Include the venue. " + sep.join(
+        ["Research: attendance", "Dev: projection", "QA: audio."]
+    )
+    closing = meeting.prompt(role, question, (), "Research: travel; QA: food").split("\n", 2)[2]
+    assert topic in closing and "Include the venue." in closing
+    assert "travel" not in closing and "food" not in closing
+    assert "English" in meeting.instructions(role, question)
+
+
+@pytest.mark.parametrize("question", ["準備案は？", "調査は人数、開発は機材を担当してください。"])
+def test_proposals_only(question):
+    request = meeting.instructions("Research", question)
+    assert "提案" in request and "決定" in request and "実施" in request
+
+
+def test_short_followup_and_ambiguous_list():
+    assert "値だけ" in meeting.prompt("Research", "Just the venue", ("earlier",)).splitlines()[-1]
+    for question in ("Research: one; Research: two", "Dev: one; QA: two", "Research: one; QA: "):
+        assert meeting._assignment("Research", question) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "音声だけを検査する方法を提案して。",
+        "開発だけで試す案を教えて。",
+        "Just suggest one way to test the sound.",
+        "Propose only one improvement for the team.",
+        "Only QA: how should we test the microphone?",
+    ],
+)
+def test_restricting_a_proposal_does_not_remove_the_proposal_label(question):
+    assert not meeting.value_only(question)
+    assert "実施" in meeting.instructions("QA", question)
+
+
+@pytest.mark.parametrize(
+    "question", ["会場名のみで。", "人数だけ教えて", "Just the venue", "Only the date, please."]
+)
+def test_short_answer_is_still_a_short_answer(question):
+    assert meeting.value_only(question)

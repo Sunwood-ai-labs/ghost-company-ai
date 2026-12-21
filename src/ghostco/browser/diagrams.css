@@ -8,7 +8,7 @@
 .gc-rich :is(th,td) {border:1px solid rgba(var(--center-channel-color-rgb),.28); padding:6px 10px; text-align:start;}
 .gc-rich th {background:rgba(var(--center-channel-color-rgb),.06);}
 .gc-rich blockquote {border-inline-start:3px solid #8680cc; padding:0 12px;}
-.gc-rich pre {padding:12px; max-height:400px; overflow:auto; font-size:14px; white-space:pre; color:inherit; background:rgba(var(--center-channel-color-rgb),.06);}
+.gc-rich pre {padding:12px; max-height:min(400px,50vh); overflow:auto; font-size:14px; white-space:pre; color:inherit; background:rgba(var(--center-channel-color-rgb),.06);}
 .gc-report-label {font-size:13px; font-weight:600; letter-spacing:.02em; margin-bottom:6px;}
 .gc-figure {margin:10px 0; width:100%; max-width:760px; border:1px solid #c7c7e4; border-radius:12px; background:#fff; color:#272445; overflow:hidden;}
 .gc-figure figcaption {display:flex; align-items:center; justify-content:space-between; gap:12px; background:#f2f1ff; padding:2px 14px; min-height:46px; font-weight:650; font-size:14px;}
@@ -17,3 +17,58 @@
 .gc-figure iframe {border:none; display:block; width:100%; background:white;}
 .gc-figure iframe[hidden] {display:none;}
 .gc-figure pre, .gc-figure p {margin:0; padding:12px 14px; color:#252344; background:#fff;}
+
+/* Keep both edges visible above Mattermost's thread composer at high zoom. */
+@media (max-height: 540px) {
+    .gc-rich pre {
+        box-sizing: border-box;
+        max-height: clamp(5rem, calc(100vh - 246px), 40vh);
+    }
+}
+.gc-rich pre:focus-visible {
+    outline: 3px solid var(--link-color, currentColor);
+    outline-offset: -3px;
+}
+.gc-rich pre code {white-space: pre; overflow-wrap: normal; word-break: normal;}
+.gc-rich.gc-brief {
+    --gc-reply-accent: #6562ad;
+    box-sizing: border-box;
+    max-width: min(100%, 40em);
+    border-inline-start: 3px solid var(--gc-reply-accent);
+    padding: .4em .85em;
+    line-height: 1.5;
+    background-color: rgba(var(--center-channel-bg-rgb), .92);
+    overflow-wrap: anywhere;
+    word-break: normal;
+    user-select: text;
+}
+.gc-rich.gc-saved {--gc-reply-accent:#539784;}
+.gc-rich.gc-warning {--gc-reply-accent:#b36a36;}
+.gc-brief p:first-child, .gc-brief p:last-child {margin-block: 0;}
+.gc-brief > p:first-child > strong:first-child {font-size:1.07em; line-height:1.4;}
+.gc-brief > p strong:not(.gc-chat-command), .gc-discussion-label {font-weight:700;}
+.gc-brief > p + p, .gc-brief > :is(ul,ol) {margin-block: .52em;}
+.gc-brief > :is(ul,ol) {padding-inline-start:1.22em;}
+.gc-brief li {padding:0; margin-block:.15em;}
+.gc-brief li::marker {color:var(--gc-reply-accent);}
+.gc-brief code {
+    border:0; padding:.05em .23em; border-radius:.25em;
+    white-space:break-spaces; overflow-wrap:anywhere; word-break:normal;
+    font:.94em/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;
+    background:rgba(var(--center-channel-color-rgb),.07);
+    color:inherit; user-select:text;
+    -webkit-box-decoration-break:clone; box-decoration-break:clone;
+}
+.gc-saved > ul {list-style:none; padding:0;}
+.gc-saved > ul li {margin:0; padding-block:.12em;}
+.gc-discussion-label {display:block; font-size:.95em; line-height:1.4;}
+.gc-discussion p {margin: .16em 0 0; white-space:pre-wrap;}
+@media (max-width:540px) {
+    .gc-rich.gc-brief {padding:.3em .65em;}
+    .gc-saved > ul li:last-child > code {display:block; width:fit-content; max-width:100%;}
+}
+@media (forced-colors:active) {
+    .gc-rich.gc-brief {border-color:CanvasText; background:Canvas;}
+    .gc-brief li::marker {color:CanvasText;}
+    .gc-rich pre:focus-visible {outline-color:Highlight;}
+}

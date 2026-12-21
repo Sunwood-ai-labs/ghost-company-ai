@@ -84,7 +84,8 @@ function registerRich(registry, store, frameUrl, openFile) {
             h("figcaption", null, title, !raw && h("button", {type:"button",
                 onClick: e => { e.stopPropagation(); showText(!original); }}, toggle)),
             raw && h("p", {role:"status"}, error),
-            (raw || original) && h("pre", null, h("code", null, code)),
+            (raw || original) && h("pre", {tabIndex:0, role:"region", lang,
+                "aria-label":english ? "Diagram source" : "図の原文"}, h("code", null, code)),
             !raw && loaded && h("iframe", {sandbox:"allow-scripts", src:frameUrl, title, ref:frame,
                 referrerPolicy:"no-referrer", hidden:original, style:{height:height+"px"}}));
     }
@@ -130,12 +131,15 @@ function registerRich(registry, store, frameUrl, openFile) {
         const e = store.getState().entities;
         const p = e.posts.posts[postId];
         if (!p || p.type || p.edit_at || p.delete_at || p.props?.from_webhook || typeof p.message !== "string") return null;
-        if (openFile && p.props?.ghostco_drive) {
+        const lang = ghostLanguage();
+        const copy = replyCopy(e, p, lang);
+        const card = copy && replyElements(h, copy, lang);
+        const className = copy && (copy.label ? "gc-rich gc-discussion" : "gc-rich gc-brief gc-" + copy.layout);
+        if (p.props?.ghostco_drive) {
+            if (!openFile) return null;
             const links=fileLinks(e,p);
             if (!links.length) return null;
-            const lang=ghostLanguage();
-            return h(MeasuredArticle,{onHeightChange,lang,className:"gc-file-links"},
-                ...links.map(file=>h("button", {
+            const buttons = links.map(file=>h("button", {
                     type:"button", key:file.id, "aria-haspopup":"dialog", "data-gc-file":file.id,
                     onClick:event=>{
                         event.preventDefault();
@@ -143,25 +147,31 @@ function registerRich(registry, store, frameUrl, openFile) {
                         openFile(postId,file);
                     },
                 }, h("span",null,lang==="en"?"Open file":"資料を開く"),
-                h("bdi",null,file.name), h("small",null,lang==="en"?"v"+file.version:"第"+file.version+"版"))));
+                h("bdi",null,file.name), h("small",null,lang==="en"?"v"+file.version:"第"+file.version+"版")));
+            if (card) return h(MeasuredArticle,{onHeightChange, lang, className},
+                ...card, h("div", {className:"gc-file-links"}, ...buttons));
+            return h(MeasuredArticle,{onHeightChange,lang,className:"gc-file-links"}, ...buttons);
         }
+        if (card) return h(MeasuredArticle,{onHeightChange, lang, className}, ...card);
+        if (p.props?.ghostco_brief || p.props?.ghostco_discussion) return null;
         const answer = reportForPost(e, p);
         const author = e.users.profiles[p.user_id];
         const uid = e.users.currentUserId;
         const dm = e.channels.channels[p.channel_id];
-        const ownAnswer = p.props?.ghostco_kind === "answer" && p.props.ghostco_reader === uid &&
+        const ownAnswer = author?.is_bot && uid && p.user_id !== uid &&
+            p.props?.ghostco_kind === "answer" && p.props.ghostco_reader === uid &&
             p.root_id && dm?.type === "D" && !dm.delete_at && dm.name === [uid,p.user_id].sort().join("__");
-        if (!answer && (!author || (author.is_bot && !ownAnswer) ||
+        const structured = ownAnswer && structuredAnswer(p.message);
+        if (!answer && !structured && (!author || (author.is_bot && !ownAnswer) ||
             !/^```(?:mermaid|sysml)\r?$/m.test(p.message) || /!(?:approve|reject)\b/i.test(p.message))) return null;
         const text = answer || p.message;
-        const lang = ghostLanguage();
         let figures = 0;
         const blocks = renderRichText(h, text, (language, code, key) => {
             figures++;
             return h(Figure, {key:key + "-" + lang, language, code, lang});
         });
-        if (!answer && !figures || blocks.length === 1 && typeof blocks[0] === "string") return null;
-        return h(MeasuredArticle, {onHeightChange, lang},
+        if (!answer && !structured && !figures || blocks.length === 1 && typeof blocks[0] === "string") return null;
+        return h(MeasuredArticle, {onHeightChange, lang:structured || answer ? replyLanguage(text) : lang},
             answer && h("div", {className:"gc-report-label"}, p.message.split("\n")[1] + "　Dev"),
             ...blocks);
     }

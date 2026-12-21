@@ -4,9 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const file = path.join(__dirname, '../src/ghostco/browser/rich.js');
-const render = vm.runInNewContext('(function(){"use strict";\n' +
-  fs.readFileSync(file, 'utf8') + '\nreturn renderRichText;})()', {},
+const loadRender = globals => vm.runInNewContext('(function(){"use strict";\n' +
+  fs.readFileSync(file, 'utf8') + '\nreturn renderRichText;})()', globals,
   {contextCodeGeneration: {strings:false, wasm:false}, timeout:1000});
+const render = loadRender({});
 const h = (tag, props, ...children) => ({tag, props, children:children.flat()});
 const tags = nodes => Array.from(nodes, n => n.tag);
 const content = n => typeof n === 'string' ? n : n.children.map(content).join('');
@@ -65,5 +66,32 @@ test('code stays literal and rejected reports dispatch no partial diagrams', () 
     figure + '- x\n'.repeat(129), figure + 'a|b\n---|---\nx|y|z',
     '```mermaid\nA\n```oops\n```sysml\nB\n```']) {
     assert.deepEqual(Array.from(render(h, raw, assert.fail)), [raw]);
+  }
+});
+
+test('fenced code is a localized keyboard focus target with literal selectable text', () => {
+  const raw = '\n  <b> @bot https://example.org\n\n\t\\```\n' + 'x'.repeat(4000) + '\n';
+  const source = '```js\n' + raw + '\n```';
+  let english = false;
+  const localized = loadRender({tr: (ja, en) => english ? en : ja});
+  for (const draw of [render, localized, localized]) {
+    const [pre] = draw(h, source);
+    assert.equal(pre.tag, 'pre');
+    assert.equal(pre.props.tabIndex, 0);
+    assert.equal(pre.props.role, 'region');
+    assert.equal(pre.props['aria-label'], english ? 'Code block' : 'コードブロック');
+    assert.deepEqual(tags(pre.children), ['code']);
+    assert.deepEqual(pre.children[0].children, [raw]);
+    const scroll = [];
+    const block = {
+      matches: (what) => what === ':focus-visible',
+      scrollIntoView: ({block, inline}) => scroll.push([block, inline]),
+    };
+    pre.props.onFocus({target: block, currentTarget: block});
+    pre.props.onFocus({target: {}, currentTarget: block});
+    block.matches = () => false;
+    pre.props.onFocus({target: block, currentTarget: block});
+    assert.deepEqual(scroll, [['center', 'nearest']]);
+    if (draw === localized) english = true;
   }
 });
