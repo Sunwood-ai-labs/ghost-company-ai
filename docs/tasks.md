@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **64 / 67**　`█████████▌ 95.5%`
+確認済み **64 / 72**　`████████▉· 88.9%`
 
-登録68件のうち対象外1件を除き、50件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録73件のうち対象外1件を除き、51件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 1 ・ 保留 2
+一部 1 ・ 進行中 5 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -29,7 +29,7 @@
 | v0.3.2 | 16 / 16 | `██████████ 100%` |
 | v0.4.0 | 8 / 8 | `██████████ 100%` |
 | v0.4.1 | 2 / 2 | `██████████ 100%` |
-| v0.4.2 | 1 / 1 | `██████████ 100%` |
+| v0.4.2 | 1 / 6 | `█▋········ 16.7%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -104,6 +104,11 @@
 | [#60](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/60) | SIDEBAR | Web | v0.4.0 | 確認済み | 部屋の用途と非公開の鍵を見分ける。未読・移動・配色と標準表示への復帰を確認する | [資料](../docs/drive-results.md) |
 | [#63](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/63) | COMMANDARGS | Web | v0.4.1 | 確認済み | 投稿の引数とBotが案内する操作全体を強調する。PCとスマホ幅で原文の選択と承認の動作を保つ | [資料](../docs/office.md) |
 | [#65](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/65) | REPLIES | Web | v0.4.2 | 確認済み | 5人の視点で社員の返信を見直し、日英の案内・相談の区別・案件と版・拡大時の読みやすさを確認する | [資料](../docs/reply-review.md) |
+| [#67](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/67) | LIVECE | 真奈 | v0.4.2 | 進行中 | スマホ幅で依頼先を選び、設定の保存と実際の応答をどう判断したか記録する | [資料](../docs/live-personas.md) |
+| [#67](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/67) | LIVENE | ハル | v0.4.2 | 進行中 | 英語のタブレット幅で担当と進捗を探し、提案と実施を見分けられたか記録する | [資料](../docs/live-personas.md) |
+| [#67](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/67) | LIVELD | 遥 | v0.4.2 | 進行中 | 似た案件を区別し、判断に使った提出版と検査記録を照合する | [資料](../docs/live-personas.md) |
+| [#67](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/67) | LIVEOP | 奏 | v0.4.2 | 進行中 | 予定の変更と復旧を試し、操作後の予定と未送信の文章を照合する | [資料](../docs/live-personas.md) |
+| [#67](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/67) | LIVEAX | 葵 | v0.4.2 | 進行中 | 拡大表示でキーボードだけを使い、図の原文と会話を行き来できたか記録する | [資料](../docs/live-personas.md) |
 
 ## 比較元からたどる
 

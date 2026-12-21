@@ -67,3 +67,8 @@ COMMAND,58,Web,v0.4.0,確認済み,投稿のコマンド名だけを強調し、
 SIDEBAR,60,Web,v0.4.0,確認済み,部屋の用途と非公開の鍵を見分ける。未読・移動・配色と標準表示への復帰を確認する,docs/drive-results.md
 COMMANDARGS,63,Web,v0.4.1,確認済み,投稿の引数とBotが案内する操作全体を強調する。PCとスマホ幅で原文の選択と承認の動作を保つ,docs/office.md
 REPLIES,65,Web,v0.4.2,確認済み,5人の視点で社員の返信を見直し、日英の案内・相談の区別・案件と版・拡大時の読みやすさを確認する,docs/reply-review.md
+LIVECE,67,真奈,v0.4.2,進行中,スマホ幅で依頼先を選び、設定の保存と実際の応答をどう判断したか記録する,docs/live-personas.md
+LIVENE,67,ハル,v0.4.2,進行中,英語のタブレット幅で担当と進捗を探し、提案と実施を見分けられたか記録する,docs/live-personas.md
+LIVELD,67,遥,v0.4.2,進行中,似た案件を区別し、判断に使った提出版と検査記録を照合する,docs/live-personas.md
+LIVEOP,67,奏,v0.4.2,進行中,予定の変更と復旧を試し、操作後の予定と未送信の文章を照合する,docs/live-personas.md
+LIVEAX,67,葵,v0.4.2,進行中,拡大表示でキーボードだけを使い、図の原文と会話を行き来できたか記録する,docs/live-personas.md
