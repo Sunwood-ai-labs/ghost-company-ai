@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **82 / 87**　`█████████▍ 94.3%`
+確認済み **84 / 87**　`█████████▋ 96.6%`
 
 登録88件のうち対象外1件を除き、66件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 1 ・ 進行中 2 ・ 保留 2
+一部 1 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -33,7 +33,7 @@
 | v0.4.3 | 5 / 5 | `██████████ 100%` |
 | v0.5.0 | 6 / 6 | `██████████ 100%` |
 | v0.5.1 | 2 / 2 | `██████████ 100%` |
-| v0.6.0 | 0 / 2 | `·········· 0%` |
+| v0.6.0 | 2 / 2 | `██████████ 100%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -126,8 +126,8 @@
 | [#81](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/81) | CHROME81 | 調査 | v0.5.0 | 確認済み | 本人のDMから登録したリンクを社員専用のWindows版Chromeで開き実際の見出しと回答を照合する | [資料](../src/ghostco/browser/visits.py) |
 | [#83](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/83) | CONSULT83 | 社員 | v0.5.1 | 確認済み | 本人の並列相談で調査は不足情報・開発は実現方法と影響・検査は合格条件を問われる。同じ意見でも回答と参照を残し再試行や実行をしない | [資料](../tests/test_delegation.py) |
 | [#84](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/84) | FOLLOW84 | 社員 | v0.5.1 | 確認済み | 同じ会議の最後の返信が表示されてすぐ届いた質問を送信確認後に一度だけ担当へ渡す。所属解除・受付停止・失敗・期限超過では再送しない | [資料](../tests/test_meeting_router.py) |
-| [#85](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/85) | FORGE85 | 開発 | v0.6.0 | 進行中 | 本人DMの案件ごとにGitHubまたはGiteaのIssueとPRを紐づけて元の版・現在の版と検査結果を確認する。再起動・別スレッド・意図しない上書きを検証する | [資料](../docs/repositories.ja.md) |
-| [#86](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/86) | FONT86 | 画面 | v0.6.0 | 進行中 | リンの返信・会社メニュー・共有資料の日本語とコマンド例の書体を揃え日英表示で実際の描画と選択を検証する | [資料](../tests/test_typography.py) |
+| [#85](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/85) | FORGE85 | 開発 | v0.6.0 | 確認済み | 本人DMの案件ごとにGitHubまたはGiteaのIssueとPRを紐づけて元の版・現在の版と検査結果を確認する。再起動・別スレッド・意図しない上書きを検証する | [資料](../docs/repositories.ja.md) |
+| [#86](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/86) | FONT86 | 画面 | v0.6.0 | 確認済み | リンの返信・会社メニュー・共有資料の日本語とコマンド例の書体を揃え日英表示で実際の描画と選択を検証する | [資料](../tests/test_typography.py) |
 
 ## 比較元からたどる
 

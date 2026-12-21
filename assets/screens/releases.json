@@ -233,5 +233,14 @@
   },
   "v0.5.1": {
     "no_ui": "The receiver now sends each model a question about its role. The command, report layout, controls and permissions are unchanged."
+  },
+  "v0.6.0": {
+    "run": 50833563929,
+    "images": {
+      "assets/screens/v0.6.0/repository-en.png": "3f728a82ebd0d0f75f18c3a6f3ccb279c17c77ba55b79400050e8703f7dcf1b4",
+      "assets/screens/v0.6.0/repository-ja.png": "b4ef60251dec8d04dd01f65c91ffab4bfe2f80a333ebe081484723b0e3697b18",
+      "assets/screens/v0.6.0/repository-guide-en.png": "c668e94d676c3971d2ab51fae8c86e423ca1b6bbb2021e7442af1d74807ba17b",
+      "assets/screens/v0.6.0/repository-guide-ja.png": "8ed8989ecad9848b56dc44b4c148fdfe5c1a7f4b13ac089b4352742284c07b5c"
+    }
   }
 }

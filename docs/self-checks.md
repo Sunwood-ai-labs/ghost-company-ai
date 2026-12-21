@@ -26,6 +26,10 @@ A pass requires the original DM, a delivered answer in the same thread and the m
 
 The controlled cases measure software behavior. They use no language model. The two separate model runs use Qwen 2.5 3B through local Ollama. Notification pages use an in-process test transport. The `runtime` suite separately exercises Linux user isolation and the browser broker. Neither native app behavior nor a participant's completion rate is measured here.
 
+## Track a changed pull request
+
+The [repository check](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50833563929) runs in the `speakers` job on a separate Mattermost instance. The script creates a private Gitea project, sends `!repo` commands through the Mattermost API and compares the owner DM with the two real commits. It verifies failed, absent and successful check results, a receiver restart, guest isolation and unlinking. Chrome checks the English desktop and Japanese phone-width layouts. No model is needed. Run `python -B -m tools.lab_repository` on an isolated Linux host for the API checks. Set `GHOSTCO_SCREEN_DIR` for both screenshots.
+
 ## Run locally on an isolated Linux host
 
 Use Ubuntu 24.04 with Python 3.12, Chrome, Japanese fonts, Git and Docker. Run as an unprivileged user with access to a disposable local Docker daemon. The first run downloads dependencies and public images.

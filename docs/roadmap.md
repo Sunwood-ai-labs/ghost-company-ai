@@ -10,17 +10,16 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
-## v0.6.0 の案件追跡（進行中）
+## v0.6.0 の案件追跡
 
-[GitHub・Gitea 連携 #85](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/85) を [v0.6.0 のマイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/19) に追加しました。仕様書や配布資料は引き続き共有ストレージに置き、開発の経緯は案件ごとの Issue と PR から追えるようにします。
+[GitHub・Gitea 連携 #85](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/85) を [v0.6.0](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/19) に追加しました。仕様書や配布資料を共有ストレージに置いたまま、リンとの本人 DM から案件ごとの Issue・PR と検査結果を確認できます。
 
-- 運用 PC で接続先を登録し、リンとの本人 DM で案件のスレッドに Issue、PR、または両方を紐づけます。
-- 同じスレッドで `!repo` を送ると、紐づけた時点と現在のコミットを見比べて、どの版に対する検査かを確認できます。検査なし、取得失敗、実行中を合格と区別します。
-- こもれび工房の非公開 Gitea と公開 GitHub の両方で、版の更新・スレッドの分離・再起動後の保持を検証します。リポジトリへの書き込みや承認は行いません。
+- 運用 PC で接続先を登録します。リンに `!repo list` と送り、案件の返信欄で `!repo link hinata issue 1 pr 2` のように登録名と番号を指定します。Issue または PR だけでも使えます。
+- 同じ返信欄で `!repo` と送ると、紐づけ時と現在のコミットを比較できます。検査結果は現在の版について表示し、検査なし、取得失敗、実行中、失敗を合格と区別します。
+- 非公開 Gitea で提出版の変更と再起動後の保持を、別のスレッドで公開 GitHub の Issue とマージ済み PR を確認しました。連携は読み取り専用です。`!repo unlink` でそのスレッドの追跡だけを解除できます。
+- [日本語の書体 #86](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/86) を、リンの返信・会社メニュー・共有資料で揃えました。コマンド例と会話中のコマンドには同じ等幅フォントを使います。
 
-[日本語の書体 #86](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/86) では、リンの返信と会社メニュー、共有資料の日本語を揃えます。コマンドやコードは等幅を保ち、英語表示でも日本語の字形が変わらないか確認します。
-
-[設定と操作手順](repositories.ja.md) · [タスクと受入条件](tasks.md)
+[日英の表示と検証記録](guides/v0.6.0.md) · [接続設定](repositories.ja.md) · [タスクと受入条件](tasks.md)
 
 ## v0.5.1 の担当別の相談
 
