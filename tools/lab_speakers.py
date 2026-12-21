@@ -486,11 +486,14 @@ async def main():
     require(sys.platform == "linux" and os.geteuid() != 0)
     docker("pull", IMAGE, timeout=180)
     with tempfile.TemporaryDirectory(prefix="speakers-lab-") as folder:
-        async with lab() as mm, asyncio.timeout(420):
+        async with lab() as mm:
             from tools.lab_harnesses import exercise as exercise_harnesses
+            from tools.lab_repository import exercise as exercise_repository
 
-            await run(mm, Path(folder).resolve())
-            await exercise_harnesses(mm, Path(folder).resolve() / "harnesses")
+            async with asyncio.timeout(420):
+                await run(mm, Path(folder).resolve())
+                await exercise_harnesses(mm, Path(folder).resolve() / "harnesses")
+            await exercise_repository(mm, Path(folder).resolve() / "repository")
     print(
         "PASS speakers scripted_model=true role_bots=3 private_votes=2 research_only=true kana_mention=true guest_ignored=true original_unchanged=true"
     )
