@@ -1,0 +1,248 @@
+import asyncio
+import sqlite3
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+from ghostco.config import Settings
+from ghostco.host import Host
+from ghostco.ledger import Ledger, Scope
+from ghostco.mattermost import Post
+from ghostco.model import ModelConfig, Proposal
+from ghostco.office import Office
+from ghostco.router import Router
+
+DM, ROOM, TOPIC = (char * 26 for char in "dct")
+
+
+class NativeInboxTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        self.work = base / "work"
+        self.work.mkdir()
+        self.settings = Settings(base / "home", self.work, "site", "owner", "")
+        self.runtime = self.settings.home / "native" / "runtime"
+        self.runtime.mkdir(parents=True)
+        self.db = Ledger(self.settings.ledger)
+        host = Host(self.settings.home / "host", unsafe_local=True)
+        self.addCleanup(host.close)
+        self.dm = AsyncMock()
+        self.dm.bot_name = "labrobot"
+        self.model = AsyncMock(spec=["config", "propose"])
+        self.model.config = ModelConfig("http://localhost:1234/v1", "local")
+        self.model.propose = AsyncMock(return_value=Proposal("回答です"))
+        self.router = Router(self.settings, self.db, host, self.model, self.dm)
+        self.turns = []
+
+        async def turn(home, scope, role, text, reply):
+            self.turns.append((scope, role, text))
+            return await reply([{"role": "user", "content": text}])
+
+        self.enterContext(patch("ghostco.native_relay.turn", turn))
+        self.addCleanup(self.check_read_only)
+        self.addAsyncCleanup(self.router.close)
+
+    def check_read_only(self):
+        self.assertFalse(any(call.kwargs["approval"] for call in self.dm.send.await_args_list))
+        with closing(sqlite3.connect(self.settings.ledger)) as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM approvals").fetchone())
+            self.assertIsNone(db.execute("SELECT 1 FROM jobs WHERE run_id != ''").fetchone())
+        self.assertEqual(list(self.work.iterdir()), [])
+
+    def scope(self, root="root"):
+        return Scope("site", "owner", DM, root)
+
+    async def send(self, pid, text, root="root"):
+        await self.router.handle(Post(pid, DM, root, text))
+        return self.db.latest(self.scope(root))
+
+    def last(self):
+        return self.dm.send.await_args.args[2]
+
+    async def finish(self, root="root"):
+        task = self.router.native.lines[self.scope(root)].task
+        await asyncio.wait_for(task, 3)
+        self.assertEqual(self.db.latest(self.scope(root)).state, "DONE")
+
+    async def hold_first(self):
+        entered, release = asyncio.Event(), asyncio.Event()
+
+        async def propose(*args, **kwargs):
+            entered.set()
+            await asyncio.wait_for(release.wait(), 5)
+            return Proposal("回答です")
+
+        self.model.propose.side_effect = propose
+        first = await self.send("root", "!ghost single 最初")
+        await asyncio.wait_for(entered.wait(), 3)
+        return first, release
+
+    async def test_followup_keeps_role_and_duplicate_posts_do_not_replay(self):
+        await self.send("root", "!ghost single 質問")
+        await self.send("root", "!ghost single 質問")
+        await self.finish()
+        self.assertIn("回答です", self.last())
+        await self.send("next", "続き")
+        await self.finish()
+        count = self.dm.send.await_count
+        await self.send("next", "続き")
+        self.assertEqual(self.dm.send.await_count, count)
+        await self.send("change", "!ghost dev 別役")
+        self.assertIn("新しい", self.last())
+        await self.send("dev", "!ghost dev 別役", "dev")
+        await self.finish("dev")
+        await self.send("more", "再質問", "dev")
+        await self.finish("dev")
+        self.assertEqual(self.dm.send.await_args.args[:2], (DM, "dev"))
+        self.assertEqual(
+            self.turns,
+            [
+                (self.scope(), "single", "質問"),
+                (self.scope(), "single", "続き"),
+                (self.scope("dev"), "dev", "別役"),
+                (self.scope("dev"), "dev", "再質問"),
+            ],
+        )
+        self.assertEqual(self.model.propose.await_count, 4)
+        self.assertTrue(all(c.kwargs["report"] for c in self.model.propose.await_args_list))
+
+    async def test_other_thread_finishes_while_first_has_fifo_backlog(self):
+        first, release = await self.hold_first()
+        second = await self.send("second", "次")
+        await self.send("third", "最後")
+        self.model.propose.side_effect = None
+        await self.send("qa", "!ghost qa 並行", "qa")
+        await self.finish("qa")
+        self.assertEqual(self.db.get(first.job_id).state, "PLANNING")
+        self.assertEqual(self.db.get(second.job_id).state, "RECEIVED")
+        await self.send("queue", "!ghost queue")
+        self.assertIn("順番待ち 2件", self.last())
+        line = self.router.native.lines[self.scope()]
+        release.set()
+        for _ in range(3):
+            if line.task is None:
+                break
+            await asyncio.wait_for(line.task, 3)
+        self.assertFalse(self.router.native.lines)
+        self.assertEqual([t[2] for t in self.turns], ["最初", "並行", "次", "最後"])
+        self.assertEqual(self.db.get(second.job_id).state, "DONE")
+        self.assertEqual(self.db.latest(self.scope()).state, "DONE")
+
+    async def test_pause_clear_and_resume(self):
+        first, release = await self.hold_first()
+        waiting = await self.send("wait", "待機")
+        await self.send("pause", "!ghost pause")
+        task = self.router.native.lines[self.scope()].task
+        release.set()
+        await asyncio.wait_for(task, 3)
+        self.assertEqual(self.db.get(first.job_id).state, "DONE")
+        await self.send("queue", "!ghost queue")
+        self.assertIn("保留中", self.last())
+        self.assertIn("順番待ち 1件", self.last())
+        await self.send("clear", "!ghost clear")
+        self.assertEqual(self.db.get(waiting.job_id).state, "CANCELLED")
+        await self.send("later", "再開後")
+        self.assertIsNone(self.router.native.lines[self.scope()].task)
+        await self.send("resume", "!ghost resume")
+        await self.finish()
+        self.assertEqual([t[2] for t in self.turns], ["最初", "再開後"])
+
+    async def test_stop_cancels_current_and_waiting(self):
+        first, _ = await self.hold_first()
+        waiting = await self.send("wait", "待機")
+        await self.send("stop", "!stop")
+        self.assertIn("2件", self.last())
+        for job in (first, waiting):
+            self.assertEqual(self.db.get(job.job_id).state, "CANCELLED")
+        self.assertFalse(self.router.native.lines)
+        self.assertEqual(self.model.propose.await_count, 1)
+
+    async def test_close_cancels_all_threads_and_paused_queue(self):
+        first, _ = await self.hold_first()
+        await self.send("pause", "!ghost pause")
+        waiting = await self.send("wait", "待機")
+        other = await self.send("other", "!ghost research 調査", "other")
+        await asyncio.wait_for(self.router.close(), 3)
+        for job in (first, waiting, other):
+            self.assertEqual(self.db.get(job.job_id).state, "CANCELLED")
+        self.assertFalse(self.router.native.lines)
+
+    async def test_changed_endpoint_cannot_receive_history(self):
+        original = await self.send("root", "!ghost single 質問")
+        await self.finish()
+        self.model.config = ModelConfig("http://localhost:5678/v1", "local")
+        latest = await self.send("next", "続き")
+        self.assertIn("接続先", self.last())
+        self.assertEqual(latest.job_id, original.job_id)
+        self.assertEqual(len(self.turns), 1)
+        self.assertEqual(self.model.propose.await_count, 1)
+        self.assertFalse(self.router.native.lines)
+
+    async def test_room_case_and_bound_private_topic_reject_native(self):
+        office = Office({ROOM: ("G", ["owner", "bot", "member"])}, self.db, "site", "owner")
+        self.router.office = office
+        room = Scope("site", "owner", ROOM, "r" * 26)
+        office.bind(room, DM, TOPIC)
+        command = "!ghost single 質問"
+        await self.router.handle(Post(room.root, ROOM, room.root, command, office=True))
+        await self.router.handle(Post("unmarked", ROOM, "unmarked", command))
+        await self.send("topic-reply", command, TOPIC)
+        self.assertIn("元の部屋", self.last())
+        case = self.db.receive(self.scope(), "root", str(self.work))
+        latest = await self.send("case-reply", command)
+        self.assertEqual(latest, case)
+        for scope in (room, self.scope(TOPIC), self.scope()):
+            self.assertIsNone(self.db.native_binding(scope))
+        self.assertFalse(self.router.native.lines)
+        self.assertIsNone(self.router.active)
+        self.assertFalse(self.turns)
+        self.model.propose.assert_not_awaited()
+
+    async def test_invalid_or_unavailable_requests_never_reach_model(self):
+        for pid, text in [
+            ("invalid", "!ghost unknown 質問"),
+            ("approval", "!ghost single !approve deadbeef"),
+            ("mention", "!ghost dev ＠担当"),
+            ("long", "!ghost qa " + "あ" * 4001),
+        ]:
+            self.assertIsNone(await self.send(pid, text, pid))
+        self.runtime.rmdir()
+        self.assertIsNone(await self.send("root", "!ghost single 質問"))
+        self.assertIn("native install", self.last())
+        self.assertEqual(self.dm.send.await_count, 5)
+        self.assertFalse(self.turns)
+        self.model.propose.assert_not_awaited()
+
+    async def test_model_cannot_request_approval_or_execution(self):
+        self.model.propose.side_effect = [
+            Proposal("実行", "print(1)"),
+            Proposal("!approve deadbeef"),
+        ]
+        for root in ("program", "vote"):
+            job = await self.send(root, "!ghost single 質問", root)
+            await asyncio.wait_for(self.router.native.lines[self.scope(root)].task, 3)
+            self.assertEqual(self.db.get(job.job_id).state, "FAILED")
+            self.assertIn("承認", self.last())
+            self.assertNotIn("deadbeef", self.last())
+
+    async def test_overflow_is_rejected_before_creating_a_job(self):
+        await self.hold_first()
+        queued = [await self.send(f"wait{i}", f"質問{i}") for i in range(5)]
+        self.assertEqual(len({job.job_id for job in queued}), 5)
+        self.assertEqual(await self.send("overflow", "入らない質問"), queued[-1])
+        self.assertIn("5件の順番待ち", self.last())
+        for root in ("two", "three", "four"):
+            self.assertIsNotNone(await self.send(root, "!ghost single 相談", root))
+        self.assertIsNone(await self.send("five", "!ghost single 相談", "five"))
+        self.assertIn("4件の会話", self.last())
+        self.assertIsNone(self.db.native_binding(self.scope("five")))
+        self.assertEqual(len(self.router.native.lines), 4)
+        await self.router.close()
+        self.assertNotIn(self.scope("five"), [t[0] for t in self.turns])
+        self.assertNotIn("入らない質問", [t[2] for t in self.turns])
+        for job in queued:
+            self.assertEqual(self.db.get(job.job_id).state, "CANCELLED")

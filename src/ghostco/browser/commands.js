@@ -10,7 +10,7 @@ function ghostCommand(text, inRoom = false) {
     if (!token) return '';
     const known = [
         '!approve', '!reject', '!review', '!adopt', '!decline', '!revise',
-        '!profile', '!check', '!ask', '!consult',
+        '!profile', '!check', '!ask', '!consult', '!ghost',
         '!status', '!stop', '!pause', '!resume', '!members', '!help',
         '!team', '!dev', '!research', '!qa',
         '!models', '!desk', '!repo', '!tools', '!identity', '!memory', '!rule', '!skill', '!usage',

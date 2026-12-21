@@ -60,7 +60,7 @@ def _private(path: Path) -> None:
             raise ValueError("保存先へのアクセスを所有者だけに限定してください。")
 
 
-def home_dir() -> Path:
+def home_dir(*, create: bool = True) -> Path:
     explicit = _option("HOME")
     if explicit:
         home = _directory(Path(explicit))
@@ -71,7 +71,8 @@ def home_dir() -> Path:
             raise ValueError("新旧の保存先にデータがあります。使用する保存先を明示してください。")
         home = used[0] if used else new
     _private(home)
-    home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if create:
+        home.mkdir(mode=0o700, parents=True, exist_ok=True)
     for name in ("data", "browser", "data/model.json", "data/ledger.sqlite3"):
         _path(home / name)
     return home

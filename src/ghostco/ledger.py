@@ -62,6 +62,10 @@ CREATE TABLE IF NOT EXISTS jobs (
 );
 CREATE INDEX IF NOT EXISTS by_thread ON jobs(thread);
 CREATE INDEX IF NOT EXISTS by_state ON jobs(state);
+CREATE TABLE IF NOT EXISTS native_threads (
+    thread BLOB PRIMARY KEY, role TEXT NOT NULL, route TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS native_jobs (job_id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS model_calls (
     job_id TEXT NOT NULL, seq INTEGER NOT NULL, role TEXT NOT NULL, model TEXT NOT NULL,
     outcome TEXT NOT NULL DEFAULT 'unknown', input_tokens INTEGER, output_tokens INTEGER,
@@ -179,27 +183,92 @@ class Ledger:
                 ((_digest(site, owner, p),) for p in post_ids),
             ).rowcount
 
+    @staticmethod
+    def _binding(db: sqlite3.Connection, thread: bytes) -> tuple[str, str] | None:
+        row = db.execute(
+            "SELECT role,route FROM native_threads WHERE thread=?", (thread,)
+        ).fetchone()
+        return (row[0], row[1]) if row else None
+
+    def native_binding(self, scope: Scope) -> tuple[str, str] | None:
+        with self._tx() as (db, _):
+            return self._binding(db, _thread(scope))
+
+    @staticmethod
+    def _native(db: sqlite3.Connection, job_id: str) -> bool:
+        return (
+            db.execute("SELECT 1 FROM native_jobs WHERE job_id=?", (job_id,)).fetchone() is not None
+        )
+
+    @staticmethod
+    def _enqueue(
+        db: sqlite3.Connection, now: float, key: bytes, thread: bytes, workspace: bytes | None
+    ) -> Job:
+        job_id = secrets.token_hex(16)
+        db.execute("UPDATE posts SET job_id=? WHERE key=?", (job_id, key))
+        db.execute(
+            """INSERT INTO jobs(job_id,thread,workspace,state,created,deadline,updated)
+               VALUES(?,?,?,'RECEIVED',?,?,?)""",
+            (job_id, thread, workspace, now, now + 900, now),
+        )
+        return Ledger._job(db, job_id)
+
+    def receive_native(
+        self, scope: Scope, post_id: str, role: str, route: str, *, root: bool
+    ) -> Job | None:
+        """Malformed requests raise ValueError. Conflicts consume the post and raise Busy."""
+        if (
+            role not in ("single", "research", "dev", "qa")
+            or not isinstance(route, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", route)
+            or not isinstance(post_id, str)
+            or not post_id
+            or not scope.root
+            or root is not (post_id == scope.root)
+        ):
+            raise ValueError("純正Botの受信条件が不正です。")
+        key = _digest(scope.site, scope.owner, post_id)
+        thread = _thread(scope)
+        with self._tx() as (db, now):
+            if not db.execute("INSERT OR IGNORE INTO posts(key) VALUES(?)", (key,)).rowcount:
+                return None
+            binding = self._binding(db, thread)
+            if root:
+                allowed = (
+                    binding is None
+                    and not db.execute(
+                        "SELECT 1 FROM jobs WHERE thread=? LIMIT 1", (thread,)
+                    ).fetchone()
+                )
+                if allowed:
+                    db.execute(
+                        "INSERT INTO native_threads(thread,role,route) VALUES(?,?,?)",
+                        (thread, role, route),
+                    )
+            else:
+                allowed = binding == (role, route)
+            if allowed:
+                job = self._enqueue(db, now, key, thread, None)
+                db.execute("INSERT INTO native_jobs(job_id) VALUES(?)", (job.job_id,))
+                return job
+        raise Busy("純正Botのスレッド登録が一致しません。")
+
     def receive(self, scope: Scope, post_id: str, workspace: str) -> Job | None:
         key = _digest(scope.site, scope.owner, post_id)
+        thread = _thread(scope)
         target = _digest(os.path.normcase(str(Path(workspace).resolve())))
         with self._tx() as (db, now):
             if not db.execute("INSERT OR IGNORE INTO posts(key) VALUES(?)", (key,)).rowcount:
                 return None
             busy = db.execute(
-                """SELECT 1 FROM jobs WHERE state IN
-                ('RECEIVED','PLANNING','WAITING','RUNNING') OR
+                """SELECT 1 FROM jobs WHERE (state IN
+                ('RECEIVED','PLANNING','WAITING','RUNNING') AND NOT EXISTS
+                (SELECT 1 FROM native_jobs n WHERE n.job_id=jobs.job_id)) OR
                 (state='UNKNOWN' AND workspace=?) LIMIT 1""",
                 (target,),
             ).fetchone()
-            if not busy:
-                job_id = secrets.token_hex(16)
-                db.execute("UPDATE posts SET job_id=? WHERE key=?", (job_id, key))
-                db.execute(
-                    """INSERT INTO jobs(job_id,thread,workspace,state,created,deadline,updated)
-                              VALUES(?,?,?,'RECEIVED',?,?,?)""",
-                    (job_id, _thread(scope), target, now, now + 900, now),
-                )
-                return self._job(db, job_id)
+            if not busy and self._binding(db, thread) is None:
+                return self._enqueue(db, now, key, thread, target)
         # Commit the rejected post ID so redelivery cannot silently enqueue it.
         raise Busy("処理中または結果確認待ちです。解消後に再送してください。")
 
@@ -229,6 +298,8 @@ class Ledger:
     ) -> Job:
         with self._tx() as (db, now):
             job = self._job(db, job_id)
+            if action not in ("begin", "call") and self._native(db, job_id):
+                raise RuntimeError("純正Botはモデル回答専用です。")
             if job.state != "EXPIRED":
                 expected = {"begin": "RECEIVED", "executed": "RUNNING"}.get(action, "PLANNING")
                 if job.state != expected:
@@ -304,6 +375,8 @@ class Ledger:
             raise ValueError("工程または成果物の参照が不正です。")
         with self._tx() as (db, now):
             job = self._job(db, job_id)
+            if self._native(db, job_id):
+                raise RuntimeError("純正Botはモデル回答専用です。")
             if job.state == "EXPIRED":
                 raise BudgetExceeded("工程の期限に達しました。")
             previous = db.execute(
@@ -344,6 +417,8 @@ class Ledger:
             raise ValueError("承認要求が不正です")
         with self._tx() as (db, now):
             job = self._job(db, job_id)
+            if self._native(db, job_id):
+                raise RuntimeError("純正Botはモデル回答専用です。")
             if job.state == "PLANNING":
                 token = secrets.token_hex(4)
                 self._set(db, now, job_id, "WAITING")
@@ -377,6 +452,8 @@ class Ledger:
         context: str = "",
     ) -> bool:
         with self._tx() as (db, now):
+            if self._native(db, job_id):
+                return False
             changed = db.execute(
                 """UPDATE approvals SET consumed=?,decision=?
                 WHERE job_id=? AND run_id=? AND request_id=? AND digest=?

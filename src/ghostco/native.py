@@ -1,0 +1,298 @@
+"""Install and launch the upstream checkout only on an explicit operator command."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import zipfile
+from pathlib import Path, PurePosixPath
+
+import httpx
+
+from .config import _locks, _path, _private, home_dir
+from .native_lock import ARCHIVE, ARCHIVE_HASH, REVISION, TREE_HASH, WHEELS
+
+MISSING = "専用環境がありません。運用PCで ghostco native install を実行してください。"
+INFO = f"The Harness 0.93.0 / agent 0.7.0 / {REVISION}"
+LIMIT = 48 * 1024**2
+
+
+def _link(item: os.stat_result) -> bool:
+    return stat.S_ISLNK(item.st_mode) or bool(getattr(item, "st_file_attributes", 0) & 1024)
+
+
+def digest(root: Path) -> str:
+    """Hash the full installed payload, including surprise files, without following links."""
+    hashes = {}
+
+    def visit(path: Path):
+        for entry in path.iterdir():
+            s = entry.lstat()
+            if _link(s):
+                raise ValueError("実行環境にリンクがあります。")
+            if stat.S_ISDIR(s.st_mode):
+                visit(entry)
+            elif stat.S_ISREG(s.st_mode) and s.st_size <= LIMIT:
+                with entry.open("rb") as src:
+                    hashes[entry.relative_to(root).as_posix()] = hashlib.file_digest(
+                        src, "sha256"
+                    ).digest()
+            else:
+                raise ValueError("実行環境に不明なファイルがあります。")
+
+    visit(_path(root))
+    tree = hashlib.sha256()
+    for name in sorted(hashes):
+        tree.update(name.encode() + b"\0" + hashes[name])
+    return tree.hexdigest()
+
+
+def checked(home: Path) -> Path:
+    root = _path(home / "native" / "runtime")
+    if not root.is_dir():
+        raise ValueError(MISSING)
+    _private(root.parent)
+    if digest(root) != TREE_HASH:
+        raise ValueError("純正 Bot の配布物と一致しません。起動を中止しました。")
+    return root
+
+
+def _fetch(url: str, expected: str, path: Path | None) -> bytes:
+    if path is None:
+        end = time.monotonic() + 75
+        with httpx.stream(
+            "GET",
+            url,
+            headers={"Accept-Encoding": "identity"},
+            trust_env=False,
+            timeout=30,
+            follow_redirects=False,
+        ) as response:
+            response.raise_for_status()
+            stream = io.BytesIO()
+            for part in response.iter_bytes(65536):
+                if stream.tell() + len(part) > LIMIT or time.monotonic() > end:
+                    raise ValueError("配布物の取得上限を超えました。")
+                stream.write(part)
+            data = stream.getvalue()
+    else:
+        if not path.is_file() or path.stat().st_size > LIMIT:
+            raise ValueError("配布物を開けません。")
+        with path.open("rb") as f:
+            data = f.read(LIMIT + 1)
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError("配布物の SHA-256 が一致しません。")
+    return data
+
+
+def _write(root: Path, relative: str, source, executable=False):
+    key = PurePosixPath(relative)
+    if (
+        not key.parts
+        or key.is_absolute()
+        or ".." in key.parts
+        or ":" in relative
+        or "\\" in relative
+    ):
+        raise ValueError("配布物のファイル名が不正です。")
+    target = root.joinpath(*key.parts)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("xb") as out:
+        shutil.copyfileobj(source, out)
+    if executable:
+        target.chmod(0o700)
+
+
+def install(home: Path, archive: Path | None = None, wheels: Path | None = None) -> Path:
+    """Only promote a complete tree. A failed install can't touch the user's identities."""
+    native = _path(home / "native")
+    native.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _private(native)
+    dest = _path(native / "runtime")
+    with _locks(dest):
+        if dest.exists():
+            return checked(home)
+        with tempfile.TemporaryDirectory(dir=native, prefix="install-") as tmp:
+            staging = Path(tmp) / "runtime"
+            raw = _fetch(ARCHIVE, ARCHIVE_HASH, archive)
+            with tarfile.open(mode="r:gz", fileobj=io.BytesIO(raw)) as tar:
+                for item in tar:
+                    if item.isdir():
+                        continue
+                    name, sep, rest = item.name.partition("/")
+                    if not item.isfile() or name != "the-harness-" + REVISION or not sep:
+                        raise ValueError("純正 Bot のアーカイブを確認できません。")
+                    with tar.extractfile(item) as file:
+                        _write(staging, rest, file, item.mode & 0o111)
+            # Carry only pure-Python dependencies. Child hosts inherit the checkout's
+            # src directory through upstream's import_roots(), with no pip on lookup.
+            for url, sha in WHEELS:
+                wheel = wheels / url.rsplit("/", 1)[1] if wheels else None
+                with zipfile.ZipFile(io.BytesIO(_fetch(url, sha, wheel))) as bundle:
+                    for part in bundle.infolist():
+                        if not part.is_dir():
+                            with bundle.open(part) as file:
+                                _write(staging / "src", part.filename, file)
+            if digest(staging) != TREE_HASH:
+                raise ValueError("展開後の構成が配布物と一致しません。")
+            staging.rename(dest)
+    return dest
+
+
+def environment(folder: Path) -> dict[str, str]:
+    """The operator and DM bridge have distinct homes, caches, config and temp paths."""
+    env = {
+        k: os.environ[k]
+        for k in (
+            "PATH",
+            "SystemRoot",
+            "WINDIR",
+            "COMSPEC",
+            "PATHEXT",
+            "LANG",
+            "LC_ALL",
+            "TERM",
+            "COLORTERM",
+            "TERM_PROGRAM",
+            "DISPLAY",
+            "WAYLAND_DISPLAY",
+            "XAUTHORITY",
+            "SYSTEMDRIVE",
+        )
+        if os.environ.get(k)
+    }
+    folder = _path(folder)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _private(folder)
+    for key, suffix in {
+        "HOME": "",
+        "USERPROFILE": "",
+        "LOCALAPPDATA": "local",
+        "APPDATA": "roaming",
+        "XDG_CACHE_HOME": "cache",
+        "XDG_CONFIG_HOME": "config",
+        "XDG_DATA_HOME": "data",
+        "HARNESS_HOME": "packages",
+        "HARNESS_DATA": "harness",
+        "TMPDIR": "tmp",
+        "TMP": "tmp",
+        "TEMP": "tmp",
+    }.items():
+        path = _path(folder / suffix)
+        path.mkdir(mode=0o700, exist_ok=True)
+        env[key] = str(path)
+    env.update(
+        PYTHONUTF8="1",
+        PYTHONNOUSERSITE="1",
+        PYTHONDONTWRITEBYTECODE="1",
+        PYTHONSAFEPATH="1",
+        GIT_TERMINAL_PROMPT="0",
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_CONFIG_GLOBAL=os.devnull,
+    )
+    return env
+
+
+# The bootstrap is constant. User text is passed only as argv or data, never interpolated.
+_BOOT = """import sys,runpy
+sys.path.insert(0,sys.argv.pop(1))
+import harness
+"""
+_RUN = (
+    _BOOT
+    + """sys.argv[0]='harness'
+runpy.run_module('harness',run_name='__main__',alter_sys=True)
+"""
+)
+_SCRIPT = (
+    _BOOT
+    + """sys.argv=sys.argv[1:]
+runpy.run_path(sys.argv[0],run_name='__main__')
+"""
+)
+
+
+def command(root: Path, *words: str, script: Path | None = None) -> list[str]:
+    # Windows venv launchers spawn another Python. The receiver must be able to
+    # reap the interpreter itself on cancellation, and -S needs no venv packages.
+    executable = getattr(sys, "_base_executable", None) if os.name == "nt" else None
+    args = [
+        executable or sys.executable,
+        "-I",
+        "-S",
+        "-B",
+        "-X",
+        "utf8",
+        "-c",
+        _SCRIPT if script else _RUN,
+        str(root / "src"),
+    ]
+    if script:
+        args.append(str(script.resolve(strict=True)))
+    return [*args, *words]
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="ghostco native",
+        allow_abbrev=False,
+        description="運用PC専用。純正 Ghost Bot での作業には運用者のOS権限が使われます。",
+    )
+    commands = parser.add_subparsers(dest="action", required=True)
+    setup = commands.add_parser(
+        "install", help="指定版を取得して検証し、専用の保存先に導入", allow_abbrev=False
+    )
+    setup.add_argument("--archive", type=Path, help="固定コミットのtar.gz")
+    setup.add_argument("--wheels", type=Path, help="固定した7個のwheelがあるフォルダ")
+    commands.add_parser("check", help="インストールもホスト起動も行わず、保存済みの版を検証")
+    run = commands.add_parser("run", help="純正CLIを実行。例  ghostco native run ghost list")
+    run.add_argument("args", nargs=argparse.REMAINDER)
+    python = commands.add_parser("script", help="信頼する運用者の Python ファイルを純正SDKで実行")
+    python.add_argument("file", type=Path)
+    python.add_argument("args", nargs=argparse.REMAINDER)
+    args = parser.parse_args(argv)
+    try:
+        home = home_dir(create=args.action == "install")
+        if args.action == "install":
+            install(home, args.archive, args.wheels)
+        root = checked(home)
+        if args.action in ("install", "check"):
+            print(INFO)
+            return 0
+        folder = home / "native" / "operator"
+        env = environment(folder)
+        words = args.args
+        if words[:1] == ["--"]:
+            words = words[1:]
+        if args.action == "run" and not words:
+            words = ["--help"]
+        return subprocess.run(
+            command(root, *words, script=getattr(args, "file", None)),
+            cwd=folder,
+            env=env,
+            check=False,
+        ).returncode
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        httpx.HTTPError,
+        tarfile.TarError,
+        zipfile.BadZipFile,
+    ) as err:
+        print(
+            str(err)
+            if isinstance(err, (ValueError, RuntimeError))
+            else "純正 Bot の導入先、配布物、通信を確認してください。",
+            file=sys.stderr,
+        )
+        return 1

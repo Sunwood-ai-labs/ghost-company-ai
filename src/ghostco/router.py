@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import briefs, decisions, delegation, desk, forge, meeting, readiness, usage
+from . import briefs, decisions, delegation, desk, forge, meeting, native_inbox, readiness, usage
 from .browser import Browser, BrowserError, Selection
 from .browser.visits import Registered
 from .config import Settings
@@ -768,6 +768,8 @@ class Run:
         return "DONE", self.answer
 
     async def work(self, conversation: Conversation, text: str):
+        if conversation.role == "native":
+            return await native_inbox.answer(self, text)
         if conversation.role == "chat":
             return await self.chat(conversation, text)
         if conversation.role == "consult":
@@ -878,7 +880,7 @@ class Run:
                         self.assignment
                         or (
                             self.router.team
-                            and conversation.role != "chat"
+                            and conversation.role not in ("chat", "native")
                             and not isinstance(conversation.selection, Registered)
                         )
                         or not isinstance(self.router.transport, Mattermost)
@@ -930,7 +932,7 @@ class Run:
                 self.router.team
                 and self.assignment in {"", "team"}
                 and conversation.selection is None
-                and conversation.role != "chat"
+                and conversation.role not in ("chat", "native")
             ):
                 report += "\n" + progress(db.artifacts(self.job_id), job.step)
         if self.link_menu is not None and job.state == "DONE" and report == self.link_menu.ja:
@@ -981,6 +983,7 @@ class Router:
         self.meetings = meeting.Notes()
         self.threads: OrderedDict[Scope, Conversation] = OrderedDict()
         self.active: Run | None = None
+        self.native = native_inbox.Inbox(self)
 
     async def room_valid(self, scope: Scope) -> bool:
         try:
@@ -1218,6 +1221,7 @@ class Router:
             self.repository_tasks.pop(target, None)
 
     async def close(self):
+        await self.native.close()
         tasks = tuple(self.repository_tasks.values())
         for task in tasks:
             task.cancel()
@@ -1440,6 +1444,8 @@ class Router:
         current = run if run and run.scope == scope else None
         conversation = self.threads.get(scope)
         if not text:
+            return
+        if not source and await self.native.handle(scope, post, text):
             return
         browser_job = (
             conversation
