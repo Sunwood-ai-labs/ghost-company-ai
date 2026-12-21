@@ -232,15 +232,29 @@ _RUN = (
 runpy.run_module('harness',run_name='__main__',alter_sys=True)
 """
 )
-_SCRIPT = (
-    _BOOT
-    + """sys.argv=sys.argv[1:]
+_RUN_SCRIPT = """sys.argv=sys.argv[1:]
 runpy.run_path(sys.argv[0],run_name='__main__')
 """
+_SCRIPT = _BOOT + _RUN_SCRIPT
+# Only operator scripts need this helper. Expose one packaged file, without
+# putting site-packages, the caller's script directory or the cwd on sys.path.
+_OPERATOR_SCRIPT = (
+    _BOOT
+    + """import importlib.util
+spec=importlib.util.spec_from_file_location("ghostco_review",sys.argv.pop(1))
+module=importlib.util.module_from_spec(spec)
+sys.modules[spec.name]=module
+spec.loader.exec_module(module)
+"""
+    + _RUN_SCRIPT
 )
 
 
-def command(root: Path, *words: str, script: Path | None = None) -> list[str]:
+def command(
+    root: Path, *words: str, script: Path | None = None, operator_sdk: bool = False
+) -> list[str]:
+    if operator_sdk and script is None:
+        raise ValueError("運用者用のスクリプトを指定してください。")
     if script is None and words[:1] == ("chat",):
         script = Path(__file__).with_name("native_terminal.py")
     # Windows venv launchers spawn another Python. The receiver must be able to
@@ -254,9 +268,11 @@ def command(root: Path, *words: str, script: Path | None = None) -> list[str]:
         "-X",
         "utf8",
         "-c",
-        _SCRIPT if script else _RUN,
+        _OPERATOR_SCRIPT if operator_sdk else _SCRIPT if script else _RUN,
         str(root / "src"),
     ]
+    if operator_sdk:
+        args.append(str(Path(__file__).with_name("source_review.py").resolve(strict=True)))
     if script:
         args.append(str(script.resolve(strict=True)))
     return [*args, *words]
@@ -403,7 +419,12 @@ def main(argv: list[str]) -> int:
         )
         with _locks(folder) if exclusive else nullcontext():
             status = subprocess.run(
-                command(root, *words, script=getattr(args, "file", None)),
+                command(
+                    root,
+                    *words,
+                    script=getattr(args, "file", None),
+                    operator_sdk=args.action == "script",
+                ),
                 cwd=folder,
                 env=env,
                 timeout={"local": 18, "probe": 90}.get(args.action),
