@@ -135,6 +135,23 @@ async def _screen(mm, output, row):
                     await expect(card.locator("strong.gc-chat-command")).to_have_text(
                         ["!repo", "!repo unlink"]
                     )
+                    require(
+                        await card.locator("strong.gc-chat-command").evaluate_all(
+                            """commands => commands.every(command => {
+                                const range = document.createRange();
+                                range.selectNodeContents(command);
+                                const lines = new Set([...range.getClientRects()].map(r => r.top));
+                                if (lines.size !== 1 || command.scrollWidth > command.clientWidth + 1) return false;
+                                const label = command.previousSibling;
+                                if (label?.nodeType !== Node.TEXT_NODE || !label.textContent.trim()) return false;
+                                const start = label.textContent.search(/\\S/);
+                                range.setStart(label, start);
+                                range.setEnd(label, label.textContent.trimEnd().length);
+                                return [...range.getClientRects()].every(r =>
+                                    Math.abs(r.top - command.getBoundingClientRect().top) < 5);
+                            })"""
+                        )
+                    )
                     links = card.locator(".gc-repository-links a")
                     require(await links.evaluate_all("nodes=>nodes.map(a=>a.href)") == expected)
                     require(

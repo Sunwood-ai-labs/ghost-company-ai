@@ -104,6 +104,11 @@
     }
 }
 
+/* Keep the short refresh and unlink examples intact in narrow thread replies. */
+.gc-rich.gc-repository > p:last-of-type {text-wrap:balance; word-break:keep-all;}
+.gc-rich.gc-repository strong.gc-chat-command {
+    display:inline-block; box-sizing:border-box; max-width:100%; vertical-align:baseline;
+}
 .gc-rich.gc-repository .gc-repository-links {
     display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center;
     margin-top:8px; font-size:14px; line-height:1.45; overflow-wrap:anywhere;
