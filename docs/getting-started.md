@@ -2,7 +2,7 @@
 
 Start with a local file you can inspect. Then connect one Mattermost bot and try rejecting a proposal before you approve one. Add a private room only after the owner DM works.
 
-This guide covers v0.5.1. Start in the root of your [Ghost Company source checkout](https://github.com/Sunwood-ai-labs/ghost-company-ai). Use the same revision for the receiver and plugin. Some CLI messages and bot replies are in Japanese. The [disposable lab guide](self-checks.md) shows what has been verified before connecting any account.
+This guide covers v0.6.0. Start in the root of your [Ghost Company source checkout](https://github.com/Sunwood-ai-labs/ghost-company-ai). Use the same revision for the receiver and plugin. Some CLI messages and bot replies are in Japanese. The [disposable lab guide](self-checks.md) shows what has been verified before connecting any account.
 
 ## 1. Try the offline demo
 
@@ -31,7 +31,7 @@ The demo simulates the DM, model and approval. It runs a fixed program locally a
 
 ## 2. Install the required Mattermost plugin
 
-The offline demo is the only step here that can simulate approval. For the connected walkthrough, use Mattermost 10.11.0 or later on Linux amd64. Back up the installation. Download `ghost-company-v0.5.1.tar.gz` from the [release](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.5.1) and compare its SHA-256 with `SHA256SUMS.txt`. To build the archive yourself, use the activated Python environment, Go 1.24.3 or newer and a POSIX shell. Choose an unused archive name.
+The offline demo is the only step here that can simulate approval. For the connected walkthrough, use Mattermost 10.11.0 or later on Linux amd64. Back up the installation. Download `ghost-company-v0.6.0.tar.gz` from the [release](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.6.0) and compare its SHA-256 with `SHA256SUMS.txt`. To build the archive yourself, use the activated Python environment, Go 1.24.3 or newer and a POSIX shell. Choose an unused archive name.
 
 ```sh
 python -m pip install .
@@ -171,6 +171,12 @@ After QA passes, reply `!review` in the original coordinator DM thread. Open the
 Copy one complete command from the final page into the same DM thread. The short reference identifies the reviewed version in that conversation. For example, `!adopt R-1A2B-3C4D` records acceptance. Use the actual reference shown with `!adopt`, `!decline` or `!revise`. If the version is stale, request `!review` again. A recorded decision cannot be overwritten. Adoption does not authorize execution, apply changes or publish them. Apply reviewed changes manually. A revision needs a fresh request.
 
 For local inspection, copy the full job and patch references from `!status` into `JOB_ID` and `PATCH_REF`. Run `ghostco review "$JOB_ID" "$PATCH_REF"` under the same account and home. The CLI takes the full patch reference beginning with `P`.
+
+### Track an issue or a pull request
+
+An operator can [register a GitHub or Gitea repository](repositories.md#operator-setup) on the receiver. Send `!repo list` to Rin in your private DM. In the thread for the case, send `!repo link hinata issue 1 pr 2`, replacing the alias and numbers. You can also link just the issue or just the PR.
+
+Reply `!repo` in that thread after the PR changes. Open the current commit and check its results before you decide. `!repo unlink` removes only that thread’s association. The lookup is read-only and never approves a run, adopts a revision or updates the remote repository.
 
 ### Optional interface settings
 
