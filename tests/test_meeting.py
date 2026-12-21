@@ -177,14 +177,17 @@ def test_instructions_prioritize_labelled_work_and_quote_counts():
 @pytest.mark.parametrize(
     "role,topic", list(zip(ALL, ("来場者数", "スクリーン", "通信品質"), strict=True))
 )
-def test_explicit_split_preserves_question_and_highlights_only_one_topic(role, topic):
+def test_explicit_split_preserves_shared_request_and_highlights_only_one_topic(role, topic):
     question = "展示会の準備案をお願いします。調査は来場者数、開発はスクリーン、QAは通信品質を担当してください。"
     prompt = meeting.prompt(
         role, question, (), "展示会場は千代田です。調査は別の議題、開発は広告を担当してください。"
     )
-    assert prompt.count(question) == 1
+    assert (
+        question not in prompt and f'"question": "展示会の準備案をお願いします。 {topic}"' in prompt
+    )
     tail = prompt.split("\n", 2)[-1]
-    assert tail.endswith("展示会の準備案をお願いします。")
+    assert tail.startswith("共通条件：展示会の準備案をお願いします。")
+    assert tail.index("展示会の準備案") < tail.index(topic)
     assert f"「{topic}」" in tail and "展示会の準備案" in tail
     assert "広告" not in tail and "別の議題" not in tail
     request = meeting.instructions(role, question)
@@ -249,7 +252,8 @@ def test_english_full_role_names_keep_each_reply_to_one_topic():
         assert "assigned topic only" in instruction
         assert "other roles" in instruction
 
-    assert generated.count(question) == 1
+        assert question not in generated and f'"question": "{topic}"' in generated
+        assert all(other not in generated for other in topics.values() if other != topic)
     assert '"Earlier answer"' in generated
     assert '"Shared source"' in generated
 
@@ -317,3 +321,105 @@ def test_restricting_a_proposal_does_not_remove_the_proposal_label(question):
 )
 def test_short_answer_is_still_a_short_answer(question):
     assert meeting.value_only(question)
+
+
+@pytest.mark.parametrize(
+    "question, topics, focus",
+    [
+        (
+            (
+                "展示会の準備を相談します。調査は来場予定人数、開発はライトの必要数、検査は点灯確認を担当してください。"
+                "各自の担当について一文で提案してください。"
+            ),
+            ("来場予定人数", "ライトの必要数", "点灯確認"),
+            "自分の担当だけ",
+        ),
+        (
+            "Research: attendance, Dev: lamp count, QA: lighting test. Please reply in one sentence each.",
+            ("attendance", "lamp count", "lighting test"),
+            "assigned topic only",
+        ),
+    ],
+)
+def test_assignment_format_suffix(question, topics, focus):
+    source = "調査は別件、開発は予算を担当してください。一文で提案してください。"
+    for role, topic in zip(("Research", "Dev", "QA"), topics, strict=True):
+        split = meeting._assignment(role, question)
+        assert split and split[1] == topic
+        assert focus in meeting.instructions(role, question)
+        prompt = meeting.prompt(role, question, (), source)
+        assert source in prompt and question not in prompt
+        assert all(other not in prompt for other in topics if other != topic)
+        closing = prompt.split("\n", 2)[2]
+        assert topic in closing and "別件" not in closing
+        assert all(other not in closing for other in topics if other != topic)
+    assert "別件" not in meeting.prompt("Research", "相談します。", (), source).split("\n", 2)[2]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "調査は人数、開発は機材を担当してください。一文で提案してください。予算も含めてください。",
+        "調査は人数、調査は機材を担当してください。一文で提案してください。",
+        "Research: attendance, Dev: lamps. Reply in one sentence. Include costs.",
+        "Research: attendance, Research: lamps. Reply in one sentence.",
+    ],
+)
+def test_assignment_format_rejects_ambiguous_requests(question):
+    assert meeting._assignment("Research", question) is None
+    assert question in meeting.prompt("Research", question, (), "")
+
+
+def test_explicit_duties_do_not_pass_colleagues_tasks_to_the_model_or_its_history():
+    request = (
+        "展示会の準備を相談します。調査は来場予定人数、開発はライトの必要数、"
+        "検査は点灯確認を担当してください。各自の担当について一文で提案してください。"
+    )
+    notes = meeting.Notes()
+    tasks = ["来場予定人数", "ライトの必要数", "点灯確認"]
+    for role, own in zip(ALL, tasks, strict=True):
+        prompt = meeting.prompt(role, request, (), "1人1台。")
+        notes.append(ROOM, role, request, "提案")
+        (history,) = notes.history(ROOM, role)
+        assert "1人1台" in prompt
+        for sent in (history, prompt):
+            assert own in sent and "展示会の準備を相談します。" in sent
+            assert all(t not in sent for t in tasks if t != own)
+
+
+@pytest.mark.parametrize("label", ["会場名", "支店名", "プロジェクト名"])
+def test_shared_required_name_survives_a_numeric_assignment(label):
+    text = f"{label}を入れて、説明会の準備を提案して。調査は人数、開発は機材、検査は音声を担当してください。"
+    for role in ALL:
+        prompt = meeting.prompt(role, text, (), "商品名を添えて、予算も提示して。")
+        closing = prompt.split("\n", 2)[2]
+        expected = {"Research": "人数", "Dev": "機材", "QA": "音声"}[role]
+        assert f"「{label}」と「{expected}」の両方" in closing.splitlines()[-1]
+        assert "商品名" not in closing
+        assert "手順や準備品" not in closing or role == "Research"
+
+
+@pytest.mark.parametrize(
+    "question,doc,term",
+    [
+        ("調査は人数、QAは点灯確認を担当してください。", "10時開場。来場は16人。", "検査開始"),
+        ("Research: audience, QA: audio", "Opening at 10:30.", "inspection start"),
+    ],
+)
+def test_qa_distinguishes_a_deadline_from_the_start_of_an_inspection(question, doc, term):
+    prompt = meeting.prompt("QA", question, (), doc)
+    assert term in prompt.split("\n", 2)[2]
+    assert doc in prompt
+    assert term not in meeting.prompt("Research", question, (), doc)
+
+
+def test_qa_targets_the_recipient_and_a_single_observable_result():
+    question = "会場名を入れて提案して。調査は人数、開発は画面、検査は音声を担当してください。"
+    source = "会場は北棟です。映像は会場内だけ、音声は遠隔拠点にも配信します。"
+    prompt = meeting.prompt("QA", question, (), source)
+    assert source in prompt
+    closing = prompt.split("\n", 2)[2]
+    assert "音声" in closing and "利用者" in closing and "合格条件" in closing
+    assert "会場名" in closing and "音声の試し方" in closing and "受信側" in closing
+    assert "安心" not in closing and "画面" not in closing and "人数" not in closing
+    assert "合格条件" not in meeting.prompt("Dev", question, (), source).split("\n", 2)[2]

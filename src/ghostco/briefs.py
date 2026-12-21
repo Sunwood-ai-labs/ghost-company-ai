@@ -218,18 +218,59 @@ def fault(error, name, role, alias):
     )
 
 
+def page_links(alias: str, paths: dict[int, str]) -> Brief:
+    """Keep the catalog's link numbers stable even when the page omits a link."""
+    if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", alias):
+        raise ValueError("Unknown page")
+    rows = []
+    width = 60 if len(paths) <= 6 else 29
+    for index, path in sorted(paths.items()):
+        if not 1 <= index <= 12 or not re.fullmatch(r"/[A-Za-z0-9._~/-]*", path):
+            raise ValueError("Invalid registered link")
+        label = path if len(path) <= width else "…" + path[1 - width :]
+        # Keep page names inside literal spans, never as automatic links.
+        if "www." in label.lower():
+            label = label.replace(".", "．")
+        rows.append(f"- [{index}] `{label}`")
+    body = "\n".join(rows)
+    action = f"`!ask [{min(paths)}]`" if paths else "`!ask`"
+    ja = "開けるリンク" if paths else "先頭ページのみ"
+    en = "Available links" if paths else "Start page only"
+    return Brief(
+        f"**{alias}　{ja}**\n{body}\n\n{action} の後に質問を書いて、この返信欄に送ってください。",
+        f"**{alias} · {en}**\n{body}\n\nReply here with {action} followed by your question.",
+        "help",
+    )
+
+
+def public_page(alias: str) -> Brief:
+    if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", alias):
+        raise ValueError("Unknown page")
+    return Brief(
+        f"**公開ページ　{alias}**\n調査用のブラウザで開きます。閲覧専用です。\n\n"
+        "この返信欄に `!check` を送ると、開けるリンクの番号が分かります。"
+        "最初のページについては `!ask` に続けて質問を書いてください。",
+        f"**Public page · {alias}**\nThe research browser can read this page.\n\n"
+        "Reply with `!check` to list available links. To ask about the first page, "
+        "type `!ask` followed by your question.",
+        "help",
+    )
+
+
 HELP = Brief(
     "**新しい依頼**\nこのDMに依頼を書きます。続きは同じ投稿の「返信」から送ってください。\n\n"
     "- `!members`　担当と名前\n- `!models`　モデルの設定\n- `!desk`　本人用メニュー\n\n"
     "**作業中の確認**\n- `!status`　進み具合\n- `!stop`　作業を停止\n- `!review`　修正案と検査結果を確認\n\n"
     "実行の許可は原文と条件を確認した後、該当する依頼の返信欄で行います。採否は別に記録します。\n\n"
     "**資料を読む**\n新規DMで `!profile public`、`!profile work`、`!profile personal` のどれかを送ります。"
-    "同じ返信欄で `!check` で登録先を照合し、`!ask` に続けて質問を書きます。",
+    "登録サイトを開くときは `!profile public NAME` の NAME を登録名に置き換えます。\n同じ返信欄で `!check` を送り、"
+    "`!ask` に続けて質問を書きます。リンク先は `!ask [1]` に続けて質問します。",
     "**Start a request**\nWrite to me in this DM. Reply in the same thread to follow up.\n\n"
-    "- `!members`　Employee names and roles\n- `!models`　Model settings\n- `!desk`　Owner tools\n\n"
+    "- `!members`　Names and roles\n- `!models`　Model settings\n- `!desk`　Owner tools\n\n"
     "**Work in progress**\n- `!status`　Check progress\n- `!stop`　Stop work\n- `!review`　Review changes and QA\n\n"
     "Read the source and terms before authorizing one run in its thread. Record adoption separately.\n\n"
-    "**Read documents**\nStart a DM with `!profile public`, `!profile work` or `!profile personal`. "
-    "In that thread, verify the account with `!check`, then type `!ask` followed by your question.",
+    "**Read documents**\nStart a DM with `!profile public`, `!profile work`, `!profile personal` "
+    "or `!profile public NAME`. Reply with `!check`, then `!ask` and a question. "
+    "For the first link, type `!ask [1]` and a question.",
     "help",
 )

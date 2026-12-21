@@ -113,7 +113,8 @@ async def _session(browser, mm, room_url, phone, output, *, open_drive=True):
                 flush=True,
             )
             if (
-                page.url == room_url
+                output is not None
+                and page.url == room_url
                 and not await page.locator(
                     "#create_post #post_textbox:not(:placeholder-shown)"
                 ).count()

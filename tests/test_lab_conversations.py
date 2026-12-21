@@ -9,6 +9,17 @@ from tools import lab_meeting as group
     "role,text,ok",
     [
         ("Research", "若葉会議室に12人分の資料を用意します。", True),
+        (
+            "Research",
+            "若葉会議室で、新入社員12人に対し、登壇者のパソコンを投影機に接続し、音声配信を実施する。",
+            False,
+        ),
+        (
+            "Dev",
+            "若葉会議室の投影機に登壇者のパソコンを接続し、音声配信を実施する準備を進める。",
+            False,
+        ),
+        ("QA", "若葉会議室では投影を準備し、音声が聞こえるか検査します。", False),
         ("Research", "若葉会議室の新入社員12人に対し、参加者1人1席の確保を提案します。", True),
         ("Research", "若葉会議室で１２名のために１人１席を確保します。", True),
         ("Research", "若葉会議室で1人1席を確保します。", False),
@@ -30,6 +41,15 @@ from tools import lab_meeting as group
 )
 def test_case_facts(role, text, ok):
     assert group.on_topic(role, text) is ok
+
+
+def test_meeting_diagnostics_reveal_a_reason_without_reproducing_a_reply():
+    sample = "若葉会議室の音声と投影を確認します。"
+    assert group.topic_result("QA", sample) == "other-role"
+    assert group.topic_result("QA", "若葉会議室で確認します。") == "missing-topic"
+    assert group.topic_result("QA", "若葉会議室で13人の音声を確認します。") == "unsupported"
+    assert group.topic_result("QA", "若葉会議室の12人に音声が届くか確認。") == "missing-recipient"
+    assert group.topic_result("QA", "若葉会議室から遠隔拠点に音声が届くか確認。") == "ok"
 
 
 @pytest.mark.parametrize(

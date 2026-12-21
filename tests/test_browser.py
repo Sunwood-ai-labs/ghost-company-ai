@@ -22,6 +22,37 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
         self.browser = Browser(self.home)
         self.answer = AsyncMock(return_value="ok")
 
+    async def test_only_registered_sources_supply_private_launch_options(self):
+        """Profile launchers own their fixture proxy, DNS rules and certificate pin."""
+        launch = AsyncMock(return_value=SimpleNamespace(close=AsyncMock()))
+
+        @asynccontextmanager
+        async def driver():
+            yield SimpleNamespace(chromium=SimpleNamespace(launch_persistent_context=launch))
+
+        self.engine.root.mkdir(mode=0o700)
+        api = SimpleNamespace(async_playwright=driver)
+        with (
+            patch.dict("sys.modules", {"playwright.async_api": api}),
+            patch.object(self.engine, "isolated", return_value=True),
+        ):
+            for key in ("public", "work", "personal"):
+                async with self.engine.context(key):
+                    pass
+                options = launch.await_args.kwargs
+                self.assertNotIn("args", options)
+                self.assertTrue(options.get("java_script_enabled", True))
+                self.assertFalse(options["accept_downloads"])
+                self.assertEqual(options["service_workers"], "block")
+            async with self.engine.context("public", registered=True):
+                pass
+            options = launch.await_args.kwargs
+            self.assertFalse(options["java_script_enabled"])
+            self.assertIn("--host-resolver-rules=MAP * ~NOTFOUND", options["args"])
+            self.assertIn("--no-proxy-server", options["args"])
+            self.assertFalse(options["accept_downloads"])
+            self.assertEqual(options["service_workers"], "block")
+
     async def test_login_keeps_context_alive_after_the_login_tab_closes(self):
         events = []
         guard = SimpleNamespace(set_content=AsyncMock(), is_closed=lambda: False)

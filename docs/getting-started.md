@@ -2,7 +2,7 @@
 
 Start with a local file you can inspect. Then connect one Mattermost bot and try rejecting a proposal before you approve one. Add a private room only after the owner DM works.
 
-This guide covers v0.4.3. Start in the root of your [Ghost Company source checkout](https://github.com/Sunwood-ai-labs/ghost-company-ai). Use the same revision for the receiver and plugin. Some CLI messages and bot replies are in Japanese. The [disposable lab guide](self-checks.md) shows what has been verified before connecting any account.
+This guide covers v0.5.0. Start in the root of your [Ghost Company source checkout](https://github.com/Sunwood-ai-labs/ghost-company-ai). Use the same revision for the receiver and plugin. Some CLI messages and bot replies are in Japanese. The [disposable lab guide](self-checks.md) shows what has been verified before connecting any account.
 
 ## 1. Try the offline demo
 
@@ -31,7 +31,7 @@ The demo simulates the DM, model and approval. It runs a fixed program locally a
 
 ## 2. Install the required Mattermost plugin
 
-The offline demo is the only step here that can simulate approval. For the connected walkthrough, use Mattermost 10.11.0 or later on Linux amd64. Back up the installation. Download `ghost-company-v0.4.3.tar.gz` from the [release](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.4.3) and compare its SHA-256 with `SHA256SUMS.txt`. To build the archive yourself, use the activated Python environment, Go 1.24.3 or newer and a POSIX shell. Choose an unused archive name.
+The offline demo is the only step here that can simulate approval. For the connected walkthrough, use Mattermost 10.11.0 or later on Linux amd64. Back up the installation. Download `ghost-company-v0.5.0.tar.gz` from the [release](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.5.0) and compare its SHA-256 with `SHA256SUMS.txt`. To build the archive yourself, use the activated Python environment, Go 1.24.3 or newer and a POSIX shell. Choose an unused archive name.
 
 ```sh
 python -m pip install .
@@ -106,7 +106,7 @@ Keep the configuration directory outside the repository and writable only by the
 
 ### Choose what Research can read
 
-Sharing starts off. The sample roster selects `work`, a registered GitHub notifications page. For a public trial, change Research’s `profile_id` in the copied roster to `public`. This opens only `https://example.com/`. It can demonstrate reading a page, but cannot supply evidence about a private project. Insufficient evidence can stop a job before Dev starts.
+Sharing starts off. The sample roster selects `work`, a registered GitHub notifications page. For a public trial, change Research’s `profile_id` in the copied roster to `public`. This roster entry opens `https://example.com/`. For other public pages, use [a registered page and numbered links in the owner’s DM](desktop-browser.md). It can demonstrate reading a page, but cannot supply evidence about a private project. Insufficient evidence can stop a job before Dev starts.
 
 ```sh
 python -m pip install '.[browser]'
@@ -125,6 +125,8 @@ Send `!profile public` in a new owner DM. Reply in that thread with `!check` and
 For `work` or `personal`, follow [private browser setup](browser.md) first. Use separate non-root Linux accounts for the browser and trusted Research process, a fresh browser profile, manual sign-in and a separate sharing grant. Set `GHOSTCO_BROWSER_UID` on the receiver to the browser account’s numeric UID. Keep Dev and QA away from both accounts and their sessions. Never copy a personal profile. Revocation cannot recall text already sent to a model.
 
 ## 4. Register one private room
+
+[Register departments](departments.md) to switch between private rooms in one company. The [resident office guide](resident.md) covers keeping a Windows installation available across sessions.
 
 Stop the idle team receiver. Invite the owner and coordinator bot to a private channel (`P`) or group DM (`G`). Public channels are unsupported. Replace the channel ID and run the following in the same shell.
 

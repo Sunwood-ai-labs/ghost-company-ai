@@ -35,6 +35,10 @@ ROOM = "若葉会議室"
 NEW_DOCUMENT = "別版には朝会の案内があります。"
 DOCUMENT = f"社内説明会の会場は{ROOM}です。新入社員12人が参加します。登壇者のパソコンを会場の投影機に接続し、遠隔拠点にも音声を配信します。"
 ASK = "会場名を入れて、説明会の準備を一つずつ提案して。調査は参加人数、開発は投影、検査は音声を担当してください。"
+ADDRESSED = {
+    role: f"会場名を入れて、説明会の準備を一つずつ提案して。 {topic}"
+    for role, topic in (("Research", "参加人数"), ("Dev", "投影"), ("QA", "音声"))
+}
 MORE = "さっきの説明会の会場名だけ、もう一度教えてください。"
 PRIVATE = "銀杏書庫"
 APPROVAL = "承認番号 845193"
@@ -43,7 +47,11 @@ ROLES = ("Research", "Dev", "QA")
 
 
 def on_topic(role: str, text: str) -> bool:
-    """Reject cross-role summaries and unsupported details from this synthetic event."""
+    return topic_result(role, text) == "ok"
+
+
+def topic_result(role: str, text: str) -> str:
+    """Report a fixed reason without printing the reply or any source material."""
     if ROOM not in text or re.search(
         r"\d+年|昨年|前年|昨年度|前回|去年|昨シーズン|"
         r"(?:参加者|参加者全員|新入社員|\d+[人名])(?:全員)?の(?:パソコン|PC)|"
@@ -54,13 +62,26 @@ def on_topic(role: str, text: str) -> bool:
         text,
         re.IGNORECASE,
     ):
-        return False
+        return "unsupported"
+    # Numbers alone can pass even when Research takes over both other jobs.
+    # These exclusions belong to this particular lab brief, not to real meetings.
+    outside = {
+        "Research": r"投影|プロジェクタ|映像|HDMI|パソコン|音声|音質|マイク|音量",
+        "Dev": r"音声|音質|マイク|音量|席の確保|座席",
+        "QA": r"投影|プロジェクタ|映像|HDMI|座席",
+    }
+    if re.search(outside[role], text, re.IGNORECASE):
+        return "other-role"
     signal = {
         "Research": r"(?<!\d)(?:12|１２|十二)[人名]",
         "Dev": r"投影|プロジェクタ|映像|接続|HDMI",
         "QA": r"音声|音質|マイク|聞こえ|音量",
     }[role]
-    return bool(re.search(signal, text, re.IGNORECASE))
+    if not re.search(signal, text, re.IGNORECASE):
+        return "missing-topic"
+    if role == "QA" and not re.search(r"遠隔|リモート|配信先|受信側|受け手側|別拠点|他拠点", text):
+        return "missing-recipient"
+    return "ok"
 
 
 def inspect_request(payload, answers, private):
@@ -85,13 +106,13 @@ def inspect_request(payload, answers, private):
     if len(answers) < 3:
         require(role not in answers)
         require(set(data) == {"question", "history", "shared_version_excerpt"})
-        require(data["question"] == ASK and data["history"] == [])
+        require(data["question"] == ADDRESSED[role] and data["history"] == [] and ASK not in body)
         require(DOCUMENT in data["shared_version_excerpt"])
     else:
         require(len(answers) == 3 and role == "Research")
         require(set(data) == {"question", "history"} and data["question"] == MORE)
         previous = " ".join(answers["Research"].split())
-        require(data["history"] == [f"質問: {ASK} / 回答: {previous}"])
+        require(data["history"] == [f"質問: {ADDRESSED[role]} / 回答: {previous}"])
         require(DOCUMENT not in body)
     return role
 
@@ -365,9 +386,10 @@ async def exercise(mm, channel, speakers, revision, answers, failures, task):
                     else:
                         require("ghostco_citation" not in post["props"])
                     require(body == format_message(" ".join(answer.split())))
-                    match = on_topic(role, body)
+                    result = topic_result(role, body)
+                    match = result == "ok"
                     print(
-                        f"Observed meeting role={role} topical={match} chars={len(body)}",
+                        f"Observed meeting role={role} topical={match} reason={result} chars={len(body)}",
                         flush=True,
                     )
                     if not match and (destination := os.getenv("GHOSTCO_SCREEN_DIR")):

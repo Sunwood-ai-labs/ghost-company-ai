@@ -52,8 +52,12 @@ function openPlanner(options, initial) {
     const tr = (ja, english) => en ? english : ja;
     const agenda = ghostAgenda(), periods = ghostPeriods(agenda), fields = ghostPlanFields(agenda);
     const uid = entities().users.currentUserId;
+    const teamId = entities().teams.currentTeamId;
+    const channelId = entities().channels?.currentChannelId;
+    let department = false, departmentName = "";
     const shell = put(content,"section","","gc-planner");
-    const live = () => shell.isConnected && work.open && current() && uid === entities().users.currentUserId;
+    const live = () => shell.isConnected && work.open && current() && uid === entities().users.currentUserId &&
+        teamId === entities().teams.currentTeamId && entities().channels?.currentChannelId === channelId;
     const roles = {all:tr("みんな","Everyone"), research:team[1], dev:team[2], qa:team[3]};
     const labels = {day:tr("日","Day"),week:tr("週","Week"),month:tr("月","Month"),year:tr("年","Year")};
     const types = {task:tr("タスク","Task"), reminder:tr("メモ","Reminder"),goal:tr("目標","Goal")};
@@ -79,23 +83,51 @@ function openPlanner(options, initial) {
     function group(parent, cls="") { return put(parent,"div","","gc-plan-tools "+cls); }
     function button(parent, name, fn, key, cls="") {
         const node=make(parent,name,() => {
-            if (!live() || saving) return;
+            if (!node.isConnected || !live() || saving) return;
             fn();
         },cls);
         node.dataset.action=key;
         return node;
     }
-    function loadError(error) {
+    function loadError(error, uncertain = false) {
         reset(tr("予定を開けません","Plans are unavailable"));
-        put(shell,"p",calendarLoadErrorText(error,en));
+        put(shell,"p",uncertain ? tr("部署の予定の保存結果を確認できません。再読み込みしてください。",
+            "Could not verify the department plan update. Reload to check.") : calendarLoadErrorText(error,en));
         button(shell,tr("再読み込み","Reload"),load,"reload");
+        if (department) button(shell,tr("個人共通","Personal"),()=>switchScope(false),"scope-common");
+    }
+    function privateRoom() {
+        const room = entities().channels?.channels?.[channelId];
+        return live() && /^[a-z0-9]{26}$/.test(channelId) && room?.id === channelId &&
+            room.type === "P" && room.team_id === teamId;
+    }
+    async function registered() {
+        try {
+            if (!privateRoom() || typeof ghostDepartments !== "function") return false;
+            const result = await ghostDepartments(ghostSiteBase(location, entities().teams),teamId,privateRoom);
+            if (!privateRoom() || result.team_id !== teamId) return false;
+            const matches = result.channels.filter(c=>c.id === channelId);
+            if (matches.length !== 1 || matches[0].registered !== true) return false;
+            departmentName = matches[0].display_name || matches[0].name;
+            return true;
+        } catch { return false; }
+    }
+    function switchScope(value) {
+        if (department === value) return;
+        department = value;
+        term = "";
+        pageIndex = 0;
+        showCancelled = false;
+        load();
     }
     async function load() {
+        items = [];
+        plans = null;
         reset(tr("予定を読み込んでいます…","Loading plans…"));
         try {
             const site = ghostSiteBase(location, entities().teams);
             const client = ghostPreferencesClient(site);
-            plans = ghostPlans(client,uid,()=>live() ? entities().users.currentUserId : "",agenda.validate);
+            plans = ghostPlans(client,uid,()=>live() ? entities().users.currentUserId : "",agenda.validate,department ? {id:channelId,registered} : null);
             // The dialog is opened after its content is assembled.
             await Promise.resolve();
             if (!live()) return;
@@ -123,6 +155,11 @@ function openPlanner(options, initial) {
                 tr("本人の設定に保存しました。","Saved to your preferences."));
         } catch {
             if (live()) {
+                if (department && !await registered()) {
+                    if (live()) loadError(null,true);
+                    return;
+                }
+                if (!live()) return;
                 fail(tr("更新を確認できません。入力を控えて再読み込みし、保存済みの版と件数を確認してください。",
                     "We could not verify this update. Copy your changes and reload to check the saved version and plan limit."));
                 if (!shell.querySelector('[data-action="reload"]')) button(shell,tr("再読み込み","Reload"),load,"reload");
@@ -138,8 +175,25 @@ function openPlanner(options, initial) {
         const id = [...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,"0")).join("");
         edit(fields.create(id,day));
     }
+    function scopeLabel() {
+        if (department) put(shell,"p",departmentName+" · "+tr("自分だけ","Only me"),"gc-plan-scope");
+    }
     function draw() {
         reset(section==="schedule"?tr("予定一覧","Schedule"):tr("カレンダー","Calendar"));
+        scopeLabel();
+        if (department || privateRoom()) {
+            const choices = group(shell,"gc-plan-scopes");
+            choices.hidden = true;
+            function showChoices() {
+                if (!choices.isConnected || !privateRoom()) return;
+                choices.hidden = false;
+                active(button(choices,tr("個人共通","Personal"),()=>switchScope(false),"scope-common"),!department);
+                active(button(choices,tr("この部署での自分の予定","My plans in this department"),
+                    ()=>switchScope(true),"scope-department"),department);
+            }
+            if (department) showChoices();
+            else registered().then(ok=>{ if (ok) showChoices(); });
+        }
         const toolbar = group(shell,"gc-plan-nav");
         for (const [key,name] of [["calendar",tr("カレンダー","Calendar")],["schedule",tr("予定一覧","Schedule")]]) {
             active(button(toolbar,name,()=>{section=key; pageIndex=0; draw();},key),section===key);
@@ -272,6 +326,7 @@ function openPlanner(options, initial) {
     }
     function detail(event, base) {
         reset(event.title);
+        scopeLabel();
         put(shell,"p",interval(event)+" JST");
         put(shell,"p",[roles[event.role],types[event.kind],repeats[event.repeat]].join(" · "),"gc-count");
         if (event.note) put(shell,"p",event.note,"gc-memo");
@@ -293,7 +348,7 @@ function openPlanner(options, initial) {
                 button(confirm,tr("取り消す","Confirm cancellation"),()=>persist({...base,deleted:true}),"confirm-cancel").focus();
                 button(confirm,tr("戻る","Keep plan"),()=>detail(event,base),"keep");
             },"cancel");
-            if (canDraft) {
+            if (canDraft && !department) {
                 try {
                     const message=fields.draft(event, options.lang);
                     put(shell,"p",tr("下書きには件名と開始日時が入ります。メモは入りません。",
@@ -313,6 +368,7 @@ function openPlanner(options, initial) {
     }
     function edit(original) {
         reset(original.revision ? tr("予定を編集","Edit plan"):tr("予定を追加","New plan"));
+        scopeLabel();
         put(shell,"p",tr("日本時間（JST）で入力します。予定とメモは本人のMattermost設定に保存します。",
             "Use Japan time (JST). Plans and notes are saved in your own Mattermost preferences."),"gc-note");
         const form=put(shell,"form","","gc-plan-form");
@@ -385,7 +441,7 @@ function openPlanner(options, initial) {
         button(actions,tr("変更を破棄","Discard changes"),draw,"discard");
         form.addEventListener("submit",event=>{
             event.preventDefault();
-            if (saving || !live()) return;
+            if (!form.isConnected || saving || !live()) return;
             const data=Object.fromEntries(Object.entries(input).map(([k,v])=>[k,k==="allDay"?v.checked:v.value]));
             data.title=data.title.trim();
             try { persist(fields.read(original,data)); }

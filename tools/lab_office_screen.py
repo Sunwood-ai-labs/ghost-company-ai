@@ -1451,10 +1451,15 @@ async def lab_chrome(pw):
     )
 
 
-async def lab_session(mm, context, *, guest=False):
+async def lab_session(mm, context, *, guest=False, member=None):
     if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", mm.site):
         raise _Failure("office_origin")
-    uid, token = (mm.third, mm.other) if guest else (mm.owner, mm.admin)
+    if member is not None:
+        if guest or (await mm.api("/users/me", token=member[1]))["id"] != member[0]:
+            raise _Failure("office_member")
+        uid, token = member
+    else:
+        uid, token = (mm.third, mm.other) if guest else (mm.owner, mm.admin)
 
     async def local(route):
         if route.request.url.startswith(mm.site + "/"):

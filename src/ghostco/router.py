@@ -14,8 +14,9 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import briefs, decisions, delegation, desk, meeting, usage
+from . import briefs, decisions, delegation, desk, meeting, readiness, usage
 from .browser import Browser, BrowserError, Selection
+from .browser.visits import Registered
 from .config import Settings
 from .drive import DriveError
 from .harnesses import ROLES, Registry
@@ -313,6 +314,7 @@ class Run:
         self.pending: Pending | None = None
         self.changes = ""
         self.answer: str | None = None
+        self.link_menu: briefs.Brief | None = None
         self.stopping = False
         self.task: asyncio.Task | None = None
 
@@ -451,10 +453,12 @@ class Run:
         with self._meter(role):
             return await self._agent(role).read(question, body)
 
-    async def research(self, profile_id, question):
+    async def research(self, profile_id, question, *, handoff=False):
         await self.guard_room()
         selection = await asyncio.to_thread(self.router.browser.select, profile_id)
-        return await self.router.browser.ask(selection, question, self._answer)
+        return await self.router.browser.ask(
+            selection, question, self._answer, include_source=not handoff
+        )
 
     def decide(self, token: str, approve: bool) -> bool:
         p = self.pending
@@ -741,12 +745,18 @@ class Run:
     async def chat(self, conversation: Conversation, text: str):
         # Only retain complete turns. Failed calls must not seed the next question.
         messages = [*conversation.messages[-30:], {"role": "user", "content": text}]
-        proposal = await self.propose(_reply_instructions(text), messages, report=True)
+        conflict = readiness.assess(text)
+        instructions = conflict.instructions() if conflict else _reply_instructions(text)
+        proposal = await self.propose(instructions, messages, report=True)
         if proposal.code is not None or re.search(
             r"!(?:approve|reject)\b", proposal.summary, re.IGNORECASE
         ):
             raise Halt("FAILED", "この相談では実行や承認を行えません。")
-        self.answer = _concise_answer(text, proposal.summary)
+        self.answer = (
+            conflict.summary(proposal.summary)
+            if conflict
+            else _concise_answer(text, proposal.summary)
+        )
         conversation.messages = [
             *messages,
             {
@@ -763,7 +773,11 @@ class Run:
             return "DONE", await self.consult(text)
         if conversation.selection:
             if text == "!check":
-                return "DONE", await self.router.browser.check(conversation.selection)
+                result = await self.router.browser.check(conversation.selection)
+                if isinstance(result, briefs.Brief):
+                    self.link_menu = result
+                    return "DONE", result.ja
+                return "DONE", result
             answer = await self.router.browser.ask(
                 conversation.selection, text[5:].strip(), self._answer
             )
@@ -859,7 +873,11 @@ class Run:
                     # One answer is sufficient for an ordinary owner question.
                     if (
                         self.assignment
-                        or (self.router.team and conversation.role != "chat")
+                        or (
+                            self.router.team
+                            and conversation.role != "chat"
+                            and not isinstance(conversation.selection, Registered)
+                        )
                         or not isinstance(self.router.transport, Mattermost)
                     ):
                         await self.say(
@@ -912,6 +930,10 @@ class Run:
                 and conversation.role != "chat"
             ):
                 report += "\n" + progress(db.artifacts(self.job_id), job.step)
+        if self.link_menu is not None and job.state == "DONE" and report == self.link_menu.ja:
+            ok = await self.router.reply(self.scope, self.link_menu)
+            db.delivery(self.job_id, "result", ok)
+            return
         if self.changes and self.changes not in report:
             report += "\n" + self.changes
         await self.say(
@@ -1431,6 +1453,8 @@ class Router:
                 except (OSError, ValueError, RuntimeError):
                     return await self.reply(scope, "登録プロファイルと権限分離を確認してください。")
                 self._remember(scope, Conversation(selection))
+                if isinstance(selection, Registered):
+                    return await self.reply(scope, briefs.public_page(selection.source.alias))
                 return await self.reply(
                     scope, f"{key} を選択しました。閲覧専用です。!check で照合できます。"
                 )

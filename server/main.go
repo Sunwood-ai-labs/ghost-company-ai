@@ -7,6 +7,7 @@ import (
 	"github.com/mattermost/mattermost/server/public/model"
 	"github.com/mattermost/mattermost/server/public/plugin"
 	"net/http"
+	"strings"
 )
 
 type office struct{ plugin.MattermostPlugin }
@@ -52,11 +53,18 @@ func (b backend) authorized(uid, channel string, write bool) bool {
 }
 
 func (o *office) ServeHTTP(c *plugin.Context, w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	if c == nil || c.SessionId == "" || r.Header.Get("Mattermost-Plugin-ID") != "" {
 		fail(w, 401)
 		return
 	}
 	b := backend{o.API}
+	if strings.HasPrefix(r.URL.Path, "/departments/") {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		b.departments(w, r)
+		return
+	}
 	driveHandler{Store{b}, b.authorized}.ServeHTTP(w, r)
 }
 func main() { plugin.ClientMain(&office{}) }

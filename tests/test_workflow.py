@@ -34,6 +34,7 @@ class Run:
         self.step = 1
         self.roles = []
         self.histories = []
+        self.instructions = []
         self.executions = []
         self.approvals = []
         self.proposals = iter([])
@@ -52,7 +53,7 @@ class Run:
         assert detail.startswith(role + " が")
         self.roles.append(role)
 
-    async def research(self, profile_id, question):
+    async def research(self, profile_id, question, *, handoff=False):
         assert profile_id == "work" and self.step == 1
         self.research_text = question
         return self.summary
@@ -60,6 +61,7 @@ class Run:
     async def propose(self, instructions, messages, **options):
         self.options.append(options)
         assert self.step in (2, 4)
+        self.instructions.append(instructions)
         self.histories.append(list(messages))
         return next(self.proposals)
 
@@ -149,6 +151,12 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, "DONE")
         self.assertEqual(self.actor.options, [{}, {}, {"report": True}])
         self.assertEqual(self.actor.executions, [2, 2, 3])
+        for request in self.actor.instructions[:2]:
+            self.assertIn("新しいテキストファイル", request)
+            self.assertIn("write_text", request)
+            self.assertIn("余計な出力", request)
+            self.assertNotIn("timeout.txt", request)
+        self.assertNotIn("write_text", self.actor.instructions[-1])
 
     async def test_room_cannot_request_a_second_write_on_the_way_to_qa(self):
         self.actor.proposals = iter([edit(30), edit(30)])

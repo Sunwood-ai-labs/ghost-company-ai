@@ -11,6 +11,12 @@
         visibility:hidden !important;
     }
 }
+/* Mattermost 10.11 can render plugin buttons both via AddMembersButton
+   and directly in the same intro. Keep the first guide in either layout. */
+#channelIntro .channel-intro__actions > :is(.MoreThanMaxFreeUsersWrapper, .action-button):has(.gc-intro-link)
+    ~ .action-button:has(> .gc-intro-link) {
+    display: none !important;
+}
 @media (forced-colors:active) {
     html.gc-enabled #navbar button.navbar-toggle svg,
     html.gc-enabled #navbar button.navbar-toggle svg path {fill:ButtonText !important;}

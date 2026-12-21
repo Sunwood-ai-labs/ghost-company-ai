@@ -18,6 +18,13 @@ form { padding: 26px 28px; display: grid; align-items: start; grid-template-colu
 .restriction { padding: 14px 28px; color: #734223; background: #fff7ef; border-bottom: 1px solid #efdfcf }
 .restriction a { display: flex; align-items: center; width: fit-content; min-height: 44px; color: #4630a6; text-underline-offset: 3px }
 form + form { border-top: 1px solid #dedfeb }
+form > details, form > p { grid-column: 1 / -1; min-width: 0 }
+form details { padding-top: 6px; font-size: 14px; border-top: 1px solid #eeedf5 }
+form summary { width: fit-content; cursor: pointer; color: #4935a4; padding-block: 10px; font-weight: 600 }
+form summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px }
+form details code { display: inline-block; margin-block: 6px; max-width: 100%; white-space: normal }
+form details ul { border-left: 2px solid #cac2e7; list-style: none; margin: 4px 0 8px; padding-left: 12px; font: 13px/1.7 ui-monospace, Consolas, monospace; overflow-wrap: anywhere }
+form details + p { font-size: 14px; font-weight: 600; color: #84351e; margin-bottom: 0 }
 h2 { flex-wrap: wrap; font-size: 19px; margin: 0 0 4px; display: flex; align-items: center; gap: 14px }
 small, .url { font-size: 13px; color: #464765 }
 .url { display: block; word-break: break-all; font-family: ui-monospace, Consolas, monospace }

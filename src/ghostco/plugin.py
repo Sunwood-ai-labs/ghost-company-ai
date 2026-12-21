@@ -120,6 +120,8 @@ def bundle(*, brand_dir: Path | None = None, server: Path | None = None) -> byte
             "workspace.js",
             "skills.js",
             "portal.js",
+            "departments.js",
+            "department-menu.js",
             "brand.js",
             "agenda.js",
             "plans.js",

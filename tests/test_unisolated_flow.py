@@ -51,6 +51,10 @@ class UnisolatedFlowTests(unittest.IsolatedAsyncioTestCase):
             page = Mock(url=URLS[key])
             page.goto = AsyncMock(return_value=Mock(ok=True, request=Mock(redirected_from=None)))
             page.locator.return_value.inner_text = AsyncMock(return_value=bodies[key])
+            page.locator.return_value.locator.return_value.all_inner_texts = AsyncMock(
+                return_value=["Public manual"]
+            )
+            page.locator.return_value.count = AsyncMock(return_value=0)
             yield SimpleNamespace(pages=[page])
 
         async def complete(pid, root, text, expected):
@@ -86,6 +90,7 @@ class UnisolatedFlowTests(unittest.IsolatedAsyncioTestCase):
             await panel.apply("key=public&op=save&share=on")
             await router.handle(Post("pub", "dm", "pub", "!profile public"))
             await complete("read", "pub", "!ask summarize", "PUBLIC-ANSWER")
+            self.assertIn("**Heading**　Public manual", chat.send.await_args.args[2])
             await complete("normal", "normal", "ordinary request", "NORMAL-ANSWER")
         self.assertEqual(visits, ["public"])
         model.read.assert_awaited_once_with("summarize", "PUBLIC-PAGE")

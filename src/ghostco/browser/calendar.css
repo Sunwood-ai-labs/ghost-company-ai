@@ -98,3 +98,7 @@
     #gc-workspace .gc-planner [aria-pressed=true] {outline:2px solid Highlight;outline-offset:-3px;}
     #gc-workspace .gc-planner .gc-marked::after {background:ButtonText;}
 }
+
+#gc-workspace .gc-plan-scope {overflow-wrap:anywhere;font-weight:600;margin-block:6px;}
+#gc-workspace .gc-plan-scopes button {flex:1 1 9rem;min-width:0;white-space:normal;overflow-wrap:anywhere;}
+#gc-workspace .gc-plan-scopes[hidden] {display:none;}
