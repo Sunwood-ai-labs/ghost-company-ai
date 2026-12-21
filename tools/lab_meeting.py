@@ -364,7 +364,24 @@ async def exercise(mm, channel, speakers, revision, answers, failures, task):
                 return None
             roles = []
             for i, post in enumerate(items):
-                role = post["props"]["ghostco_role"]
+                role = (post.get("props") or {}).get("ghostco_role")
+                if role not in ROLES:
+                    notice = post.get("message", "") if post.get("user_id") == mm.bot else ""
+                    kind = next(
+                        (
+                            label
+                            for label, phrase in (
+                                ("busy", "別の作業が進行中"),
+                                ("delivery", "直前の相談の返信を確認できません"),
+                                ("incomplete", "全員の回答を確認できませんでした"),
+                                ("held", "受付を保留しました"),
+                            )
+                            if notice.startswith(phrase)
+                        ),
+                        "unknown",
+                    )
+                    print(f"Unexpected meeting receipt index={i} cause={kind}", flush=True)
+                    raise ValueError("Unexpected meeting receipt")
                 roles.append(role)
                 require(post["user_id"] == speakers[role] and post["channel_id"] == channel)
                 require(post["root_id"] == root and not post["delete_at"] and not post["edit_at"])

@@ -10,6 +10,12 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
+## v0.5.1 の担当別の相談
+
+[本人の DM での並列相談 #83](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/83) では、調査が不足している情報と確認先、開発が具体的な作業とその影響、検査が試験と合格条件を考えます。[相談の使い方](delegation.md)と[マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/18)から確認できます。
+
+[部屋での追加質問 #84](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/84) では、最後の返信が見えてすぐに同じスレッドから質問した場合、送信の確認を最長1秒待ちます。応答が確定し、部屋の参加者をもう一度確認できた場合だけ、指名した社員が自分の回答を踏まえて答えます。v0.5.1 ではこの2件を加え、計85件を追跡します。
+
 ## v0.5.0 の部署間の引き継ぎ
 
 [こもれび工房の実験](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/17)では、1つの Mattermost チームを1社として使います。全体連絡と共同案件は同じ会社の中に置きます。[部署の操作ガイド](departments.ja.md)と[5人の操作記録](department-trial.md)を公開しています。
@@ -20,6 +26,10 @@
 - [チャンネルの分類 #79](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/79)　全社・所属部署・共同案件を折りたためる見出しで区切り、所属に応じた表示と既存の鍵、下書きを確認しました。
 - [この PC の常設版 #80](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/80)　検証用の環境とデータを分け、サービス再起動後も同じ工房と資料を開けるようにしました。[入口と復旧](resident.ja.md)に電源・サインインの条件を記載しました。
 - [社員のデスクトップブラウザ #81](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/81)　本人の DM から登録ページのリンクを選び、Windows の Chrome で開いた見出しと調査担当の回答を照合しました。[操作例と共有範囲](browser.md)を確認できます。
+
+### 公開後の検査で見つかった改行の差
+
+v0.5.0 の wheel をタグから作り直し、[ダウンロード後の検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50769227526)でインストールとプラグインの再ビルドを確認しました。[配布物の検査 #29](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/29)を更新し、公開前にもコミットの原本と比較します。
 
 ## 公開する単位
 

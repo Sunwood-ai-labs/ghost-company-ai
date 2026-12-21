@@ -316,6 +316,7 @@ class Run:
         self.answer: str | None = None
         self.link_menu: briefs.Brief | None = None
         self.stopping = False
+        self.sending_last_reply = False
         self.task: asyncio.Task | None = None
 
     def time_left(self):
@@ -717,11 +718,11 @@ class Run:
             model = self._agent(role)
             if not self.routes and name != parent.config.model:
                 model = Model(replace(parent.config, model=name), transport=parent.transport)
+            system, question = delegation.instructions(role, text)
             with self._meter(role, name):
                 answer = await model.propose(
-                    f"担当 {role}。{delegation.ROLES[role]}を中心に考えてください。"
-                    "相談への短い意見のみ。ツール、コード、操作、再委任は禁止です。",
-                    [{"role": "user", "content": prompt}],
+                    system,
+                    [{"role": "user", "content": prompt + "\n" + question}],
                     report=True,
                 )
                 if (
@@ -839,12 +840,13 @@ class Run:
         async with asyncio.TaskGroup() as group:
             tasks = {role: group.create_task(ask(role)) for role in roles}
         # Validate the full set before the first reply. A failed send is never replayed.
-        for role, task in tasks.items():
+        for index, (role, task) in enumerate(tasks.items(), start=1):
             self.time_left()
             await self.guard_room()
             roster.employee(role)
             answer = task.result()
             discussion = not meeting.value_only(question)
+            self.sending_last_reply = index == len(tasks)
             await router.speakers.respond(
                 role,
                 scope.channel,
@@ -856,6 +858,7 @@ class Run:
             # One verified source shortcut per request, even with three speakers.
             citation = None
             router.meetings.append(scope, role, question, answer, target=targets[role])
+        self.sending_last_reply = False
 
     async def drive(self, conversation: Conversation, text: str):
         db = self.router.ledger
@@ -1216,6 +1219,28 @@ class Router:
         if error or discussion:
             if not await self.room_valid(scope):
                 return
+            # Mattermost can display the final reply before its POST returns. Wait
+            # only for this discussion's receipt, never for work or inference.
+            current = self.active
+            if (
+                discussion
+                and current
+                and current.assignment == "meeting"
+                and current.scope == scope
+                and current.sending_last_reply
+                and not current.stopping
+                and current.task
+                and post.post_id != scope.root
+            ):
+                finished, _ = await asyncio.wait((current.task,), timeout=1)
+                if not await self.room_valid(scope):
+                    return
+                if (
+                    not finished
+                    or current.stopping
+                    or self.ledger.get(current.job_id).state != "DONE"
+                ):
+                    error = "直前の相談の返信を確認できません。完了後にもう一度相談してください。"
             if (
                 not error
                 and not self.active

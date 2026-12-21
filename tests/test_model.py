@@ -37,6 +37,9 @@ class ModelTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(_DEV, systems[0])
         self.assertIn("実行可能な Python", systems[0])
         self.assertIn("外部通信、公開", systems[0])
+        self.assertIn("Markdown を含まない", systems[0])
+        self.assertNotIn("短い見出し", systems[0])
+        self.assertNotIn("インラインコード", systems[0])
 
     def test_invalid(self):
         for url in ["https://a:b@test", "http://not-local", "https://example.org/?token=x"]:

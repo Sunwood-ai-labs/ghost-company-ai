@@ -5,6 +5,20 @@ from tools.lab_natural import vote_for
 
 
 class CrewLabTests(IsolatedAsyncioTestCase):
+    def test_diagnosis_never_repeats_private_details(self):
+        from tools.lab_crew import failure_cause
+
+        for text, label in (
+            ("この環境でPythonの構文を確認できませんでした。", "syntax"),
+            ("実行原文と条件を本人用の資料に保管できず、中止しました。", "approval-storage"),
+            ("処理を続行できません。接続先とローカルの実行環境を確認してください。", "runtime"),
+            ("時間または回数の上限に達しました。", "timeout"),
+            ("応答形式を確認してください。", "format"),
+            ("不明な応答", "other"),
+        ):
+            with self.subTest(label=label):
+                self.assertEqual(failure_cause(text + "\n!approve private-value"), label)
+
     async def test_crew_can_only_vote_for_the_expected_file(self):
         ticket = "01234abc"
         expected = "with open('timeout.txt', 'w', encoding='utf-8') as f:\n    f.write('30')"

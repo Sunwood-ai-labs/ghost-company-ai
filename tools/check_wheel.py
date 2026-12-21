@@ -1,6 +1,7 @@
-"""Compare the wheel payload with tracked files in the source checkout."""
+"""Compare the wheel payload with the package committed at HEAD."""
 
 import argparse
+import hashlib
 import lzma
 import stat
 import struct
@@ -11,21 +12,45 @@ from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
 
+def _committed(root: Path) -> dict[str, tuple[int, str]]:
+    # Git may report a clean tree when the working copy contains CRLF.
+    tree = subprocess.check_output(
+        ["git", "ls-tree", "-rzl", "--full-tree", "HEAD", "--", "src/ghostco/"],
+        cwd=root,
+        stderr=subprocess.PIPE,
+        timeout=15,
+    )
+    files = {}
+    for row in tree.decode("utf-8").split("\0"):
+        if not row:
+            continue
+        meta, path = row.split("\t", 1)
+        mode, kind, oid, size = meta.split()
+        if (
+            mode not in {"100644", "100755"}
+            or kind != "blob"
+            or not path.startswith("src/ghostco/")
+            or len(oid) not in {40, 64}
+        ):
+            raise ValueError(f"Unexpected package entry: {path!r}")
+        files[path.removeprefix("src/")] = int(size), oid
+    return files
+
+
+def _matches_blob(data: bytes, oid: str) -> bool:
+    # Use the repository's object format, including Git's type and size prefix.
+    algorithm = "sha1" if len(oid) == 40 else "sha256"
+    blob = hashlib.new(algorithm, usedforsecurity=False)
+    blob.update(f"blob {len(data)}\0".encode("ascii"))
+    blob.update(data)
+    return blob.hexdigest() == oid
+
+
 def check(root: Path, wheel: Path) -> list[str]:
     try:
-        tracked = subprocess.check_output(
-            ["git", "ls-files", "-z", "--", "src/ghostco/"],
-            cwd=root,
-            stderr=subprocess.PIPE,
-            timeout=15,
-        )
-        expected = {
-            path.removeprefix("src/")
-            for path in tracked.decode("utf-8").split("\0")
-            if path.startswith("src/ghostco/")
-        }
-    except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
-        return [f"git ls-files failed: {exc}"]
+        expected = _committed(root)
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        return [f"Cannot read package at HEAD: {exc}"]
     if not expected:
         return ["No tracked files under src/ghostco/"]
 
@@ -67,12 +92,11 @@ def check(root: Path, wheel: Path) -> list[str]:
                 if name not in expected:
                     errors.append(f"Unexpected file: {name}")
                     continue
-                try:
-                    source = (root / "src" / name).read_bytes()
-                except OSError as exc:
-                    errors.append(f"Cannot read src/{name}: {exc}")
+                if not (root / "src" / name).is_file():
+                    errors.append(f"Missing source: src/{name}")
                     continue
-                if member.file_size != len(source) or archive.read(member) != source:
+                size, oid = expected[name]
+                if member.file_size != size or not _matches_blob(archive.read(member), oid):
                     errors.append(f"Content mismatch: {name}")
     except (
         BadZipFile,
@@ -85,7 +109,7 @@ def check(root: Path, wheel: Path) -> list[str]:
         lzma.LZMAError,
     ) as exc:
         return [f"Invalid wheel {wheel}: {exc}"]
-    errors.extend(f"Missing file: {name}" for name in sorted(expected - seen))
+    errors.extend(f"Missing file: {name}" for name in sorted(expected.keys() - seen))
     return errors
 
 

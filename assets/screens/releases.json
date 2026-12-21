@@ -230,5 +230,8 @@
       "assets/screens/v0.5.0/sites.png": "26fe8f868625522f5f2eec05995458248aeb88aeaed63cfad74a834e19d1eaa5",
       "assets/screens/v0.5.0/meeting.png": "f6e0c93352c9f56bb2b9067d5614343d6cbb5d7eb58f4f29e0e0b032c1b91303"
     }
+  },
+  "v0.5.1": {
+    "no_ui": "The receiver now sends each model a question about its role. The command, report layout, controls and permissions are unchanged."
   }
 }
