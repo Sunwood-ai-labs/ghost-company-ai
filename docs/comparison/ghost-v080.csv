@@ -1,10 +1,10 @@
 id,feature,source,entry,evidence,observed,limit,tests,issue
-GB-01,所有者と複数Botで部屋を作り、読み書き・リアクションする,packages/agent/harness_agent/places/commons.py:1394,純正SDK,隔離実測,本人と2個体で部屋を作成。5件の発言と1件の反応を読み戻した。,Mattermostの部屋は自動同期しない。,tools/lab_native_commons.py,92
+GB-01,所有者と複数Botで部屋を作り、読み書き・リアクションする,packages/agent/harness_agent/places/commons.py:1394,純正SDK,隔離実測,本人と2個体の発言5件と反応1件を読み戻した。別の試験で5担当の実モデル回答を含む7投稿とボードを照合した。,Mattermostの部屋は自動同期しない。担当と質問順は試験側で指定。,tools/lab_native_commons.py tools/lab_native_shift.py,92
 GB-02,全員・ID・表示名・返信先で呼びかける,packages/agent/harness_agent/places/commons.py:1640,純正SDK,隔離実測,全員、ID、表示名への言及と返信元の送信者を照合した。,宛先を決めた後の配信は別操作。,tools/lab_native_commons.py tools/lab_native_social.py,92
 GB-03,他の担当宛ての発言で無関係なBotを起動しない,packages/agent/harness_agent/tree/tree_git.py:947,純正SDK,一部確認,他の個体向けなら応答を控える条件を2通り試した。,常駐中の無関係な個体が一度も起きないかは未確認。,tools/lab_native_commons.py,92
 GB-04,外部グループを一覧し、参加・退出と履歴を管理する,packages/agent/harness_agent/places/channels.py:388,純正SDK,条件代替,外部グループ2件の候補と参加・退出・再参加後の履歴3件を確認した。,外部サービスの受信を模擬。実アカウントへの参加は未確認。,tools/lab_native_channels.py,92
 GB-05,接続先を追加・設定・試験し、本人の紐付けと解除・削除を行う,packages/agent/harness_agent/places/channels.py:505,純正SDK,条件代替,設定、本人確認、解除、別人の拒否と接続先の削除を確認した。,試験用の接続応答を使用。実サービスへのログインは未確認。,tools/lab_native_channels.py tools/lab_native_social.py,92
-GB-06,本人の私信を受けて依頼元に回答する,packages/agent/harness_agent/runtime/life.py:5626,本人DM,実操作,登録した依頼主のDMで4担当に相談。各投稿の返信欄に実モデルの回答が届いた。,接続したMattermostの受付Botと本人に限定。,tools/lab_native_office.py,89
+GB-06,本人の私信を受けて依頼元に回答する,packages/agent/harness_agent/runtime/life.py:5626,本人DM,実操作,依頼主のDMで4担当に相談。指名なしの検品照合は検査へ振り分け、各投稿の返信欄で回答を確認した。,自動振り分けはローカル接続で1担当だけ。質問内の語を使う。,tools/lab_native_office.py tests/test_native_inbox.py,89
 GB-07,複数経路の本人チャットを統合し、場所別に記録・既読管理する,packages/agent/harness_agent/runtime/life.py:1841,純正SDK,一部確認,場所別の未読数が2件と1件から0件と1件になり、本人側でも既読を確認した。,外部の複数サービスと本人チャットの常時同期は未確認。,tools/lab_native_chats.py tools/lab_native_social.py,89
 GB-08,Showcaseで作品を一覧・閲覧・掲載・削除する,packages/agent/harness_agent/places/showcase.py:74,純正SDK,隔離実測,作品の掲載、一覧、本文、削除と他者による変更の拒否を確認した。,展示先は一時保存領域に限定。,tools/lab_native_commons.py tools/lab_native_social.py,92
 GB-09,RSS・Atom・JSON・Webを購読し、巡回・閲覧・解除する,packages/agent/harness_agent/places/feeds.py:1296,純正SDK,条件代替,4形式の入力、購読データの保存、指定先への通知と解除を確認した。,入力はローカル。実サイトの定期取得は未確認。,tools/lab_native_commons.py tools/lab_native_social.py,92
@@ -47,12 +47,12 @@ GB-45,CDLを検証・入出力し、スキルと部分木を交換,packages/agen
 GB-46,行動木と状態を診断し、スキーマを更新・巻き戻し,packages/agent/harness_agent/cli.py:205,純正SDK,隔離実測,診断、旧形式2から8への移行、実Gitでの巻き戻し後にファイルとHEADが一致した。,使い捨ての履歴で確認。,tools/lab_native_tree.py tools/lab_native_history.py,91
 GB-47,常駐サービスの破損状態を隔離し、再起動・診断,packages/agent/harness_agent/runtime/recover.py:216,純正SDK,条件代替,破損した状態を原本と同じバイト列で退避し、再実行で退避が増えず別個体も保持した。,診断と再起動は代役。障害中の実ホスト復旧は未確認。,tools/lab_native_recovery.py,88
 GB-48,スキルを一覧表示し、配布元を追加・試験・更新・削除,packages/agent/harness_agent/memory/sources.py:178,純正SDK,隔離実測,ローカル配布元の検査、追加、一覧、重複拒否、更新、削除を確認した。,外部配布元の取得とインストールは未確認。,tools/lab_native_skills.py,91
-GB-49,SKILL.mdを必要時に読み込み、プログラムとテストを版管理,packages/agent/README.md:160,純正SDK,隔離実測,SKILL.mdとテストを読み戻し、実Gitでプログラムとテストを旧版に戻した。,すべての配布形式での自動実行は未確認。,tools/lab_native_skills.py tools/lab_native_history.py,91
+GB-49,SKILL.mdを必要時に読み込み、プログラムとテストを版管理,packages/agent/README.md:160,管理画面・SDK,実操作,Chromeで手順と2版の差分を開き、Undo後のソースを旧版と照合。削除後は再読込でも0件。Gitでプログラムとテストを復元した。,画面のUndoはプログラムが対象。別ファイルのSKILL.mdはそのまま残る。,tools/lab_native_skill_ui.py tools/lab_native_skills.py tools/lab_native_history.py,91
 GB-50,自己テスト・リプレイ・利用実績でスキルを評価・降格,packages/agent/README.md:166,純正SDK,条件代替,返品控除漏れを自己試験で検出し、修正後は別の入力でも再利用。失敗3件による降格も確認した。,修正と審査は用意した手順。失敗履歴は合成。,tools/lab_native_correction.py tools/lab_native_learning.py tools/lab_native_reflection.py,91
 GB-51,静かな時間に振り返り、反応・記憶・練習・スキルを提案して整理,packages/agent/README.md:172,純正SDK,条件代替,振り返りから記憶、練習、反応の提案を記録した。,固定応答1件を使用。自主的な学習の継続性は未確認。,tools/lab_native_reflection.py,91
 GB-52,学習モードとリプレイを設定し、学習結果を一覧・取消,packages/agent/README.md:177,純正SDK,隔離実測,学習の5モード、候補の一覧、反応履歴との照合、採用見送りと取消を確認した。,すべての学習候補の質を評価した結果ではない。,tools/lab_native_reflection.py tools/lab_native_learning.py,91
 GB-53,単発・日次・週次の予定を一覧・追加・更新・移動・削除・復元,packages/agent/harness_agent/places/calendar.py:202,管理画面・SDK,実操作,Chromeで単発予定を追加、改名、削除直後に復元し、再読込後のIDと日時を照合。日次・週次はSDKで確認した。,Mattermostの個人予定と管理画面の予定は独立。,tools/lab_native_calendar_ui.py tools/lab_native_memory.py tools/lab_native_triggers.py,90
-GB-54,予定で起動し、停止中の直近分を処理して予定変更を記憶,packages/agent/README.md:147,純正SDK,条件代替,期限の前後、再読込、取消後の累積起動件数は0、1、1、1。15日経過後の直近分も判定した。,固定時計と記録用応答。実業務が毎日続くことは未確認。,tools/lab_native_due.py tools/lab_native_triggers.py,90
+GB-54,予定で起動し、停止中の直近分を処理して予定変更を記憶,packages/agent/README.md:147,純正SDK,隔離実測,実時計で期限前0件、到達後1件、再読込後も1件。実モデルが不足7台と回答。本人用の一時会話、予定、履歴1件を照合。,期限判定と本人への通知は試験側で呼び出した。連続運転は未確認。15日の経過は固定時計。,tools/lab_native_shift.py tools/lab_native_due.py tools/lab_native_triggers.py,90
 GB-55,行動・拒否・休眠をカレンダーに表示し、朝の要約を会話とDREAMS.mdに保存,packages/agent/README.md:145,管理画面・SDK,実操作,行動・拒否・休眠の履歴、日付移動、フィルターと再読込をChromeで確認。朝の要約は会話とDREAMS.mdの両方に保存した。,履歴は試験用。拒否は行動の印と詳細に表示される。,tools/lab_native_activity_ui.py tools/lab_native_reflection.py,90
 GB-56,個体・場所別に自発行動を制限し、本人用予算を確保,packages/agent/README.md:103,純正SDK,条件代替,3種の自発行動設定、場所ごとの制限と本人向け予算の確保を確認した。,消費記録は試験用。,tools/lab_native_spending.py tools/lab_native_rights.py,93
 GB-57,日・週・月の利用実績と推定料金を確認し、予算変更・当日増額,packages/agent/README.md:186,端末・SDK,条件代替,当日、7日、30日の集計は2、5、17ドル相当。当日増額と翌日の復帰も確認した。,固定した利用履歴の集計。実請求額ではない。,tools/lab_native_spending.py tools/lab_native_rights.py,93

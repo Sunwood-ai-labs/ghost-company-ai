@@ -120,8 +120,20 @@ async def screen(origin, key, output):
                 .first.wait_for()
             )
 
+            def calendar_read(response):
+                return (
+                    response.request.method == "GET" and response.url.split("?")[0] == origin + CAL
+                )
+
             async def calendar():
-                await page.locator("button.pg-new.cal").click()
+                await (
+                    page.locator("button.pg-me:visible")
+                    .get_by_text("Linden", exact=True)
+                    .first.wait_for()
+                )
+                async with page.expect_response(calendar_read) as listing:
+                    await page.locator("button.pg-new.cal").click()
+                require((await listing.value).ok, "calendar load")
                 await page.locator(".pc-create").wait_for()
 
             async def write(button, action, **fields):
@@ -138,7 +150,11 @@ async def screen(origin, key, output):
                     expected.clear()
 
             async def search(title):
-                await page.reload(wait_until="domcontentloaded")
+                async with page.expect_response(
+                    lambda r: r.url.split("?")[0] == origin + "/api/app/found"
+                ) as ready:
+                    await page.reload(wait_until="domcontentloaded")
+                require((await ready.value).ok, "app reload")
                 await calendar()
                 await page.locator(".pc-find").fill(title)
 
@@ -149,7 +165,17 @@ async def screen(origin, key, output):
                 require(await hit.get_attribute("data-arg") == str(entry_id), "entry identity")
                 require(float(await hit.get_attribute("data-start")) == start.timestamp(), "time")
                 await capture(stage, description)
-                await hit.click()
+                async with page.expect_response(calendar_read) as selected:
+                    await hit.click()
+                day = await selected.value
+                require(
+                    day.ok
+                    and any(
+                        row.get("id") == entry_id and row.get("title") == title
+                        for row in (await day.json())["entries"]
+                    ),
+                    "day view must contain the requested revision",
+                )
                 await page.locator(".pc-pop [data-edit]").wait_for()
 
             await calendar()

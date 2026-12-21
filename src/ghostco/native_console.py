@@ -60,6 +60,35 @@ def _catalog(onboarding, models):
     return local
 
 
+def _skill_diff(learning, name):
+    """Compare two UTF-8 sources in the operator process without changing stored revisions."""
+    import difflib
+
+    from harness.sdk import Revision
+    from harness_agent.memory.learning import _slug
+
+    library = learning.learner()
+    key = f"skills/{_slug(name)}.py"
+    row = library.index().get(key) or {}
+    history = row.get("history") or []
+    older = next(
+        (
+            item["revision"]
+            for item in reversed(history)
+            if item.get("revision") and item["revision"] != row.get("revision")
+        ),
+        None,
+    )
+    # This release returns Revision.source as bytes, but difflib expects text on both sides.
+    before = Revision.read(library.directory, older).source.decode("utf-8") if older else ""
+    current = learning.identity.library / key
+    after = current.read_bytes().decode("utf-8") if current.is_file() else ""
+    diff = difflib.unified_diff(
+        before.splitlines(keepends=True), after.splitlines(keepends=True), "previous", "current"
+    )
+    return {"name": name, "history": history, "diff": "".join(diff)}
+
+
 def _has_work(service):
     # Upstream's default keep_alive() treats an idle, registered Life as work.
     # In this console only, let HostServer time out when no jobs need the host.
@@ -124,7 +153,10 @@ def main(action, idle=7200):
             )
         return 0
     if action == "serve":
+        from harness_agent.memory.learning import Learning
         from harness_agent.runtime.life import Service
+
+        Learning.diff = _skill_diff
 
         Service.keep_alive = _has_work
         onboarding.offered = _catalog(onboarding, model_list)
