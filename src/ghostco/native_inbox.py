@@ -6,6 +6,7 @@ import asyncio
 import re
 from collections import deque
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 from . import briefs, native_notes, native_relay, native_waiting, readiness
 from .harnesses import ROLES
@@ -16,20 +17,50 @@ from .model import ModelError
 GUIDE = briefs.Brief(
     "**純正 Ghost Bot と相談**\n"
     "受付のDMで新しい投稿を作り、`!ghost single` の後に質問を書きます。続きは同じ返信欄へ。\n\n"
-    "- 受付 `single`　調査 `research`　開発 `dev`　検査 `qa`\n"
+    "- 自動振り分け `auto`（ローカル接続のみ）\n- 受付 `single`　調査 `research`　開発 `dev`　検査 `qa`\n"
     "- 担当と呼び出し記録 `!ghost info`　メモ `!ghost notes`　順番待ち `!ghost queue`　停止 `!stop`\n\n"
     "運用PCに会話を保存し、直近の履歴と質問を担当のモデルに渡します。コードの実行や外部操作はできません。",
     "**Chat with Ghost Bot**\n"
     "Start a new DM post to the coordinator with `!ghost single` followed by your question. Reply in that thread to continue.\n\n"
-    "- Coordinator `single` · Research `research` · Development `dev` · Testing `qa`\n"
+    "- Auto routing `auto` (local connections only)\n- Coordinator `single` · Research `research` · Development `dev` · Testing `qa`\n"
     "- Last model call `!ghost info` · Notes `!ghost notes` · Waiting requests `!ghost queue` · Stop `!stop`\n\n"
     "Chats stay on the host. Your question and recent turns go to the assigned model. This chat cannot run code or perform external actions.",
     "help",
 )
-_START = re.compile(r"!ghost[ \t　]+(single|research|dev|qa)\s+(.+)", re.DOTALL)
+_START = re.compile(r"!ghost[ \t　]+(single|research|dev|qa|auto)\s+(.+)", re.DOTALL)
 CONTROL = {"!ghost pause", "!ghost resume", "!ghost queue", "!ghost clear", "!stop"}
 MAX_THREADS = 4
 MAX_WAITING = 5
+
+
+_TOPICS = {
+    "research": re.compile(
+        r"調査|調べ|比較|出典|下調べ|\b(?:research|compare|investigate|sources?)\b", re.IGNORECASE
+    ),
+    "dev": re.compile(
+        r"実装|修正案|開発|設計|プログラム|\b(?:implement(?:ation)?|design|develop|code|debug)\b",
+        re.IGNORECASE,
+    ),
+    "qa": re.compile(
+        r"検品|検査|照合|テスト|検証|不一致|\b(?:qa|verify|check|tests?|testing|inspect)\b",
+        re.IGNORECASE,
+    ),
+}
+
+
+def _route_question(text: str) -> str:
+    # A single explicit topic wins. Never broadcast a mixed or general question.
+    matches = [role for role, pattern in _TOPICS.items() if pattern.search(text)]
+    return matches[0] if len(matches) == 1 else "single"
+
+
+def _local_route(router, routes, role):
+    client = routes.client(role) if routes else router.model
+    target = getattr(client, "target", "")
+    if target:
+        return target.startswith("opencode-local/")
+    config = getattr(client, "config", None)
+    return urlsplit(getattr(config, "base_url", "")).hostname in {"localhost", "127.0.0.1", "::1"}
 
 
 def _question(text):
@@ -386,6 +417,18 @@ class Inbox:
             )
         routes = self.router.harnesses.snapshot() if self.router.harnesses else None
         try:
+            if role == "auto":
+                role = _route_question(text)
+                if not _local_route(self.router, routes, role):
+                    return await notice(
+                        briefs.Brief(
+                            "**相談は送信していません**\n自動振り分けはローカル接続専用です。"
+                            f"`!models` で接続先を確認し、担当を選んで新しいDMに `!ghost {role}` と質問を送ってください。",
+                            "**Question not sent**\nAuto routing requires a local connection. "
+                            f"Check `!models` and, if appropriate, start a new DM with `!ghost {role}` and your question.",
+                            "warning",
+                        )
+                    )
             route = native_relay.fingerprint(self.router, role, routes)
             queued = line and (line.paused or line.task is not None)
             job = db.receive_native(
@@ -402,7 +445,7 @@ class Inbox:
                 "接続先または元の会話が変わりました。履歴は転送していません。新しいDMから相談してください。",
             )
             return True
-        except ValueError:
+        except (ValueError, ModelError):
             return await notice(
                 "担当の接続先を確認できません。`!models` で割り当てを確認してください。"
             )

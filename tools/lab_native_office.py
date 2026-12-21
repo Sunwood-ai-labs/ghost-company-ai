@@ -222,7 +222,7 @@ async def exercise(mm, home, work):
         need, passed = quantity(order["message"]), quantity(record["message"])
         require((need, passed) == (12, 8))
         print("PASS rental source counts 12 and 8", flush=True)
-        qa, report = await exchange(mm, task, "!ghost qa " + review(need, passed))
+        qa, report = await exchange(mm, task, "!ghost auto " + review(need, passed))
         require(report["message"].strip(" 。.") == "NG")
         await capture(mm, qa, report, "NG", "review")
         main, answer = await exchange(mm, task, "!ghost single " + shortage(need, passed, 4, RULE))

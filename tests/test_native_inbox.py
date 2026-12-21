@@ -143,6 +143,44 @@ class NativeInboxTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("example", self.last())
         self.assertEqual(self.model.propose.await_count, 1)
 
+    async def test_auto_routes_once_for_new_topic_and_never_for_followups(self):
+        for root, question, expected in [
+            ("first", "来客数を調べてください", "research"),
+            ("second", "ログインの修正案は？", "dev"),
+            ("third", "検品記録と一致していますか？", "qa"),
+            ("fourth", "Summarize the latest research on this topic", "research"),
+            ("fifth", "Which test cases should I run?", "qa"),
+            ("sixth", "How should we implement this?", "dev"),
+            ("seventh", "次の打ち合わせは何分後？", "single"),
+            ("other", "修正案とテストの優先順位を教えて", "single"),
+        ]:
+            with self.subTest(root=root):
+                await self.send(root, "!ghost auto " + question, root)
+                self.assertIsNotNone(self.db.native_binding(self.scope(root)))
+                await self.finish(root)
+                self.assertEqual(self.turns[-1][1:], (expected, question))
+                await self.send(root + "b", "検品とテストの条件も調査して", root)
+                await self.finish(root)
+                self.assertEqual(self.turns[-1][1], expected)
+                await self.send(root + "c", "!ghost auto 新たに調査", root)
+                self.assertIn("新しい", self.last())
+        self.assertEqual(len(self.turns), 16)
+        self.assertEqual(self.model.propose.await_count, 16)
+
+    async def test_auto_refuses_unconfirmed_remote_destinations_and_commands(self):
+        self.model.config = ModelConfig("https://models.example.org/v1", "test", "OFFLINE_API_KEY")
+        await self.send("root", "!ghost auto この記録と照合して")
+        self.assertIn("接続先", self.last())
+        self.assertIn("!models", self.last())
+        self.assertIsNone(self.db.native_binding(self.scope()))
+        self.model.config = ModelConfig("http://127.0.0.1:1234/v1", "test")
+        for i, bad in enumerate(("!stop", "@all 実行", "＠担当", "!approve 12345678", "a" * 4001)):
+            other = f"bad{i}"
+            await self.send(other, "!ghost auto " + bad, other)
+            self.assertIsNone(self.db.native_binding(self.scope(other)))
+        self.assertEqual(self.turns, [])
+        self.model.propose.assert_not_awaited()
+
     async def test_followup_keeps_role_and_duplicate_posts_do_not_replay(self):
         await self.send("root", "!ghost single 質問")
         await self.send("root", "!ghost single 質問")

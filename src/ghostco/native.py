@@ -245,6 +245,16 @@ def command(root: Path, *words: str, script: Path | None = None) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    # These read-only reports neither load the upstream runtime nor select an identity.
+    # Let their own parsers handle paths and evidence without echoing them on errors.
+    if argv[:1] == ["capacity"]:
+        from . import native_capacity
+
+        return native_capacity.main(argv[1:])
+    if argv[:1] == ["lessons"]:
+        from . import native_lessons
+
+        return native_lessons.main(argv[1:])
     parser = argparse.ArgumentParser(
         prog="ghostco native",
         allow_abbrev=False,
@@ -258,6 +268,8 @@ def main(argv: list[str]) -> int:
         help="運用者用の保存先を分けます（例 sales）。同じ個体は別セッションの経験も参照します。",
     )
     commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("capacity", help="指定した保存先の容量を点検。パス名は報告しません")
+    commands.add_parser("lessons", help="原文を含まない指摘の一覧から再発防止の候補を抽出")
     setup = commands.add_parser(
         "install", help="指定版を取得して検証し、専用の保存先に導入", allow_abbrev=False
     )
@@ -293,11 +305,11 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if args.profile and (
         len(args.profile) != 1
-        or args.action in {"install", "check"}
+        or args.action in {"install", "check", "capacity", "lessons"}
         or not re.fullmatch(r"[a-z][a-z0-9-]{0,31}", args.profile[0])
     ):
         parser.error(
-            "--profile は install・check 以外で1回だけ指定できます。英小文字で始まる英小文字・数字・ハイフンの32文字以内です。"
+            "--profile は個体を扱う操作で1回だけ指定できます。英小文字で始まる英小文字・数字・ハイフンの32文字以内です。"
         )
     profile = f"operator-{args.profile[0]}" if args.profile else "operator"
     try:
