@@ -325,6 +325,10 @@ async def run():
             await run_cli(mm, folder, cli, endpoint, exercise_dm=exercise, model=MODEL)
             verify_state(folder / "state")
             require(len(answers) == completions(cid) == len(QUESTIONS))
+        # Fresh server, accounts, work folder and ledger. Only the model cache is shared.
+        from tools import lab_readiness
+
+        await lab_readiness.check(cid, base)
     print(
         f"PASS dialogue model={MODEL} calls={len(QUESTIONS)} markdown=true unprompted_list=true history=true isolated=true approvals=0 executions=0 code_blocks=0"
     )

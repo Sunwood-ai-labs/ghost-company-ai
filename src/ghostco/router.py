@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import briefs, decisions, delegation, desk, meeting, usage
+from . import briefs, decisions, delegation, desk, meeting, readiness, usage
 from .browser import Browser, BrowserError, Selection
 from .config import Settings
 from .drive import DriveError
@@ -741,12 +741,18 @@ class Run:
     async def chat(self, conversation: Conversation, text: str):
         # Only retain complete turns. Failed calls must not seed the next question.
         messages = [*conversation.messages[-30:], {"role": "user", "content": text}]
-        proposal = await self.propose(_reply_instructions(text), messages, report=True)
+        conflict = readiness.assess(text)
+        instructions = conflict.instructions() if conflict else _reply_instructions(text)
+        proposal = await self.propose(instructions, messages, report=True)
         if proposal.code is not None or re.search(
             r"!(?:approve|reject)\b", proposal.summary, re.IGNORECASE
         ):
             raise Halt("FAILED", "この相談では実行や承認を行えません。")
-        self.answer = _concise_answer(text, proposal.summary)
+        self.answer = (
+            conflict.summary(proposal.summary)
+            if conflict
+            else _concise_answer(text, proposal.summary)
+        )
         conversation.messages = [
             *messages,
             {

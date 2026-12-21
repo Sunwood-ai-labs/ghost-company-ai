@@ -137,3 +137,49 @@ def test_chat_keeps_initial_connection_and_does_not_share_with_team(inbox):
         ("single", "opencode/first"),
         ("single", "opencode/second"),
     ]
+
+
+def test_schedule_conflict_cannot_reach_dm_or_poison_the_next_turn(inbox):
+    router, send, team = inbox
+    query = (
+        "リン、24台必要で確認済みは20台。予備は最大4台で検査開始も設営完了も最短10:15です。"
+        "10時開場と社外案内の可否について、助言だけお願いします。"
+    )
+    wrong = "10時開場は可能です。設営は10:15までに完了させ、社外案内は可とします。"
+    router.model.propose.side_effect = [Proposal(wrong), Proposal("確認が必要です。")]
+
+    async def exercise():
+        job = await send("decision", query)
+        assert job.state == "DONE"
+        assert router.model.propose.await_count == 1
+        brief = router.transport.send.await_args.kwargs["report"]
+        assert "見送り" in brief and "社外案内" in brief and "保留" in brief
+        assert all(word in brief for word in ("10:00", "10:15", "24台", "20台", "4台"))
+        assert "10時開場は可能" not in brief
+        await send("follow", "予備の扱いは？", "decision")
+        saved = router.model.propose.await_args.args[1][1]["content"]
+        assert "見送り" in saved and wrong not in saved
+        assert all(
+            not call.kwargs.get("approval") for call in router.transport.send.await_args_list
+        )
+        assert not router.host.mock_calls and not router.browser.mock_calls
+        team.assert_not_called()
+        assert router.model.propose.await_count == 2
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(
+    ("text", "expect"),
+    [
+        ("リン、開場は14:00。準備完了は最短14:25。間に合いますか？", "14:25"),
+        ("Rin, setup finishes at 15:20. Can we open at 15:00?", "15:20"),
+        ("リン、明日の10時開場は可能？今日の設営完了は最短17:00です。", "日付"),
+    ],
+)
+def test_decision_time_boundaries(inbox, text, expect):
+    router, send, _ = inbox
+    router.model.propose.return_value = Proposal("GO")
+    asyncio.run(send("query", text))
+    brief = router.transport.send.await_args.kwargs["report"]
+    assert expect in brief and "GO" not in brief
