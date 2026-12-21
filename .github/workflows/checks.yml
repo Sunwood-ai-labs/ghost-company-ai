@@ -105,6 +105,31 @@ jobs:
           env -u GHOSTCO_HOME -u GHOSTCO_SCREEN_DIR python -B -m pytest -q tests/test_*native*.py
           ghostco native check
 
+  windows-private-dm:
+    if: github.event_name != 'release'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install '.[test]'
+      - name: Exercise private sessions with long Windows paths
+        env:
+          PYTHONUTF8: '1'
+          GHOSTCO_NATIVE_LAB_HOME: ${{ runner.temp }}\native-check
+        run: |
+          $env:GHOSTCO_HOME = $env:GHOSTCO_NATIVE_LAB_HOME
+          ghostco native install
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ghostco native check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Remove-Item Env:GHOSTCO_HOME
+          python -B -m pytest -q tests/test_native_notes.py tests/test_native_inbox.py tests/test_native_cancel_session.py
+
   published:
     if: github.event_name == 'release' && !github.event.release.prerelease
     runs-on: ubuntu-24.04

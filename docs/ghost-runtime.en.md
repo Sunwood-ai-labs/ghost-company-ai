@@ -15,6 +15,8 @@ ghostco native check
 
 The installer fetches the [pinned source](https://github.com/EvolvingLMMs-Lab/the-harness/tree/85f00a9693fcbea727bb796b3371e8ecfb4cdabd) for The Harness 0.93.0 and agent 0.7.0, plus seven Python wheels. It verifies each download and the extracted tree before installing. An existing tree is checked in place. To work offline, supply the [listed files](../src/ghostco/native_lock.py) with `ghostco native install --archive source.tar.gz --wheels wheels`. The `check` command cannot install packages or start a host. Ordinary employee requests still work without this runtime.
 
+On Windows, a deeply nested home could prevent the first question from reaching the model. [Update the receiver to v0.8.1](releases/v0.8.1.md) and keep its existing home and thread.
+
 ## Ask in a private thread
 
 Only the configured owner can start this workflow. Create a new DM post to the coordinator.
