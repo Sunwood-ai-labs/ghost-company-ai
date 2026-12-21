@@ -34,6 +34,7 @@ const versions = new Map([
   ["v0.5.0", ["Departments", lavender, "room"]],
   ["v0.5.1", ["Role questions", mint, "chat"]],
   ["v0.6.0", ["Issue and PR links", coral, "room"]],
+  ["v0.7.0", ["Channel headers", mint, "room"]],
 ]);
 const symbols = {
   folder: '<path d="M-22-11q0-5 5-5h11l6 6h17q5 0 5 5v16q0 5-5 5h-34q-5 0-5-5zM-22-3h44"/>',

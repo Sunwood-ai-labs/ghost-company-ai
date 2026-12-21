@@ -2,7 +2,7 @@
 
 Start with a local file you can inspect. Then connect one Mattermost bot and try rejecting a proposal before you approve one. Add a private room only after the owner DM works.
 
-This guide covers v0.6.0. Start in the root of your [Ghost Company source checkout](https://github.com/Sunwood-ai-labs/ghost-company-ai). Use the same revision for the receiver and plugin. Some CLI messages and bot replies are in Japanese. The [disposable lab guide](self-checks.md) shows what has been verified before connecting any account.
+This guide covers v0.7.0. Start in the root of your [Ghost Company source checkout](https://github.com/Sunwood-ai-labs/ghost-company-ai). Use the same revision for the receiver and plugin. Some CLI messages and bot replies are in Japanese. The [disposable lab guide](self-checks.md) shows what has been verified before connecting any account.
 
 ## 1. Try the offline demo
 
@@ -31,7 +31,7 @@ The demo simulates the DM, model and approval. It runs a fixed program locally a
 
 ## 2. Install the required Mattermost plugin
 
-The offline demo is the only step here that can simulate approval. For the connected walkthrough, use Mattermost 10.11.0 or later on Linux amd64. Back up the installation. Download `ghost-company-v0.6.0.tar.gz` from the [release](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.6.0) and compare its SHA-256 with `SHA256SUMS.txt`. To build the archive yourself, use the activated Python environment, Go 1.24.3 or newer and a POSIX shell. Choose an unused archive name.
+The offline demo is the only step here that can simulate approval. For the connected walkthrough, use Mattermost 10.11.0 or later on Linux amd64. Back up the installation. Download `ghost-company-v0.7.0.tar.gz` from the [release](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.7.0) and compare its SHA-256 with `SHA256SUMS.txt`. To build the archive yourself, use the activated Python environment, Go 1.24.3 or newer and a POSIX shell. Choose an unused archive name.
 
 ```sh
 python -m pip install .
@@ -177,6 +177,10 @@ For local inspection, copy the full job and patch references from `!status` into
 An operator can [register a GitHub or Gitea repository](repositories.md#operator-setup) on the receiver. Send `!repo list` to Rin in your private DM. In the thread for the case, send `!repo link hinata issue 1 pr 2`, replacing the alias and numbers. You can also link just the issue or just the PR.
 
 Reply `!repo` in that thread after the PR changes. Open the current commit and check its results before you decide. `!repo unlink` removes only that thread’s association. The lookup is read-only and never approves a run, adopts a revision or updates the remote repository.
+
+### Choose a channel header
+
+In a channel you can edit, select **Company → Channel header**. Preview a drawing or choose a PNG, JPEG or WebP file up to 8 MiB. Check the channel name, then select **Save**. Choose **Default** to restore the original drawing. [See the picker and the saved headers](releases/v0.7.0.md).
 
 ### Optional interface settings
 

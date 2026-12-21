@@ -242,5 +242,15 @@
       "assets/screens/v0.6.0/repository-guide-en.png": "c668e94d676c3971d2ab51fae8c86e423ca1b6bbb2021e7442af1d74807ba17b",
       "assets/screens/v0.6.0/repository-guide-ja.png": "8ed8989ecad9848b56dc44b4c148fdfe5c1a7f4b13ac089b4352742284c07b5c"
     }
+  },
+  "v0.7.0": {
+    "run": 50846364862,
+    "images": {
+      "assets/screens/v0.7.0/channel-header-sales.png": "3d9cc3797adad28293fdc50890254df570bb6ad459edd99fcbc8d03079c993b0",
+      "assets/screens/v0.7.0/channel-header-phone-room.png": "f9ba14e45f8fcf92333c8514090395bb2dbfa6b9013df0b11676f27e8002af0d",
+      "assets/screens/v0.7.0/channel-header-phone.png": "720aac9c3cf932a513aac8c3b5c27985c2245f79ae23388f0f2fbf1c370199d8",
+      "assets/screens/v0.7.0/channel-header-dev.png": "3f94115afa07c542b115473c8eff848089d3f13012b02d466d9653b37a875666",
+      "assets/screens/v0.7.0/channel-header-choices.png": "dc3766ec300594662dffc0ac233e99059d0844f294ec6d0ec7fa4debba972006"
+    }
   }
 }
