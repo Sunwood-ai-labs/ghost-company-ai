@@ -131,3 +131,51 @@ test('readback must match the whole plan including same-revision edits', async (
         assert.equal(s.writes.length, 1);
     }
 });
+
+test('department and personal plans with identical IDs survive switching and deregistration', async () => {
+    const rows = [row()];
+    const client = {
+        async getUserPreferences(id) { assert.equal(id, uid); return rows; },
+        async savePreferences(id, [entry]) {
+            assert.equal(id, uid);
+            assert.equal(entry.user_id, uid);
+            assert.equal(Buffer.byteLength(entry.category), 32);
+            rows.push(entry);
+        },
+    };
+    let registered = true;
+    const api = id => ghostPlans(client,uid,()=>uid,ghostAgenda().validate,{id, registered:async()=>registered});
+    for (const id of [uid,other]) {
+        assert.equal((await api(id).load()).length,0);
+        await api(id).save({...draft,title:id});
+        assert.equal(rows.at(-1).category,'gcdept'+id);
+    }
+    const first = api(uid);
+    assert.equal((await first.load())[0].title,uid);
+    registered = false;
+    await assert.rejects(first.save(stored));
+    await assert.rejects(first.load());
+    assert.equal((await ghostPlans(client,uid,()=>uid,ghostAgenda().validate).load())[0].title,draft.title);
+    assert.equal(rows.length,3);
+});
+test('invalid department identifiers never select personal plans',()=>{
+    for (const id of [null, false, [uid], 'X'.repeat(26),uid+'0',uid.slice(1)]) {
+        assert.throws(()=>ghostPlans({},uid,()=>uid,ghostAgenda().validate,{id,registered:async()=>true}));
+    }
+});
+
+test('department deregistration during a write rejects readback without a personal fallback', async () => {
+    const rows = [row()];
+    let registered = true;
+    const client = {
+        async getUserPreferences() { return rows; },
+        async savePreferences(id,[entry]) {
+            rows.push(entry);
+            registered = false;
+        },
+    };
+    const plans = ghostPlans(client,uid,()=>uid,ghostAgenda().validate,{id:other,registered:async()=>registered});
+    await assert.rejects(plans.save(draft));
+    assert.deepEqual(rows.map(r=>r.category),['ghostco_plan','gcdept'+other]);
+    assert.deepEqual(rows[0],row());
+});

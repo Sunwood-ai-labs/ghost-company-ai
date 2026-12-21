@@ -59,8 +59,11 @@ def test_manifest_and_site_scoped_script():
         )
         assert script.count(sdk.decode()) == 1
         script = script.replace(sdk.decode(), "")
-        assert script.count("ghostPreferencesClient(") == 2
-        assert "ghostPreferencesClient(site).getOptions({method, headers})" in script
+        assert script.count("ghostPreferencesClient(") == 3
+        assert script.count("ghostPreferencesClient(site).getOptions({method, headers})") == 2
+        assert script.count('"/plugins/ai.sunwood.ghost-company/departments/"') == 1
+        assert '"X-Ghost-Departments":"1"' in script
+        assert 'route("departments"' in script and "openDepartments({...options" in script
         assert '"X-Ghost-Drive":"1"' in script
         assert "openDrive(options,selection)" in script
         assert script.count("/plugins/ai.sunwood.ghost-company/drive/") == 1
@@ -78,7 +81,7 @@ def test_manifest_and_site_scoped_script():
         # Loopback is only an exception to the HTTPS requirement for this origin.
         local = '["127.0.0.1","[::1]","localhost"].includes(site.hostname)'
         local_drive = '["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)'
-        assert script.count(local) == script.count(local_drive) == 1
+        assert script.count(local) == 1 and script.count(local_drive) == 2
         assert "127.0.0.1" not in script.replace(local, "").replace(local_drive, "")
         assert "registerPostMessageAttachmentComponent" in script
         # A single non-identifying palette preference. No post, token or user data.
@@ -92,14 +95,14 @@ def test_manifest_and_site_scoped_script():
         assert "const paletteKey = pluginId +" in script
         assert '["violet", tr("すみれ", "Violet")' in script
         assert '["native", tr("Mattermost標準", "Mattermost")' in script
-        assert script.count("fetch(") == 2
+        assert script.count("fetch(") == 3
         assert script.count("/api/v4/") == 1
         for key, value in (
             ("credentials", "same-origin"),
             ("mode", "same-origin"),
             ("redirect", "error"),
         ):
-            assert script.replace(": ", ":").count(f'{key}:"{value}"') >= 2
+            assert script.replace(": ", ":").count(f'{key}:"{value}"') >= 3
         assert "/api/v4/channels/" in script
         for setting in (
             'mode: "same-origin"',

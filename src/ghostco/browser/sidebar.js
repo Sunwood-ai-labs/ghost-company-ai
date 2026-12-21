@@ -8,7 +8,11 @@ function ghostChannelKind(channel) {
         if (/雑談|(?:^|[^a-z0-9])off[ _-]*topic(?:$|[^a-z0-9])/.test(name)) return "chat";
         if (/全員|(?:^|[^a-z0-9])town[ _-]*square(?:$|[^a-z0-9])/.test(name)) return "town";
         if (/全体連絡|お知らせ|(?:^|[^a-z0-9])announcements?(?:$|[^a-z0-9])/.test(name)) return "news";
-        if (/開発室|(?:^|[^a-z0-9])(?:engineering|dev)(?:$|[^a-z0-9])/.test(name)) return "dev";
+        if (/共同案件|\b(?:joint|shared|cross[ _-]team)[ _-]+projects?\b/.test(name)) return "project";
+        if (/営業部(?![一-龯])|(?:^|[ _-])sales(?:$|[ _-])/.test(name)) return "sales";
+        if (/開発室|開発部(?![一-龯])|(?:^|[^a-z0-9])(?:engineering|development|dev)(?:$|[^a-z0-9])/.test(name)) return "dev";
+        if (/品質保証部(?![一-龯])|(?:^|[ _-])(?:qa|quality[ _-]+assurance)(?:$|[ _-])|^quality$/.test(name)) return "qa";
+        if (/運用部(?![一-龯])|(?:^|[ _-])(?:operations|ops)(?:$|[ _-])/.test(name)) return "ops";
     }
     return "room";
 }
@@ -36,6 +40,10 @@ function ghostSidebar(store) {
     const paths = {
         chat: ["M8 4h8q5 0 5 5v4q0 5-5 5h-5l-6 3 1-4q-3-1-3-5V9q0-5 5-5Z", "M8 11h.1m3.9 0h.1m3.9 0h.1"],
         town: ["M3 20V10l5-4 4 3V4l5-2 4 3v15Z", "M8 20v-5m8-7h1m-1 4h1m-1 4h1"],
+        sales: ["M3 5h18v14H3Z", "m6 15 4-4 3 2 5-5m-4 0h4v4"],
+        qa: ["M12 2 21 6v5q0 7-9 11-9-4-9-11V6Z", "m8 12 3 3 5-6"],
+        ops: ["M2 5h20v14H2Z", "M3 12h5l2-4 4 8 2-4h5"],
+        project: ["M2 5h8l3 3h9v12H2Z", "M9 14h6m-3-3v6"],
         dev: ["M9 3h6q7 0 7 7v4q0 7-7 7H9q-7 0-7-7v-4q0-7 7-7Z", "m8 9-3 3 3 3m8-6 3 3-3 3m-3-8-2 10"],
         news: ["M4 9h5l10-5v15L9 15H4q-2-3 0-6Z", "M9 9v6m-3 0 2 6h3l-1-5m12-5v2"],
         room: ["M10 3 6 21M18 3l-4 18M4 9h17M3 15h17"],

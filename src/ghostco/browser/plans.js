@@ -1,5 +1,9 @@
-function ghostPlans(client, uid, currentUser, validate) {
-    const category = 'ghostco_plan';
+function ghostPlans(client, uid, currentUser, validate, department = null) {
+    if (department !== null && (typeof department?.id !== 'string' ||
+        !/^[a-z0-9]{26}$/.test(department.id) || typeof department.registered !== 'function')) {
+        throw new Error('部署の指定が不正です');
+    }
+    const category = department ? 'gcdept' + department.id : 'ghostco_plan';
     const fields = ['id', 'title', 'kind', 'role', 'start', 'end', 'allDay', 'repeat', 'note', 'deleted', 'revision'];
     let saving = false;
 
@@ -46,6 +50,10 @@ function ghostPlans(client, uid, currentUser, validate) {
             throw new Error('予定を読み込めませんでした');
         }
         checkUser();
+        if (department) {
+            if (await department.registered() !== true) throw new Error('部署の登録を確認できません');
+            checkUser();
+        }
         const plans = new Map();
         try {
             if (!Array.isArray(rows)) throw new Error();

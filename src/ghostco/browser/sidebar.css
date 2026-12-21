@@ -44,6 +44,10 @@
     }
     #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind=chat] { --gc-symbol: #99e3ce; }
     #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind=town] { --gc-symbol: #ffdaa1; }
+    #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind=sales] { --gc-symbol: #ffdaa1; }
+    #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind=qa] { --gc-symbol: #99e3ce; }
+    #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind=ops] { --gc-symbol: #ffbda7; }
+    #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind=project] { --gc-symbol: #e1caff; }
     #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind=dev] { --gc-symbol: #b9d8ff; }
     #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind=news] { --gc-symbol: #ffbda7; }
     #SidebarContainer .SidebarLink > .gc-channel-icon[data-kind] > path:first-child:not(:only-child) {

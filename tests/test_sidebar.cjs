@@ -19,6 +19,24 @@ test('purpose follows the slug or local display name, independent of access', ()
     }
 });
 
+test('departments and joint projects have distinct purposes without substring matches', () => {
+    for (const type of ['O', 'P']) {
+        for (const [expected, labels] of [
+            ['sales', ['営業部', 'Sales Department', 'team-sales']],
+            ['dev', ['開発部', 'Development', 'Software Engineering']],
+            ['qa', ['品質保証部', 'Quality Assurance', 'QA', 'quality']],
+            ['ops', ['運用部', 'Operations', 'team-ops']],
+            ['project', ['共同案件 春', 'Joint Project', 'shared-project']],
+            ['room', ['wholesale', 'presales', 'workshops', 'qatar', 'developer', 'quality-of-life', '営業部長']],
+        ]) {
+            for (const label of labels) {
+                assert.equal(kind({type, name:'general', display_name:label}), expected, label);
+                assert.equal(kind({type, name:label, display_name:'General'}), expected, label);
+            }
+        }
+    }
+});
+
 test('no changes to avatars, unknown channel types, shared or archived indicators', () => {
     for (const item of [null, {}, {type:'D'}, {type:'G'}, {type:'X'}, {type:'P', delete_at:20},
         {type:'O', shared:true}, {type:'P', is_shared:true}, {type:'O', remote_id:'remote'}]) {

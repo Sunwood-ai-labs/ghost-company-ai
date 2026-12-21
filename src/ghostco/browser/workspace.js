@@ -277,8 +277,16 @@ function mountWorkspace(registry, store, openGuide, logo) {
         const items = activeCases(c);
         const uid = entities().users.currentUserId;
         const teamId = entities().teams.currentTeamId;
-        scope = () => c?.id === channel()?.id && uid === entities().users.currentUserId &&
-            teamId === entities().teams.currentTeamId;
+        // Mattermost may keep the channel cached after removing our membership.
+        const joined = () => c && entities().channels.myMembers?.[c.id]?.user_id === uid;
+        let seenMembership = joined();
+        scope = () => {
+            if (c?.id !== channel()?.id || uid !== entities().users.currentUserId ||
+                teamId !== entities().teams.currentTeamId) return false;
+            if (joined()) seenMembership = true;
+            else if (seenMembership) return false;
+            return true;
+        };
         heading.textContent = c?.display_name && allowed(c) ? c.display_name : "Ghost Company";
         content.replaceChildren();
         feedback.textContent = "";
@@ -332,11 +340,16 @@ function mountWorkspace(registry, store, openGuide, logo) {
                 fail(tr("受付のDMで案件番号を探し、返信を開いてください。", "Find the case number in your coordinator DM and open the replies."));
             };
             const options = {content, put, make, show, items, c, team:team.map(displayName), portrait, canDraft:writable(),
-                ownerCase, openOwner,
-                inThread, insert, project, guide:showGuide, work, fail, entities, current:scope, lang:work.lang};
+                ownerCase, openOwner, company:entities().teams.teams[teamId]?.display_name,
+                inThread, insert, project, guide:showGuide, work, fail, entities, current:owned, lang:work.lang};
             if (lookup && refreshed === undefined) {
                 const busy = put(content, "p", tr("この部屋の案件を確認しています…","Checking recent cases in this room…"), "gc-note");
                 busy.setAttribute("role", "status");
+            } else if (which === "departments") {
+                openDepartments({...options,hasDraft:()=>{
+                    const draft = edit.get(c?.id)?.draft;
+                    return !!(draft?.message || draft?.fileInfos?.length || draft?.uploadsInProgress?.length);
+                }});
             } else if (which === "drive") openDrive(options,selection);
             else if (which === "calendar" || which === "schedule") openPlanner(options, which);
             else {
