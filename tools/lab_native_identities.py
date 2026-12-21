@@ -96,7 +96,8 @@ def exercise():
     with tempfile.TemporaryDirectory() as scratch:
         tmp = Path(scratch).resolve()
         home = tmp / "company"
-        (home / "native").mkdir(parents=True, mode=0o700)
+        home.mkdir(mode=0o700)
+        (home / "native").mkdir(mode=0o700)
         shutil.copytree(source, home / "native/runtime")
         script = tmp / "probe.py"
         script.write_text(inspect.getsource(sdk) + "\nsdk()\n", encoding="utf-8")
