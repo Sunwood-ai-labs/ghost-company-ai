@@ -48,6 +48,8 @@
 
 ## v0.4.3 に向けた改善と再確認
 
+[5件のマイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/16)で各修正の検証状況を追えます。
+
 - [リンへの直接相談 #68](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/68)　チームを有効にしたまま、リンだけが本人DMで質問と続きに回答しました。モデルの呼び出し先も照合しました。
 - [図と原文 #69](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/69)　200%拡大と強制カラーでキーだけを使い、工程の順番と部品の接続を読み比べました。
 - [夜間の予定 #70](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/70)　日またぎの予定を中止して復元。月をまたぐ予定でも終了日時が合い、下書きが残りました。
