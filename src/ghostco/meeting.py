@@ -202,7 +202,7 @@ def _addressed(role: str, question: str) -> str:
 _ADVICE = {
     "Research": "資料の数や日付を単位つきで正確に引用し、割り当てられた事実や数値だけを伝えます。機材手配や検査に話を広げません。",
     "Dev": "必要数を尋ねられたら、資料から計算した合計を単位つきで伝えます。手順を尋ねられた場合だけ設定や接続を提案します。",
-    "QA": "使う人の立場で、何をどう試し、どんな結果なら安心かを一言で伝えます。",
+    "QA": "利用者の立場で、担当の機能を一つだけ試し、確認できる合格条件を短く提案します。",
 }
 
 
@@ -288,7 +288,13 @@ def prompt(role: str, question: str, history: tuple[str, ...], document: str = "
             if required:
                 name = required[1]
                 closing += f"\n資料から「{name}」と「{topic}」の両方を含む一文にしてください。"
-                if re.search(r"人数|台数|個数|数量|必要数", topic):
+                if role == "QA":
+                    closing += (
+                        f" {name}、{topic}の試し方、利用者が確認できる合格条件の順で、短く提案します。"
+                        "配信や送信の検査では、資料に記された受信側の場所や相手を必ず明記し、"
+                        "そこで何が確認できればよいかだけを書きます。設営や機材の説明は不要です。"
+                    )
+                elif re.search(r"人数|台数|個数|数量|必要数", topic):
                     closing += f" 書式は「（{name}）の{topic}は（数と単位）です。」とし、括弧は実際の値に置き換えます。"
         if role == "QA" and re.search(r"\d{1,2}(?:時|[:：]\d{2})", question + "\n" + document):
             closing += (

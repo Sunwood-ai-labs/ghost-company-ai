@@ -202,5 +202,33 @@
       "assets/screens/v0.4.3/review.png": "0d16b78bb430116ef1a6fcc946912518a145a981ef808160b72d0de1e321b908",
       "assets/screens/v0.4.3/source.png": "17e7712059218153c43f98172fc8926204db4474cac5d40871a66121e099ff55"
     }
+  },
+  "v0.5.0": {
+    "runs": {
+      "assets/screens/v0.5.0/groups.png": 50762679203,
+      "assets/screens/v0.5.0/member-groups.png": 50762679203,
+      "assets/screens/v0.5.0/departments.png": 50762679203,
+      "assets/screens/v0.5.0/member.png": 50762679203,
+      "assets/screens/v0.5.0/intro.png": 50762679203,
+      "assets/screens/v0.5.0/plans.png": 50762679203,
+      "assets/screens/v0.5.0/phone.png": 50762679203,
+      "assets/screens/v0.5.0/readiness.png": 50745522742,
+      "assets/screens/v0.5.0/menu.png": 50762679203,
+      "assets/screens/v0.5.0/sites.png": 50762679203,
+      "assets/screens/v0.5.0/meeting.png": 50747202624
+    },
+    "images": {
+      "assets/screens/v0.5.0/groups.png": "3f17881b4bc847be3527cd54e410d5185db68db471dc3f4ef9a441bba5038967",
+      "assets/screens/v0.5.0/member-groups.png": "6aee17277d579bfe0d258022eaf5cd57b7a911e1ded774c6aac9fc908494e434",
+      "assets/screens/v0.5.0/departments.png": "32abc759354007784c6cd98118d9f0d7551f325e3a15eed10ab79d1b09a4a3f3",
+      "assets/screens/v0.5.0/member.png": "6af35e4d87338eb86585fd8c73d3adbb6a124a4e992afcb4b0f3a8d6bd33fa9a",
+      "assets/screens/v0.5.0/intro.png": "8d72864e68b17aaeea44d91fcad92b46c3d56aba75a4358b55e70b29beeb2085",
+      "assets/screens/v0.5.0/plans.png": "c9cd31a69ab136d45878a16b1ad02b0e74bcf83fcb4ef65890df535c03e43d12",
+      "assets/screens/v0.5.0/phone.png": "601d189768ee951e431898d47b69e6fa4e9855a139741742934726f3c2fef751",
+      "assets/screens/v0.5.0/readiness.png": "15f0f7787e4c944ae81aec6c571ba03a5c7cff3510488cd3e139216de8f6adf2",
+      "assets/screens/v0.5.0/menu.png": "409245af1fda2ff4252be31579e10d9db83602f1fdd3badc443f4355507454cc",
+      "assets/screens/v0.5.0/sites.png": "26fe8f868625522f5f2eec05995458248aeb88aeaed63cfad74a834e19d1eaa5",
+      "assets/screens/v0.5.0/meeting.png": "f6e0c93352c9f56bb2b9067d5614343d6cbb5d7eb58f4f29e0e0b032c1b91303"
+    }
   }
 }

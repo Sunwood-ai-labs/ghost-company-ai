@@ -177,24 +177,28 @@ class Engine:
                     folder = str(profile.absolute())
                 channel = os.getenv("GHOSTCO_BROWSER_CHANNEL") or None
                 require(channel in (None, "chrome", "chromium"))
+                # Ordinary profiles leave launch flags to the browser or its test fixture.
+                options = {}
+                if registered:
+                    options = {
+                        "java_script_enabled": False,
+                        "args": [
+                            "--disable-background-networking",
+                            "--host-resolver-rules=MAP * ~NOTFOUND",
+                            "--no-proxy-server",
+                            "--disable-quic",
+                        ],
+                    }
                 ctx = await pw.chromium.launch_persistent_context(
                     folder,
                     headless=not (
                         login or (key == "public" and os.getenv("GHOSTCO_PUBLIC_VISIBLE") == "1")
                     ),
-                    java_script_enabled=not registered,
-                    args=[
-                        "--disable-background-networking",
-                        "--host-resolver-rules=MAP * ~NOTFOUND",
-                        "--no-proxy-server",
-                        "--disable-quic",
-                    ]
-                    if registered
-                    else [],
                     channel=channel,
                     accept_downloads=False,
                     service_workers="block",
                     chromium_sandbox=sys.platform == "linux",
+                    **options,
                 )
                 try:
                     yield ctx

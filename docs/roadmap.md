@@ -53,6 +53,7 @@
 | v0.4.1 | [引数と返信中の操作例を強調する](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/63) | 送る範囲がひと続きに見え、選択しても投票しない。本人用ツールの日英の例と PC・スマホ幅の会話を確認する | [操作方法](office.md) · [実画面](guides/v0.4.1.md) |
 | v0.4.2 | [社員の返信を読みやすくする](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/65) | モデル設定の保存と接続確認、提案と実施、実行承認と採用を区別する。日英と拡大時の表示を確認する | [5人のレビュー](reply-review.md) · [実画面](guides/v0.4.2.md) |
 | v0.4.3 | [5人が実際に操作して見つけた問題を直す](live-personas.md) | リンへの直接相談、キーでの図の確認、日またぎの予定、資料の版の切替、差分の範囲をそれぞれ再確認 | [5件の修正](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/16) · [実画面](guides/v0.4.3.md) |
+| v0.5.0 | [1社の中で所属部署と共同案件を切り替える](departments.ja.md) | 5人の引き継ぎ、開場判断の訂正、所属別の仕切り、常設環境と社員用Chromeの連携 | [6件の検証](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/17) · [実画面](guides/v0.5.0.md) |
 
 ## v0.4.2 公開後の操作調査
 

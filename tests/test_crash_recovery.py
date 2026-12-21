@@ -64,7 +64,7 @@ class Fixture:
     def select(self, profile):
         return profile
 
-    async def ask(self, selection, question, answer):
+    async def ask(self, selection, question, answer, *, include_source=True):
         return await answer(question, "資料")
 
     async def read(self, question, body):

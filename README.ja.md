@@ -10,13 +10,28 @@
 
 調べるのはシオリ、修正案を作るのはタクミ、検査はミオ。受付のリンは、実行してよいかを本人だけの DM で確認します。部屋では案件ごとに資料を共有し、会話には要点と対象の版を残します。1対1の相談なら受付 Bot だけで始められます。
 
-**v0.4.3**　[変更点と実画面](docs/guides/v0.4.3.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [前回の画面レビュー](docs/usability.md) · [社員の実行先を選ぶ](docs/harnesses.md) · [手順を固定した15件の試験](docs/journey-results.md) · [5人のAIが画面を見て選んだ操作と改善結果](docs/live-personas.md)
+**v0.5.0**　[変更点と実画面](docs/guides/v0.5.0.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [前回の画面レビュー](docs/usability.md) · [社員の実行先を選ぶ](docs/harnesses.md) · [手順を固定した15件の試験](docs/journey-results.md) · [5人のAIが画面を見て選んだ操作と改善結果](docs/live-personas.md)
 
 <p align="center">
   <a href="assets/screens/v0.4.3/meeting.png"><img src="assets/screens/v0.4.3/meeting.png" alt="開発室で12人の説明会について、担当ごとに作業前の提案を返信"></a>
 </p>
 
 *12人が参加する説明会で、座席、投影、遠隔参加者の音声をどう確認するか。資料を読んだ3人が担当別に提案し、「会場名だけもう一度」と指名されたシオリが「若葉会議室」と返しています。* [実際の検証記録](docs/guides/v0.4.3.md)
+
+## こもれび工房で、4部署がひとつの案件に答える
+
+来場者24人に対して、営業部のライトは20台。開発部から最大4台を借りられても、点灯検査の開始は開場予定より後です。[5人が操作した実験](docs/department-trial.md)では、4部署が同じ返信欄に報告し、社長役が開場を見送りました。
+
+[![開発部と運用部を兼務する人の部署切り替え。背後の入力欄には未送信の下書き](assets/screens/v0.5.0/member.png)](assets/screens/v0.5.0/member.png)
+
+[部署の登録と切り替え](docs/departments.ja.md) · [Windowsに常設する](docs/resident.ja.md) · [社員のChromeで資料を読む](docs/browser.md)
+
+<p>
+  <a href="assets/screens/v0.5.0/readiness.png"><img src="assets/screens/v0.5.0/readiness.png" alt="時刻を再確認し、リンが開場見送りと告知保留を助言" width="340"></a>
+  <a href="assets/screens/v0.5.0/menu.png"><img src="assets/screens/v0.5.0/menu.png" alt="本人のDMで調査するリンクを番号で指定" width="340"></a>
+</p>
+
+*左は修正後の時刻判断、右はリンのDMでリンク先を選ぶ例です。掲載画面は手順を固定したブラウザ試験で撮影しました。5人のAIがそれぞれ画面を見て判断した記録は[引き継ぎの実験](docs/department-trial.md)にまとめています。*
 
 ## 部屋の資料を見ながら相談する
 
@@ -132,7 +147,7 @@ PC は検索欄の右の **資料**、スマホ幅では **Ghost → 資料** �
 Python 3.11 以上と Git を使います。デモは外部サービスに接続しません。DM、モデルの提案、承認は模擬し、固定プログラムによるファイル作成と再配送の検査を実際に行います。
 
 ```sh
-git clone --branch v0.4.3 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.5.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 cd ghost-company-ai
 python3 -m venv .venv
 . .venv/bin/activate
@@ -146,7 +161,7 @@ cat ../ghostco-demo/hello.txt
 <summary>Windows の PowerShell で試す</summary>
 
 ```powershell
-git clone --branch v0.4.3 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
+git clone --branch v0.5.0 --depth 1 https://github.com/Sunwood-ai-labs/ghost-company-ai.git
 Set-Location ghost-company-ai
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install .
@@ -256,7 +271,7 @@ PC は検索欄の隣の「会社」、スマホ幅は上部の Ghost から[組
 
 ## Mattermost の検索欄から依頼と案件を開く
 
-管理者が [Linux amd64 用のサーバー機能付きプラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.4.3/ghost-company-v0.4.3.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
+管理者が [Linux amd64 用のサーバー機能付きプラグイン](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/download/v0.5.0/ghost-company-v0.5.0.tar.gz) を有効にすると、チャンネルの先頭に4人のイラスト、会話の背景に薄い Ghost 柄が表示されます。初回の配色はクリーム色と薄紫の「パステル」です。PC では検索欄の右、スマホ幅では Ghost の「配色」から、パステル・すみれ・ミント・あんず・Mattermost標準を選べます。柄は「案内」で個別に消せます。以前に選んだ配色はそのままです。
 
 - 「依頼」で全員か1人を選ぶと、書きかけの下書きの先頭に宛先が入ります。内容を確認して自分で送信してください。
 - 「案件」はこの部屋で読み込んだ最新30スレッドまでを表示します。通知時刻を確認し、[部屋の返信や本人の DM へ移動](docs/chat-design.md)できます。
@@ -360,7 +375,7 @@ ghostco agent about --identity shiori
 python -m pip install '.[test,browser]'
 python -m pytest -q tests
 node --test tests/test_*.cjs
-python -m tools.check_docs --tag v0.4.3
+python -m tools.check_docs --tag v0.5.0
 python -m tools.check_gallery
 python -m tools.check_release_screens
 ruff check src tests tools

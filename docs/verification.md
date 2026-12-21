@@ -4,6 +4,8 @@
 
 ## v0.5.0 の常設環境と社員用 Chrome
 
+[日英の画面11枚](guides/v0.5.0.md) · [部署・兼務・共有とChromeの検証](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50762679203) · [時刻の再試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50745522742) · [担当別の提案](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50747202624)
+
 [5人の引き継ぎ](department-trial.md)に使った環境と、同じ構成で[常設した工房](resident.ja.md)はデータを分けています。常設側では、サービスを再起動してから本人のブラウザで共同案件の第2版を開き直しました。Windows のサインイン時に使うショートカットから受信プロセスを起動し、本人用の DM で応答を確認しました。PC の電源を切ってからの起動は試していません。
 
 [公開ページの確認](browser.md)では、同じ PC で人のブラウザと社員用 Chrome を分けました。最初はブラウザから3件の投稿を送り、チュートリアルの説明を取得しました。共有先を版ごとに確認する変更後は、本人アカウントの Mattermost API で新規投稿と2件の返信を送り、同じスレッドを Web で開き直しました。
