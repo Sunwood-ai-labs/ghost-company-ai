@@ -108,6 +108,17 @@ def brand_assets(folder: Path | None) -> dict[str, str]:
     return pair
 
 
+def channel_covers() -> dict[str, str]:
+    """Package the shared, transparent channel illustrations without remote fetches."""
+    root = files("ghostco.browser")
+    names = ("welcome", "news", "lounge", "sales", "dev", "qa", "ops", "project")
+    return {
+        name: "data:image/webp;base64,"
+        + base64.b64encode(root.joinpath(f"cover-{name}.webp").read_bytes()).decode("ascii")
+        for name in names
+    }
+
+
 def bundle(*, brand_dir: Path | None = None, server: Path | None = None) -> bytes:
     """Make a reproducible Mattermost plugin from the installed distribution."""
     root = files("ghostco.browser")
@@ -123,6 +134,7 @@ def bundle(*, brand_dir: Path | None = None, server: Path | None = None) -> byte
             "departments.js",
             "department-menu.js",
             "brand.js",
+            *(("cover-api.js", "cover-file.js", "covers.js") if server else ()),
             "agenda.js",
             "plans.js",
             "periods.js",
@@ -146,6 +158,7 @@ def bundle(*, brand_dir: Path | None = None, server: Path | None = None) -> byte
     )
     skin += "\n" + root.joinpath("diagrams.css").read_text("utf-8")
     skin += "\n" + root.joinpath("brand.css").read_text("utf-8")
+    skin += "\n" + root.joinpath("covers.css").read_text("utf-8")
     skin += "\n" + root.joinpath("sidebar.css").read_text("utf-8")
     logo = base64.b64encode(root.joinpath("ghost-company.svg").read_bytes()).decode("ascii")
     frame = diagram_frame()
@@ -162,7 +175,10 @@ def bundle(*, brand_dir: Path | None = None, server: Path | None = None) -> byte
         .replace("__GHOST_BADGES__", json.dumps(badges()))
         .replace("__GHOST_RICH__", rich)
         .replace("__GHOST_FRAME__", json.dumps(frame_name))
-        .replace("__GHOST_IDENTITY__", json.dumps(brand_assets(brand_dir)))
+        .replace(
+            "__GHOST_IDENTITY__",
+            json.dumps({**brand_assets(brand_dir), "covers": channel_covers() if server else None}),
+        )
         .replace("__GHOST_LOGO__", json.dumps("data:image/svg+xml;base64," + logo))
     )
     manifest = {

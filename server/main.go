@@ -59,6 +59,12 @@ func (o *office) ServeHTTP(c *plugin.Context, w http.ResponseWriter, r *http.Req
 		return
 	}
 	b := backend{o.API}
+	if strings.HasPrefix(r.URL.Path, "/covers/") {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		b.covers(w, r)
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/departments/") {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")

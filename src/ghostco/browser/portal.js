@@ -1,5 +1,5 @@
 // These pages share one native dialog and the active room. Static links open only on a click.
-function companyPages({lang, company, content, put, make, show, items, c, team, portrait, canDraft, inThread, insert, project, guide, ownerCase, openOwner}) {
+function companyPages({lang, company, covers, content, put, make, show, items, c, team, portrait, canDraft, inThread, insert, project, guide, ownerCase, openOwner}) {
     const roles = {all: tr("みんな","Everyone"),research:team[1],dev:team[2],qa:team[3]};
     const labels = {all:tr("全工程", "Full workflow"),research:tr("調査", "Research"),dev:tr("開発", "Development"),qa:tr("検査", "QA")};
     const heading = (title, detail) => {
@@ -28,6 +28,7 @@ function companyPages({lang, company, content, put, make, show, items, c, team, 
         route("departments",tr("部署の登録・切替","Departments"),company ?
             company + (c?.display_name && ["O","P"].includes(c.type) ? " · " + c.display_name : "") :
             tr("所属する部署の部屋を開く","Switch between department channels"));
+        if (covers) route("covers",tr("ヘッダー画像","Channel header"),c.display_name);
         route("skills",tr("スキル", "Skills"),tr("担当やキーワードで手順を探す", "Find a template by role or keyword"));
         route("assign",tr("社員と依頼", "New request"),tr(team[0]+"が受付、担当を指名","Choose a teammate with "+team[0]));
         route("structure",tr("組織図", "Who does what"),tr("社長と4人の役割・承認権限", "Meet the CEO and four AI teammates"));

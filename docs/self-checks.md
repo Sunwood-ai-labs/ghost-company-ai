@@ -30,6 +30,10 @@ The controlled cases measure software behavior. They use no language model. The 
 
 The [repository check](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50833563929) runs in the `speakers` job on a separate Mattermost instance. The script creates a private Gitea project, sends `!repo` commands through the Mattermost API and compares the owner DM with the two real commits. It verifies failed, absent and successful check results, a receiver restart, guest isolation and unlinking. Chrome checks the English desktop and Japanese phone-width layouts. No model is needed. Run `python -B -m tools.lab_repository` on an isolated Linux host for the API checks. Set `GHOSTCO_SCREEN_DIR` for both screenshots.
 
+## Check channel illustrations
+
+The [drive test](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50846364862) also switches between Sales and Development, checks each saved picture after a reload and restores both defaults. It tests a custom PNG, permissions, previews and touch selection in Chrome. The five screenshots come from this disposable workspace.
+
 ## Run locally on an isolated Linux host
 
 Use Ubuntu 24.04 with Python 3.12, Chrome, Japanese fonts, Git and Docker. Run as an unprivileged user with access to a disposable local Docker daemon. The first run downloads dependencies and public images.
