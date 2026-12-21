@@ -6,9 +6,9 @@
 
 ## タスクの進捗
 
-確認済み **74 / 77**　`█████████▌ 96.1%`
+確認済み **77 / 80**　`█████████▋ 96.2%`
 
-登録78件のうち対象外1件を除き、56件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録81件のうち対象外1件を除き、59件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
 一部 1 ・ 保留 2
 
@@ -31,6 +31,7 @@
 | v0.4.1 | 2 / 2 | `██████████ 100%` |
 | v0.4.2 | 6 / 6 | `██████████ 100%` |
 | v0.4.3 | 5 / 5 | `██████████ 100%` |
+| v0.5.0 | 3 / 3 | `██████████ 100%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -115,6 +116,9 @@
 | [#70](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/70) | FIXOP | 奏 | v0.4.3 | 確認済み | 夜間の予定を編集し、保存と取消と復元を見分けて下書きを守る | [資料](../docs/live-personas.md) |
 | [#71](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/71) | FIXNE | ハル | v0.4.3 | 確認済み | 相談から共有資料の指定版に直接移動し、権限を保って同じ会話に戻る | [資料](../docs/live-personas.md) |
 | [#72](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/72) | FIXLD | 遥 | v0.4.3 | 確認済み | 本人DMで似た依頼を見分けて、検査と残りの差分を照合できる | [資料](../docs/live-personas.md) |
+| [#76](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/76) | DEPT | 運用 | v0.5.0 | 確認済み | 同一チームで所属する複数の部署へ切り替えられる。登録解除で資料や予定を消さず所属解除後は他部署の資料を開けない | [資料](../server/departments.go) |
+| [#75](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/75) | HANDOFF75 | 業務検証 | v0.5.0 | 確認済み | 同じ仮想会社の5人が所属部署と共同案件の資料を照合して画面から行動を選び判断まで引き継ぐ | [資料](../docs/department-trial.md) |
+| [#77](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/77) | READINESS77 | 業務検証 | v0.5.0 | 確認済み | 本人の相談で開場予定より遅い前提作業の時刻を照合し未検査品を数えず案内を保留する | [資料](../tools/lab_readiness.py) |
 
 ## 比較元からたどる
 

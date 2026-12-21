@@ -10,6 +10,14 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
+## v0.5.0 の部署間の引き継ぎ
+
+[こもれび工房の実験](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/17)では、1つの Mattermost チームを1社として使います。全体連絡と共同案件は同じ会社の中に置きます。[部署の操作ガイド](departments.ja.md)と[5人の操作記録](department-trial.md)を公開しています。
+
+- [部署の登録と切替 #76](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/76)　管理者が営業・開発・品質保証・運用の非公開チャンネルを部署として登録します。兼務者には所属する部署だけを表示し、同名の資料と本人の予定が部署間で混ざらないことを確認しました。
+- [5人の引き継ぎ #75](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/75)　各自がブラウザで次の操作を選び、4部署の報告を1つの返信欄に集めました。社長役は準備と検査の時刻を照合し、10時開場を見送りました。
+- [リンの時刻判断 #77](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/77)　最短10時15分の検査開始に対して、リンが10時開場を勧めた誤りを修正しました。元の相談と別の時刻の相談を実モデルで再検証しました。
+
 ## 公開する単位
 
 | 版 | できるようになること | その版で確認すること | 状態 |
