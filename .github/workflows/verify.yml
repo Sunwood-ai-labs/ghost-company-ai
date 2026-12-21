@@ -123,22 +123,30 @@ jobs:
           timeout -k 10s 510s python -B -m tools.lab_dialogue
           echo '{"passed":true,"turns":3}' > "$GHOSTCO_SCREEN_DIR/office-layout.json"
       - if: matrix.suite == 'meeting'
-        name: Discuss a specific shared revision with three employee accounts
+        name: Run a scripted discussion with three model-backed employees
         env:
           GHOSTCO_BROWSER_CHANNEL: chrome
           GHOSTCO_SCREEN_DIR: ${{ runner.temp }}/office
         run: |
+          record="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/live-personas.md"
+          printf '%s\n\n' '### Scripted meeting with model-generated replies' \
+            'A test script sends the requests. Three employee accounts use a local model to discuss a shared document and answer a follow-up.' \
+            "[See the separate study where five AI agents chose their own actions]($record)" >> "$GITHUB_STEP_SUMMARY"
           mkdir -p "$GHOSTCO_SCREEN_DIR"
           echo '{"passed":false}' > "$GHOSTCO_SCREEN_DIR/office-layout.json"
           timeout -k 10s 510s python -B -m tools.lab_meeting
           echo '{"passed":true,"replies":4}' > "$GHOSTCO_SCREEN_DIR/office-layout.json"
       - if: startsWith(matrix.suite, 'journeys')
-        name: Exercise five personas in disposable Mattermost sessions
+        name: Run scripted browser journeys in disposable Mattermost sessions
         env:
           GHOSTCO_BROWSER_CHANNEL: chrome
           GHOSTCO_SCREEN_DIR: ${{ runner.temp }}/office
           SUITE: ${{ matrix.suite }}
         run: |
+          record="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/live-personas.md"
+          printf '%s\n\n' '### Scripted browser journeys' \
+            'The tests choose the clicks and keystrokes in disposable Mattermost sessions. Each job reports its own checks.' \
+            "[See the separate study where five AI agents chose their own actions]($record)" >> "$GITHUB_STEP_SUMMARY"
           python -m playwright install chromium --no-shell
           if [ "$SUITE" = "journeys-ui" ]; then
             timeout -k 10s 820s python -B -m tools.lab_journeys --track newcomer ops access lead
