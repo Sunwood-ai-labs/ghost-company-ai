@@ -2,6 +2,12 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.5.1 の担当別の相談
+
+旧版の本人 DM では、調査と検査に同じモデルを使うと、独立した呼び出しにもかかわらず同文の回答が返りました。[修正内容と試し方](guides/v0.5.1.md)をまとめました。
+
+テスト用の受信経路と実際のローカル推論を組み合わせ、日本語と英語で別々の依頼を試しました。日本語では開発に OpenCode 経由の GLM、調査と検査に Qwen を使い、3人が約50秒で回答しました。英語では3人とも Qwen を使い、確認済み15人と必要な18人を区別しました。各回で推論は担当ごとに1回、承認と実行は0件でした。モデルの回答が常に正しいことは保証できません。
+
 ## v0.5.0 の常設環境と社員用 Chrome
 
 [日英の画面11枚](guides/v0.5.0.md) · [部署・兼務・共有とChromeの検証](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50762679203) · [時刻の再試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50745522742) · [担当別の提案](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50747202624)
