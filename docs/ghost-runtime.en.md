@@ -112,11 +112,23 @@ The [one-off task test](../tools/lab_native_mcp.py) uses `run_task` with `worksp
 
 ## Local reports
 
-These two Ghost Company commands work without installing the runtime and never call a model.
+These local checks work without the optional runtime. They do not call a model.
 
 - `ghostco native capacity . --min-free-percent 15` groups up to 16 paths by volume, reports totals and free space, and flags volumes with less than 15% free. It uses input numbers in place of paths. The current directory is the default. Use `--json` for byte counts. Warnings still return success.
   - Add `--report inspection-01.md` to save a UTC timestamp and the table in a new file in the current directory. Use up to 80 letters, digits, underscores or hyphens before `.md`. Existing files are protected.
   - The command runs once and sends nothing. Review the contents and destination before saving a copy to the [room’s shared storage](drive.md).
+- To hand off a report, use `--report` with `--json`. This adds `report_sha256` and `report_utc` to the usual JSON. Keep the original JSON separately in a trusted location. Leave shared evidence untouched until you verify it. This PowerShell example checks a claim of one warning.
+
+  ```powershell
+  $measurement = ghostco native capacity . --min-free-percent 20 --report inspection.md --json
+  if ($LASTEXITCODE -ne 0) { throw "Capacity measurement failed" }
+  $measurement | ghostco native capacity-check inspection.md --warnings 1
+  ```
+
+  `capacity-check` reads one JSON object from standard input (UTF-8 without a BOM, up to 16,384 bytes). The example pipes ASCII-only JSON. The command checks the named report in the current directory against the original JSON. It recalculates the warning count from the recorded byte counts and compares it with `--warnings`. Append `--json` for JSON output.
+
+  Exit codes are 0 for a match, 1 for a count mismatch, and 2 for invalid input or an invalid report. The check uses no model, takes no new measurements, sends nothing, and schedules nothing. The hash cannot authenticate the person who took the measurement. A recipient who replaces both files can defeat the check.
+
 - `ghostco native lessons --since 2026-01-01 --until 2026-01-31 --limit 10` reads UTF-8 JSON lines on standard input. Use a range of up to 31 inclusive days. Limits are 1,000 lines and 131,072 bytes.
 
 ```json

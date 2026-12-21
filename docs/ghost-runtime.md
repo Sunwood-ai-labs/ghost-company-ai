@@ -134,11 +134,23 @@ MCP クライアントの一時接続では `ghostco native --profile sales run 
 
 ## 4. 手元で点検する
 
-次の2つは Ghost Company が追加した点検コマンドです。純正の導入やモデル呼び出しは不要です。
+ここでは Ghost Company が追加した点検コマンドを使います。純正の導入やモデル呼び出しは不要です。
 
 - `ghostco native capacity . --min-free-percent 15` は指定した保存先をボリュームごとにまとめ、総容量、空き容量、空き率を表示します。15%を下回ると警告します。パスは入力順の番号で表示します。16か所まで指定でき、省略時は現在のフォルダを使います。`--json` でバイト単位の結果を取得できます。警告があっても終了コードは0です。
   - 点検表を残すときは `--report 点検-01.md` を追加してください。現在のフォルダに UTC の確認日時と表を保存します。拡張子の前は文字・数字・ハイフン・アンダースコアで80文字までです。同名のファイルがある場合は保存せずに止まります。
   - 外部への送信や定期点検の登録は行いません。保存先と内容を確認してから、必要なら[対象の部屋の共有ストレージ](drive.ja.md)に保存してください。
+- 点検表を渡すときは `--report` と `--json` を併用します。通常の JSON に `report_sha256` と `report_utc` が加わります。元の JSON は点検表と別の信頼できる場所に保管し、照合前に共有の証拠ファイルを上書きしないでください。次の PowerShell 例では、警告が1件という申告を照合します。
+
+  ```powershell
+  $measurement = ghostco native capacity . --min-free-percent 20 --report inspection.md --json
+  if ($LASTEXITCODE -ne 0) { throw "Capacity measurement failed" }
+  $measurement | ghostco native capacity-check inspection.md --warnings 1
+  ```
+
+  `capacity-check` は標準入力から JSON を1件読みます（BOM なしの UTF-8、16,384バイトまで）。例で渡す JSON は ASCII 文字のみです。現在のフォルダにある指定の点検表が元の JSON と一致するかを確認し、測定時のバイト数から求めた警告件数を `--warnings` の申告値と照合します。末尾に `--json` を付けると結果を JSON で出力します。
+
+  終了コードは一致なら0、件数違いなら1、入力または点検表が不正なら2です。照合時にモデルの利用、再測定、外部送信、定期点検の予約は行いません。ハッシュは測定者を認証する署名ではありません。受領者が両ファイルを差し替えた場合は検出を保証できません。
+
 - `ghostco native lessons --since 2026-01-01 --until 2026-01-31 --limit 10` は次の形式の UTF-8 JSON を標準入力から1行ずつ読みます。対象期間は両端を含め31日まで、入力は1,000行、131,072バイトまでです。
 
 ```json

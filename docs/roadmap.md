@@ -10,6 +10,10 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
+## v0.8.2　容量点検の誤報を受け渡し時に見つける
+
+[警告件数を照合する機能](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/99)を追加しました。運用 PC で元のバイト数から警告件数を計算し直し、申告違いと点検表の差し替えを区別します。[コマンドの使い方](ghost-runtime.md#4-手元で点検する)と[実測記録](verification.md)を掲載しています。定期実行と担当間の引き継ぎを長期で確かめる作業は [#96](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/96) で続けます。
+
 ## v0.8.1　Windows で深い保存先を使う
 
 [本人 DM の保存先を維持する修正](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/98)では、受信機のホームを変えずに、質問の続きと明示的に保存したメモを読み戻せます。[更新手順](guides/v0.8.1.md)と[実測した範囲](verification.md)を掲載しています。

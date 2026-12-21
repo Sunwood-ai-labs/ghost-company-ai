@@ -1,11 +1,13 @@
-"""Opt-in offline inspection with a manually advanced clock and synthetic byte counts."""
+"""Opt-in inspections with a fixed control or a live, local handoff in a temporary home."""
 
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
-from contextlib import closing
+import time
+from contextlib import chdir, closing, redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -71,11 +73,111 @@ def dispatch(folder, threshold):
         }
 
 
+def handoff():
+    """Take one live reading after a foreground deadline. Only publish a checked receipt."""
+    from harness_agent.memory.state import Identity
+    from harness_agent.places.calendar import Calendar
+    from harness_agent.places.chats import Chats
+    from harness_agent.places.commons import CommonsSpace
+
+    from ghostco import capacity_check, native_capacity
+
+    owner = Identity("inspector")
+    with closing(Chats(owner)) as chats:
+        context = SimpleNamespace(identity=owner, chats=chats, clock=time.time)
+        at = int(time.time()) + 2
+        key = Calendar(context).add("capacity", at)["id"]
+        early = Calendar(context).due(time.time())
+        require(not early, "premature dispatch")
+        time.sleep(min(2.1, max(0, at - time.time() + 0.02)))
+        due = Calendar(context).due(time.time())
+        require([r["id"] for r in due] == [key], "expected one live occurrence")
+
+        filename = "inspection.md"
+        report = Path(filename)
+        with redirect_stdout(io.StringIO()) as out:
+            args = [".", ".", "--min-free-percent", "20", "--report", filename, "--json"]
+            require(native_capacity.main(args) == 0, "measurement")
+        packet = out.getvalue().encode()
+        data = json.loads(packet)
+        rows = data["volumes"]
+        require([v["inputs"] for v in rows] == [[1, 2]], "volume grouping")
+        count = int(rows[0]["free_bytes"] * 5 < rows[0]["total_bytes"])
+
+        folder = Path(os.environ["HARNESS_DATA"]) / "commons"
+        sender = {"sender_id": "inspector", "sender_name": "Inspector"}
+        with closing(CommonsSpace(folder)) as space:
+            space.ensure_room("ops", title="Inspection")
+            space.write_file(filename, report.read_bytes().decode(), **sender)
+            root = space.post_message("ops", filename, **sender)["id"]
+
+        desk = Path("recipient")
+        desk.mkdir()
+        results, receipts = [], []
+        # Only the Markdown travels through the room. Supply the trusted bytes separately.
+        with chdir(desk):
+            for claim, damage, expected in [
+                (count + 1, False, 1),
+                (count, True, 2),
+                (count, False, 0),
+            ]:
+                with closing(CommonsSpace(folder)) as space:
+                    content = space.read_file(filename)["content"].encode()
+                    report.write_bytes(b" " + content[1:] if damage else content)
+                    with (
+                        patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(packet))),
+                        redirect_stdout(io.StringIO()) as out,
+                        redirect_stderr(io.StringIO()),
+                    ):
+                        code = capacity_check.main([filename, "--warnings", str(claim), "--json"])
+                    results.append(code)
+                    require(code == expected, "unexpected outcome")
+                    if code == 0:
+                        require(json.loads(out.getvalue())["match"], "false acceptance")
+                        space.post_message(
+                            "ops",
+                            f"Verified {claim}",
+                            sender_id="desk",
+                            sender_name="Desk",
+                            reply_to=root,
+                        )
+                with closing(CommonsSpace(folder)) as after:
+                    messages = after.read_room("ops")["messages"]
+                    require(messages[0]["id"] == root, "different inspection")
+                    receipts.append(len(messages) - 1)
+            require(receipts == [0, 0, 1], "receipt before correction")
+            reply = messages[-1]
+            require(
+                (reply["sender"], reply["text"], reply["reply_to"])
+                == ("desk", f"Verified {count}", root),
+                "receipt readback",
+            )
+        duplicates = Calendar(context).due(time.time())
+        require(not duplicates, "duplicate occurrence")
+    return {
+        "early": len(early),
+        "due": len(due),
+        "duplicates": len(duplicates),
+        "inputs": len(rows[0]["inputs"]),
+        "volumes": len(rows),
+        "results": results,
+        "receipts": receipts,
+    }
+
+
+def check_paths():
+    # Windows can return the 8.3 TEMP alias as cwd while the homes use long names.
+    root = Path.cwd().resolve(strict=True)
+    homes = {"HOME": "", "USERPROFILE": "", "HARNESS_HOME": "packages", "HARNESS_DATA": "harness"}
+    for key, name in homes.items():
+        path = Path(os.environ[key])
+        require(path.is_absolute() and path.resolve(strict=True) == root / name, "lab required")
+
+
 def child():
     require(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode, "isolation")
     require(not os.environ["PATH"], "empty PATH required")
-    for key in ("HOME", "USERPROFILE", "HARNESS_HOME", "HARNESS_DATA"):
-        require(Path(os.environ[key]).resolve().is_relative_to(Path.cwd()), "lab required")
+    check_paths()
 
     def audit(event, args):
         if event.startswith("socket.") or event in {
@@ -89,6 +191,9 @@ def child():
 
     sys.addaudithook(audit)
     sys.path.append(str(Path(__file__).resolve().parents[1] / "src"))
+    if sys.argv[1:] == ["--handoff"]:
+        return handoff()
+
     from harness_agent.memory.state import Identity
     from harness_agent.places.calendar import Calendar
     from harness_agent.places.chats import Chats
@@ -136,7 +241,7 @@ def child():
     }
 
 
-def exercise():
+def exercise(*, handoff=False):
     from ghostco.native import checked, command, environment
 
     root = checked(Path(os.environ["GHOSTCO_NATIVE_LAB_HOME"]))
@@ -144,7 +249,7 @@ def exercise():
         env = environment(Path(temp))
         env["PATH"] = ""
         run = subprocess.run(
-            command(root, "--child", script=Path(__file__)),
+            command(root, "--handoff" if handoff else "--child", script=Path(__file__)),
             check=False,
             cwd=temp,
             env=env,
@@ -158,4 +263,9 @@ def exercise():
 
 
 if __name__ == "__main__":
-    print(json.dumps(child() if sys.argv[1:] == ["--child"] else exercise()))
+    if sys.argv[1:] in (["--child"], ["--handoff"]):
+        print(json.dumps(child()))
+    elif sys.argv[1:] in ([], ["handoff"]):
+        print(json.dumps(exercise(handoff=bool(sys.argv[1:]))))
+    else:
+        raise SystemExit("usage: python -m tools.lab_native_inspection [handoff]")
