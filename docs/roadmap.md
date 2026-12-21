@@ -49,12 +49,13 @@
 | v0.4.1 | [社員ごとの接続先](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/40)を選ぶ | リンの本人 DM で切り替え、次の依頼にローカルモデルが答える。設定の保存と応答確認を分ける | [設定・検証結果](harnesses.md) · [実画面](guides/v0.4.1.md) |
 | v0.4.1 | [引数と返信中の操作例を強調する](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/63) | 送る範囲がひと続きに見え、選択しても投票しない。本人用ツールの日英の例と PC・スマホ幅の会話を確認する | [操作方法](office.md) · [実画面](guides/v0.4.1.md) |
 | v0.4.2 | [社員の返信を読みやすくする](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/65) | モデル設定の保存と接続確認、提案と実施、実行承認と採用を区別する。日英と拡大時の表示を確認する | [5人のレビュー](reply-review.md) · [実画面](guides/v0.4.2.md) |
+| v0.4.3 | [5人が実際に操作して見つけた問題を直す](live-personas.md) | リンへの直接相談、キーでの図の確認、日またぎの予定、資料の版の切替、差分の範囲をそれぞれ再確認 | [5件の修正](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/16) · [実画面](guides/v0.4.3.md) |
 
 ## v0.4.2 公開後の操作調査
 
-[5人の操作調査 #67](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/67) では、独立した5人の AI エージェントが Mattermost の画面を見て次の操作を選びました。**公開版では3人、修正後の開発版では5人が目的を達成しました。** [調査記録](live-personas.md)には、途中で止まった操作と再試験の結果を両方残しています。[タスク表](tasks.md)では調査5件と改善5件を分けています。
+[5人の操作調査 #67](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/67) では、独立した5人の AI エージェントが Mattermost の画面を見て次の操作を選びました。**v0.4.2 では3人、修正後の開発版では5人が目的を達成しました。** [調査記録](live-personas.md)には、途中で止まった操作と再試験の結果を両方残しています。[タスク表](tasks.md)では調査5件と改善5件を分けています。
 
-## v0.4.3 に向けた改善と再確認
+## v0.4.3 の改善と再確認
 
 [5件のマイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/16)で各修正の検証状況を追えます。
 
