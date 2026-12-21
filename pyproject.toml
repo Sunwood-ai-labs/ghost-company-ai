@@ -40,6 +40,8 @@ nekoshift = "ghostco.cli:main"
     "workspace.css",
     "portal.css",
     "portal.js",
+    "departments.js",
+    "department-menu.js",
     "agenda.js",
     "plans.js",
     "periods.js",

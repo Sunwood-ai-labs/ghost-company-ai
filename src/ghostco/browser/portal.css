@@ -12,6 +12,31 @@
 #gc-workspace .gc-destination:is([data-go=skills],[data-go=calendar]) {background:#fff1df; border-color:#f2d6bd;}
 #gc-workspace .gc-destination:is([data-go=assign],[data-go=palette]) {background:#e0f8ee; border-color:#b8e8d8;}
 #gc-workspace .gc-destination:hover,#gc-workspace .gc-settings > *:hover {border-color:var(--gc-ink);}
+#gc-workspace [data-go=departments] {overflow-wrap:anywhere;}
+#gc-workspace .gc-departments h4 {font-size:15px;margin:18px 0 6px;color:inherit;}
+#gc-workspace .gc-department {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 14px;
+    border-top:1px solid #dcd9ef; padding:12px 0; line-height:1.5;
+}
+#gc-workspace .gc-department-info {flex:1 1 184px; min-width:0; overflow-wrap:anywhere;}
+#gc-workspace .gc-department-info strong {font-size:16px;}
+#gc-workspace .gc-department-info small {display:block; color:#4d5072; font-size:13px;}
+#gc-workspace .gc-department-now {
+    display:inline-block; margin-inline-start:8px; background:#d7f5e7; color:#195143;
+    font-weight:600; font-size:13px; border-radius:6px; padding:2px 7px;
+}
+#gc-workspace .gc-department-actions {display:flex;flex-wrap:wrap;gap:6px;}
+#gc-workspace .gc-department-actions button {min-height:44px;white-space:normal;}
+#gc-workspace .gc-department-actions [data-op=remove] {background:transparent;}
+@media (min-width:360px) and (max-width:520px) {
+    #gc-workspace .gc-department:not(:has([data-op=confirm])) {
+        display:grid; grid-template-columns:minmax(0,1fr) fit-content(60%);
+        gap:6px; padding-block:10px;
+    }
+    #gc-workspace .gc-department-actions {justify-content:flex-end;}
+    #gc-workspace .gc-department-actions button {padding-inline:7px; font-size:14px;}
+    #gc-workspace .gc-department-now {margin-inline-start:0;}
+}
 #global-header .gc-home {font-weight:800;}
 .gc-command .gc-grid-icon {
     box-shadow:inset 0 0 0 1px currentColor; border-radius:4px;
