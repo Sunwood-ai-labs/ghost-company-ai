@@ -1,5 +1,5 @@
 // The workspace shares the current Mattermost session, including personal preferences.
-function mountWorkspace(registry, store, openGuide, logo) {
+function mountWorkspace(registry, store, openGuide, logo, covers) {
     const doc = document;
     const entities = () => store.getState().entities;
     const channel = () => {
@@ -340,11 +340,14 @@ function mountWorkspace(registry, store, openGuide, logo) {
                 fail(tr("受付のDMで案件番号を探し、返信を開いてください。", "Find the case number in your coordinator DM and open the replies."));
             };
             const options = {content, put, make, show, items, c, team:team.map(displayName), portrait, canDraft:writable(),
+                covers:covers?.available(c) ? covers : null,
                 ownerCase, openOwner, company:entities().teams.teams[teamId]?.display_name,
                 inThread, insert, project, guide:showGuide, work, fail, entities, current:owned, lang:work.lang};
             if (lookup && refreshed === undefined) {
                 const busy = put(content, "p", tr("この部屋の案件を確認しています…","Checking recent cases in this room…"), "gc-note");
                 busy.setAttribute("role", "status");
+            } else if (which === "covers" && options.covers) {
+                openChannelCovers(options);
             } else if (which === "departments") {
                 openDepartments({...options,hasDraft:()=>{
                     const draft = edit.get(c?.id)?.draft;
@@ -428,6 +431,10 @@ function mountWorkspace(registry, store, openGuide, logo) {
         }
     }
     function switchLanguage() {
+        if (section === "covers" && work.querySelector(".gc-covers:is([data-draft=true],[aria-busy=true])")) {
+            fail(tr("画像を保存するか、画面を閉じてから言語を切り替えてください。","Save the image or close the preview before changing languages."));
+            return;
+        }
         if (work.querySelector("form,[aria-busy=true]")) {
             fail(tr("入力中の予定を保存または破棄してから言語を切り替えます。","Save or discard the plan you are editing before switching languages."));
             return;
