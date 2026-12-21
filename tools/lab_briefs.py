@@ -132,7 +132,13 @@ async def _enter_thread(page, region, more):
     print(f"Keyboard workspace region {where}", flush=True)
     if where == "outside":
         raise AssertionError("thread is unreachable from the keyboard")
-    step = "Shift+Tab" if where == "editor" else "Tab"
+    # A region can land on a composer toolbar button as well as a textarea.
+    # In either case go back towards the post, not into the channel sidebar.
+    reverse = await region.evaluate(
+        "box => !!(box.compareDocumentPosition(document.activeElement) & Node.DOCUMENT_POSITION_FOLLOWING)"
+    )
+    step = "Shift+Tab" if reverse else "Tab"
+    print(f"Keyboard enters post via {step}", flush=True)
     for _ in range(36):
         if (
             await region.evaluate("e => e.matches(':focus')", timeout=1500)
@@ -190,7 +196,8 @@ async def _keyboard(mm, page, output):
                 e.target.matches('.gc-figure button') ? 'toggle' :
                 e.target.closest('.gc-rich') ? 'article' : 'other';
             const where = article.contains(e.target) ? 'target' :
-                e.target.closest('#threadViewerScrollContainer') ? 'thread' : 'other';
+                e.target.closest('#threadViewerScrollContainer') ? 'thread' :
+                e.target.closest('#rhsContainer, .sidebar--right') ? 'panel' : 'other';
             if (window.gcFocusTrace.length < 150) window.gcFocusTrace.push([tag, role, where]);
         });
     }""")
@@ -203,7 +210,7 @@ async def _keyboard(mm, page, output):
     finally:
         trace = await page.evaluate("""() => {
             const seen = window.gcFocusTrace;
-            return [seen.length, seen.filter(item=>item[1] !== 'other').slice(-12), seen.slice(-3)];
+            return [seen.length, seen.filter(item=>item[1] !== 'other' || item[2] !== 'other').slice(-12), seen.slice(0,4), seen.slice(-3)];
         }""")
         print(f"Keyboard focus order (total, rich content, last three) {trace}", flush=True)
     await expect(region).to_be_focused()
@@ -215,8 +222,9 @@ async def _keyboard(mm, page, output):
     require(
         await region.evaluate("""el => {
         const box=el.getBoundingClientRect();
-        return el.matches(':focus-visible') && box.bottom>0 && box.top<innerHeight &&
-            el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+        return el.matches(':focus-visible') && box.bottom<=innerHeight && box.top>=0 &&
+            [box.top+3, box.y+box.height/2, box.bottom-3].every(y =>
+                el.contains(document.elementFromPoint(box.x+box.width/2,y)));
     }""")
     )
     await page.keyboard.press("ArrowRight")

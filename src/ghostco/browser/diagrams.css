@@ -18,6 +18,13 @@
 .gc-figure iframe[hidden] {display:none;}
 .gc-figure pre, .gc-figure p {margin:0; padding:12px 14px; color:#252344; background:#fff;}
 
+/* Keep both edges visible above Mattermost's thread composer at high zoom. */
+@media (max-height: 540px) {
+    .gc-rich pre {
+        box-sizing: border-box;
+        max-height: clamp(5rem, calc(100vh - 246px), 40vh);
+    }
+}
 .gc-rich pre:focus-visible {
     outline: 3px solid var(--link-color, currentColor);
     outline-offset: -3px;
