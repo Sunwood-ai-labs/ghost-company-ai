@@ -10,6 +10,10 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
+## v0.5.1 の担当別の相談
+
+[本人の DM での並列相談 #83](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/83) では、調査が不足している情報と確認先、開発が具体的な作業とその影響、検査が試験と合格条件を考えます。[相談の使い方](delegation.md)と[マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/18)から確認できます。
+
 ## v0.5.0 の部署間の引き継ぎ
 
 [こもれび工房の実験](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/17)では、1つの Mattermost チームを1社として使います。全体連絡と共同案件は同じ会社の中に置きます。[部署の操作ガイド](departments.ja.md)と[5人の操作記録](department-trial.md)を公開しています。

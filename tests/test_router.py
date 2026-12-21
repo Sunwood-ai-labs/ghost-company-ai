@@ -219,6 +219,30 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         await self.send("elsewhere", "!usage", "other")
         self.assertNotIn("single 2回", self.dm.sent[-1][1])
 
+    async def test_consult_english_question_and_same_model_stay_in_english(self):
+        self.model.config = ModelConfig("http://localhost/v1", "shared")
+        self.model.propose.side_effect = None
+        self.model.propose.return_value = Proposal("Ask the organizer.")
+        question = 'We are moving the "楓" event. Reply in English.'
+        await self.send("root", "!consult " + question)
+        await asyncio.wait_for(self.router.active.task, 4)
+        calls = self.model.propose.await_args_list
+        self.assertEqual(len(calls), 3)
+        topics = {"missing information", "impact", "pass condition"}
+        seen = []
+        for call in calls:
+            system, messages = call.args
+            self.assertTrue(call.kwargs["report"])
+            self.assertIn("Reply in English", system)
+            self.assertEqual([m["role"] for m in messages], ["user"])
+            preface, original, focus = messages[0]["content"].split("\n")
+            self.assertIn("read-only", preface)
+            self.assertEqual(json.loads(original), {"request": question})
+            [topic] = [word for word in topics if word in focus]
+            seen.append(topic)
+        self.assertCountEqual(seen, topics)
+        self.assertEqual(self.dm.sent[-1][1].count("Ask the organizer."), 3)
+
     async def test_consult_role_models_and_real_accounting(self):
         calls = []
         together = asyncio.Event()
@@ -253,9 +277,13 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("食い違い", result)
         self.assertEqual(result.count("出力参照="), 3)
         self.assertEqual({p["model"] for p in calls}, set(roles.values()))
+        focus = {"read-one": "不足", "make-two": "影響", "test-three": "合格条件"}
         for p in calls:
             self.assertEqual([m["role"] for m in p["messages"]], ["system", "user"])
-            self.assertIn("根拠は？", p["messages"][-1]["content"])
+            self.assertIn("質問にない設備や仕様を前提にしない", p["messages"][0]["content"])
+            _, original, brief = p["messages"][-1]["content"].split("\n")
+            self.assertEqual(json.loads(original), {"request": "根拠は？"})
+            self.assertEqual([name for name, word in focus.items() if word in brief], [p["model"]])
             self.assertNotIn("tools", p)
         await self.send("meter", "!usage")
         self.assertIn("合計3回", self.dm.sent[-1][1])
