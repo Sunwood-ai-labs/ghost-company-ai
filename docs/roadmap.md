@@ -10,6 +10,10 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
+## v0.8.3　担当者が確認した資料を引き継ぐ
+
+5部署の試験で、資料が1件届いていないのに検査役が「すべて確認済み」という報告を受け入れました。[#100](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/100) では、引き継ぎ前に担当者ごとの取得記録を純正 Commons の最新の内容と照合します。[運用例](ghost-runtime.md#共有資料の差し替えを確認する)を公開し、配布版での検証を進めます。
+
 ## v0.8.2　点検表の照合と Grok の保存先
 
 [更新ガイド](guides/v0.8.2.md) · [英語の変更点](releases/v0.8.2.md)
