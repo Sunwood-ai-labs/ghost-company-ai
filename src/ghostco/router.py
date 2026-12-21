@@ -717,11 +717,11 @@ class Run:
             model = self._agent(role)
             if not self.routes and name != parent.config.model:
                 model = Model(replace(parent.config, model=name), transport=parent.transport)
+            system, question = delegation.instructions(role, text)
             with self._meter(role, name):
                 answer = await model.propose(
-                    f"担当 {role}。{delegation.ROLES[role]}を中心に考えてください。"
-                    "相談への短い意見のみ。ツール、コード、操作、再委任は禁止です。",
-                    [{"role": "user", "content": prompt}],
+                    system,
+                    [{"role": "user", "content": prompt + "\n" + question}],
                     report=True,
                 )
                 if (

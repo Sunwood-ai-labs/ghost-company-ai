@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import math
+import re
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
@@ -11,7 +12,69 @@ MAX_REQUEST = 6000
 MAX_ANSWER = 600
 
 
-ROLES = {"research": "根拠と不足情報", "dev": "実現方法と影響範囲", "qa": "検証方法とリスク"}
+ROLES = {
+    "research": (
+        "調査担当への質問です。依頼文から分かる事実を一つ引用し、"
+        "不足する情報を得るために誰に何を聞くか、具体的な質問を一つ書いてください。"
+    ),
+    "dev": (
+        "開発担当への質問です。依頼文で実際に言及された作業だけを対象に、"
+        "その作業をどう進めるかとその影響を一文で提案してください。"
+        "対象が不明なら、推測せず確認すべきことを答えてください。"
+    ),
+    "qa": (
+        "検査担当への質問です。数量の指定があれば、確認済みの数は途中経過として扱い、"
+        "必要な全数を基準にしてください。何をどう確かめ、どんな結果なら合格か、"
+        "試験方法と合格条件だけを具体的に一文で答えてください。"
+    ),
+}
+
+
+_EN_ROLES = {
+    "research": (
+        "Cite one fact from the request. Identify the missing information and ask "
+        "one specific question of the person who can supply it."
+    ),
+    "dev": (
+        "Propose one concrete step for the work described and explain its impact "
+        "in one sentence. If the task is unclear, ask for clarification."
+    ),
+    "qa": (
+        "Describe one test and its pass condition for the entire requested scope in one sentence. "
+        "If quantities are given, the count already confirmed is progress only. "
+        "State the required total and how to check the outstanding items."
+    ),
+}
+
+
+def _english(request: str) -> bool:
+    """Localize the role questions without rewriting the request or its answer."""
+    explicit = re.search(
+        r"\b(?:reply|respond|answer|write) in (English|Japanese)\b|(英語|日本語)で",
+        request,
+        re.IGNORECASE,
+    )
+    if explicit:
+        return (explicit[1] or explicit[2]).casefold() in {"english", "英語"}
+    return bool(re.search(r"[a-zA-Z]", request) and not re.search(r"[ぁ-ヿ一-鿿]", request))
+
+
+def instructions(role: str, request: str) -> tuple[str, str]:
+    if _english(request):
+        system = (
+            f"You are the {role} employee. Answer only your question after the request. "
+            "Reply in English unless the requester specifies another language. "
+            "Give one short opinion. Do not assume equipment or requirements. "
+            "Do not execute, decide, approve, use tools, write code or delegate."
+        )
+        return system, _EN_ROLES[role]
+    system = (
+        f"担当 {role}。依頼文の後にある自分への質問だけに答えてください。"
+        "依頼者が指定した言語か依頼文と同じ言語で、短い意見を一つだけ述べます。"
+        "質問にない設備や仕様を前提にしないでください。実行や決定はできません。"
+        "ツール、コード、操作、再委任は禁止です。"
+    )
+    return system, ROLES[role]
 
 
 def roster(home: Path, default: str) -> dict[str, str]:
@@ -64,11 +127,14 @@ async def consult(
     if not isinstance(request, str) or not request.strip() or len(request) > MAX_REQUEST:
         raise ValueError(f"相談文は1〜{MAX_REQUEST}文字で指定してください。")
 
-    prompt = (
-        "読み取り専用の相談です。操作・承認・再委任はできません。"
-        f"次のユーザー文について意見だけを{MAX_ANSWER}文字以内で返してください。\n"
-        + json.dumps({"request": request}, ensure_ascii=False)
+    preface = (
+        "This consultation is read-only. No actions, approvals or delegation. "
+        f"Use at most {MAX_ANSWER} characters."
+        if _english(request)
+        else "読み取り専用の相談です。操作・承認・再委任はできません。"
+        f"回答は{MAX_ANSWER}文字以内です。"
     )
+    prompt = preface + "\n" + json.dumps({"request": request}, ensure_ascii=False)
 
     async def opinion(role: str, model: str) -> str:
         answer = await ask(role, model, prompt)
