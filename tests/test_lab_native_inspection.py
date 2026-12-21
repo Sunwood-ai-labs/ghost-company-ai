@@ -1,12 +1,56 @@
 """Run only with an explicitly selected native lab."""
 
 import os
+import tempfile
 import unittest
+from contextlib import chdir
+from pathlib import Path
+from unittest.mock import patch
 
-from tools.lab_native_inspection import exercise
+from tools.lab_native_inspection import check_paths, exercise
 
 
 class InspectionTest(unittest.TestCase):
+    def test_rejects_sibling_or_relative_homes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            lab = Path(folder).resolve() / "lab"
+            lab.mkdir()
+            data = lab / "harness"
+            packages = lab / "packages"
+            data.mkdir()
+            packages.mkdir()
+            homes = {
+                "HOME": str(lab),
+                "USERPROFILE": str(lab),
+                "HARNESS_HOME": str(packages),
+                "HARNESS_DATA": str(data),
+            }
+            with chdir(lab), patch.dict(os.environ, homes):
+                check_paths()
+                for key in homes:
+                    for outside in (folder, ".", "harness"):
+                        with (
+                            self.subTest(key=key, outside=outside),
+                            patch.dict(os.environ, {key: outside}),
+                            self.assertRaisesRegex(RuntimeError, "lab required"),
+                        ):
+                            check_paths()
+
+    @unittest.skipUnless(
+        os.name == "nt" and os.getenv("GHOSTCO_NATIVE_LAB_HOME"), "requires Windows native lab"
+    )
+    def test_short_temp_alias(self):
+        import ctypes
+
+        with tempfile.TemporaryDirectory(prefix="native inspection temp ") as folder:
+            buf = ctypes.create_unicode_buffer(1024)
+            size = ctypes.windll.kernel32.GetShortPathNameW(folder, buf, len(buf))
+            if not 0 < size < len(buf) or Path(buf.value) == Path(folder):
+                self.skipTest("short file names disabled on this volume")
+            self.assertTrue(Path(buf.value).samefile(folder))
+            with patch.object(tempfile, "tempdir", buf.value):
+                self.assertEqual(exercise(handoff=True)["receipts"], [0, 0, 1])
+
     @unittest.skipUnless(os.getenv("GHOSTCO_NATIVE_LAB_HOME"), "requires dedicated native lab")
     def test_handoff(self):
         self.assertEqual(

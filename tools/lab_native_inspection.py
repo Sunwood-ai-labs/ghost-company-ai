@@ -165,11 +165,19 @@ def handoff():
     }
 
 
+def check_paths():
+    # Windows can return the 8.3 TEMP alias as cwd while the homes use long names.
+    root = Path.cwd().resolve(strict=True)
+    homes = {"HOME": "", "USERPROFILE": "", "HARNESS_HOME": "packages", "HARNESS_DATA": "harness"}
+    for key, name in homes.items():
+        path = Path(os.environ[key])
+        require(path.is_absolute() and path.resolve(strict=True) == root / name, "lab required")
+
+
 def child():
     require(sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode, "isolation")
     require(not os.environ["PATH"], "empty PATH required")
-    for key in ("HOME", "USERPROFILE", "HARNESS_HOME", "HARNESS_DATA"):
-        require(Path(os.environ[key]).resolve().is_relative_to(Path.cwd()), "lab required")
+    check_paths()
 
     def audit(event, args):
         if event.startswith("socket.") or event in {
