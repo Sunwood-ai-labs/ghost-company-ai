@@ -145,6 +145,12 @@ async def _enter_thread(page, region, more):
             and not await more.is_visible()
         ):
             return
+        # Mattermost moves focus to the highlighted post on the first
+        # Shift+Tab keyup. Tab then enters that post from its beginning.
+        if step == "Shift+Tab" and await region.evaluate(
+            "el => el.closest('.post.a11y__section') === document.activeElement"
+        ):
+            step = "Tab"
         if await more.count() and await more.evaluate("e => e.matches(':focus')"):
             await page.keyboard.press("Enter")
             await more.wait_for(state="hidden", timeout=2500)
