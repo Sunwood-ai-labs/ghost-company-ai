@@ -7,7 +7,7 @@
     html[data-gc-cover="qa"] {--gc-cover-ratio:1.68;}
     html[data-gc-cover="ops"], html[data-gc-cover="project"] {--gc-cover-ratio:1.90;}
     html[data-gc-cover="news"] {--gc-cover-ratio:2.45;}
-    html[data-gc-cover="lounge"] {--gc-cover-ratio:2.08;}
+    html[data-gc-cover="lounge"], html[data-gc-cover="welcome"] {--gc-cover-ratio:2.08;}
     html[data-gc-cover].gc-channel-art #channel-header .channel-header__title::before {
         --gc-gutter:calc((var(--gc-cover-ratio,3) - 3) * var(--gc-art-height) / 2);
         margin-inline:var(--gc-gutter) calc(var(--gc-gutter) + 8px);
