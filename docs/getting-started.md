@@ -2,7 +2,7 @@
 
 Start with a local file you can inspect. Then connect one Mattermost bot and try rejecting a proposal before you approve one. Add a private room only after the owner DM works.
 
-This guide covers v0.7.0. Start in the root of your [Ghost Company source checkout](https://github.com/Sunwood-ai-labs/ghost-company-ai). Use the same revision for the receiver and plugin. Some CLI messages and bot replies are in Japanese. The [disposable lab guide](self-checks.md) shows what has been verified before connecting any account.
+This guide covers v0.8.0. Start in the root of your [Ghost Company source checkout](https://github.com/Sunwood-ai-labs/ghost-company-ai). Use the same revision for the receiver and plugin. Some CLI messages and bot replies are in Japanese. The [disposable lab guide](self-checks.md) shows what has been verified before connecting any account.
 
 ## 1. Try the offline demo
 
@@ -31,7 +31,7 @@ The demo simulates the DM, model and approval. It runs a fixed program locally a
 
 ## 2. Install the required Mattermost plugin
 
-The offline demo is the only step here that can simulate approval. For the connected walkthrough, use Mattermost 10.11.0 or later on Linux amd64. Back up the installation. Download `ghost-company-v0.7.0.tar.gz` from the [release](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.7.0) and compare its SHA-256 with `SHA256SUMS.txt`. To build the archive yourself, use the activated Python environment, Go 1.24.3 or newer and a POSIX shell. Choose an unused archive name.
+The offline demo is the only step here that can simulate approval. For the connected walkthrough, use Mattermost 10.11.0 or later on Linux amd64. Back up the installation. Download `ghost-company-v0.8.0.tar.gz` from the [release](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.8.0) and compare its SHA-256 with `SHA256SUMS.txt`. To build the archive yourself, use the activated Python environment, Go 1.24.3 or newer and a POSIX shell. Choose an unused archive name.
 
 ```sh
 python -m pip install .
@@ -187,6 +187,12 @@ In a channel you can edit, select **Company → Channel header**. Preview a draw
 Open **Company** beside search, or **Ghost** at the top of a narrow screen. In Japanese, the first shortcut after search is the Company button. The control beside Close switches languages. The local browser panel has its own language setting.
 
 Use `ghostco avatars ./ghost-avatars` to export the coordinator, Research, Dev, QA and crowned CEO avatars into a new directory. Each PNG is 256 pixels square. The command only writes files. Apply a profile picture to its intended account in Mattermost if you want to use it.
+
+## Optional Ghost Bot conversations
+
+On the receiver PC, back up its data and run `ghostco native install`, then `ghostco native check` under the same account and home. Use a registered local model. In the owner's DM with Rin, send `!ghost auto Inspect this order. Eight lamps passed and four are in transit. Have all twelve passed?`. Reply in the same thread to continue. Send `!ghost info` there to check the assignment.
+
+The receiver keeps these conversations separate from operator profiles and the channel drive. See [installation, notes and queue controls](ghost-runtime.en.md) and the [screenshots](releases/v0.8.0.md) before opening the operator console.
 
 ## When something stops
 

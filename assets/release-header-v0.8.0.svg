@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="408" viewBox="0 0 1440 408" role="img" aria-labelledby="title desc">
+<title id="title">Ghost Company v0.8.0 — Ghost Bot threads</title>
+<desc id="desc">A Ghost Bot follows the conversation and keeps a bookmarked note.</desc>
+<defs>
+  <linearGradient id="night" x2="1" y2=".35"><stop stop-color="#161630"/><stop offset="1" stop-color="#2C2859"/></linearGradient>
+  <pattern id="paper" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.8" fill="#BCB5FD" opacity=".3"/></pattern>
+  <path id="shine" d="M0-21Q3-3 20 0 3 3 0 21-3 3-20 0-3-3 0-21Z"/>
+</defs>
+<rect width="1440" height="408" rx="32" fill="url(#night)"/>
+<path fill="url(#paper)" d="M837 0h571a32 32 0 0 1 32 32v344a32 32 0 0 1-32 32H745Z"/>
+<g font-family="Arial, Helvetica, sans-serif" font-weight="700">
+  <text x="72" y="102" font-size="47" letter-spacing="-1" fill="#FFFFFF">Ghost Company</text>
+  <text x="69" y="229" font-size="88" letter-spacing="-3.2" fill="#88EDCB">Ghost Bot threads</text>
+  <text x="74" y="335" font-size="60" fill="#FFFFFF">v0.8.0</text>
+</g>
+<path d="M896 268C939 379 1209 408 1339 225C1411 124 1293 28 1140 66" stroke="#B5ABE7" stroke-width="3.5" stroke-dasharray="8 14" stroke-linecap="round" fill="none"/>
+<g transform="translate(1080 61) rotate(8)">
+  <path d="M0 22Q0 0 22 0H186Q208 0 208 22V154Q208 176 186 176H83L44 207V176H22Q0 176 0 154Z" fill="#D4CFFF" stroke="#191835" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M41 55H111M41 91H163M41 127H128" stroke="#5B529F" stroke-width="12" stroke-linecap="round"/>
+  <path d="M143 -2V64L164 49 185 64V-2" fill="#FF985F" stroke="#191835" stroke-linejoin="round" stroke-width="7"/>
+</g>
+<g transform="translate(896 112) rotate(-8 100 103)">
+  <path d="M0 186V96C0-32 200-32 200 96V186Q200 205 185 196L150 172 107 197Q100 201 93 197L50 172 15 196Q0 205 0 186Z" fill="#FFFCF7" stroke="#191835" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M72 75V97M128 75V97" stroke="#191835" stroke-width="17" stroke-linecap="round"/>
+  <path d="M43 111H57M143 111H157" stroke="#FFAE80" stroke-width="10" stroke-linecap="round"/>
+</g>
+<g transform="translate(1172 252)">
+  <rect x="0" y="0" width="179" height="82" rx="41" fill="#88EDCB" stroke="#191835" stroke-width="9"/>
+  <g fill="#252047"><circle cx="53" cy="41" r="10"/><circle cx="89" cy="41" r="10"/><circle cx="125" cy="41" r="10"/></g>
+</g>
+<use href="#shine" x="915" y="74" fill="#FF985F"/>
+<use href="#shine" x="1353" y="116" fill="#88EDCB"/>
+<use href="#shine" x="1106" y="357" fill="#D4CFFF"/>
+</svg>
