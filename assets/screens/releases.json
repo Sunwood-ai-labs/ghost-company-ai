@@ -267,5 +267,8 @@
   },
   "v0.8.2": {
     "no_ui": "This release changes the operator CLI and the environment supplied to local processes. The Mattermost interface and operator console have no visual changes."
+  },
+  "v0.8.3": {
+    "no_ui": "Trusted operator scripts can check the contents of native Commons files. No Mattermost or operator console controls changed."
   }
 }

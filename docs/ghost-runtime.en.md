@@ -118,6 +118,20 @@ The [one-off task test](../tools/lab_native_mcp.py) uses `run_task` with `worksp
 
 [An isolated CLI test](../tools/lab_native_headless.py) stopped before inference when no workspace choice was supplied. **An operator task using `--workspace none` could still read an ordinary text file outside the working directory.** A synthetic sensitive file required approval and was denied without a terminal. The scripted model then produced a final answer and the command returned zero. Inspect individual operation results. Use a separate OS account with restricted file access when data must be kept private. The owner DM's `!ghost` command does not execute programs.
 
+### Check for revisions to shared sources
+
+Run the [example](../examples/commons_review.py) from the repository root. It creates two fictional files in a temporary directory. The check fails first for unread files and then for a revision after reading. It passes after the script reads the revised file again. The example makes no model calls and sends nothing externally.
+
+```sh
+ghostco native --profile review-demo script examples/commons_review.py
+```
+
+Only operator scripts launched with `ghostco native … script` can import `ghostco_review`. Run only trusted code. Give `SourceReview` pairs of operator-assigned assignee IDs and paths to UTF-8 text files in native Commons.
+
+Call `read` to get each file’s text. Call `require_current()` just before use. It returns a tuple of texts in declaration order if all files have been read and still match. Otherwise, `IncompleteReview` reports one-based file numbers in the tuples `unread`, `changed`, and `unavailable`. Repeat `read` for each changed or unavailable file. Pass on the returned text to avoid reopening a path that may have changed since the check.
+
+The check cannot distinguish identical saves or prevent concurrent writes. It does not prove that anyone understood, accepted, or sent the material. It never runs automatically and does not cover Drive or DMs.
+
 ## Local reports
 
 These local checks work without the optional runtime. They do not call a model.
