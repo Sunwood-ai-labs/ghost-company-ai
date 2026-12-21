@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **85 / 88**　`█████████▋ 96.6%`
+確認済み **85 / 95**　`████████▉· 89.5%`
 
-登録89件のうち対象外1件を除き、67件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録96件のうち対象外1件を除き、74件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 1 ・ 保留 2
+一部 1 ・ 進行中 4 ・ 計画 3 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -35,6 +35,7 @@
 | v0.5.1 | 2 / 2 | `██████████ 100%` |
 | v0.6.0 | 2 / 2 | `██████████ 100%` |
 | v0.7.0 | 1 / 1 | `██████████ 100%` |
+| v0.8.0 | 0 / 7 | `·········· 0%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -130,6 +131,13 @@
 | [#85](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/85) | FORGE85 | 開発 | v0.6.0 | 確認済み | 本人DMの案件ごとにGitHubまたはGiteaのIssueとPRを紐づけて元の版・現在の版と検査結果を確認する。再起動・別スレッド・意図しない上書きを検証する | [資料](../docs/repositories.ja.md) |
 | [#86](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/86) | FONT86 | 画面 | v0.6.0 | 確認済み | リンの返信・会社メニュー・共有資料の日本語とコマンド例の書体を揃え日英表示で実際の描画と選択を検証する | [資料](../tests/test_typography.py) |
 | [#87](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/87) | COVER87 | 画面 | v0.7.0 | 確認済み | チャンネルごとに見分けやすい8種類の絵または手元の画像を選択し保存と標準への復帰を行う。別の参加者・再読込・スマホ幅・同時編集で取り違えがないことを確認する | [資料](../tools/lab_channel_covers.py) |
+| [#88](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/88) | BOT88 | 開発 | v0.8.0 | 進行中 | 純正の実行環境を専用の保存先に導入し、個体の作成・選択・移送と復旧を確かめる。CLIとSDKが同じ個体を参照することを確認する | [資料](../docs/ghost-runtime.md) |
+| [#89](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/89) | BOT89 | 開発 | v0.8.0 | 計画 | 本人DMを個体と会話に結び、再起動後の続き、別の会話との分離、割り込みと停止を検査する | [資料](../docs/ghost-runtime.md) |
+| [#90](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/90) | BOT90 | 開発 | v0.8.0 | 進行中 | 記憶を保存して忘却し、繰り返し予定を変更・取消・復元する。実行時刻に達した予定と履歴を照合する | [資料](../docs/ghost-runtime.md) |
+| [#91](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/91) | BOT91 | 開発 | v0.8.0 | 進行中 | 行動木の分岐を再生し、修正案から作ったスキルを審査・試験して再利用する。問題のある変更を取り消せることも確かめる | [資料](../docs/ghost-runtime.md) |
+| [#92](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/92) | BOT92 | 開発 | v0.8.0 | 進行中 | 複数の個体で会話、反応、未読、資料の版とボードの競合を確かめる。Mattermostの非公開資料を勝手に渡さない | [資料](../docs/ghost-runtime.md) |
+| [#93](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/93) | BOT93 | 開発 | v0.8.0 | 計画 | モデルの選択、外部エージェントとの通信、予算、承認範囲、管理画面を検査する。状態照会でインストールや起動を行わない | [資料](../docs/ghost-runtime.md) |
+| [#94](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/94) | BOT94 | 開発 | v0.8.0 | 計画 | 隔離した会社で依頼を受け、複数担当の報告を元の数値と照合する。指摘の反映と手順の再利用まで記録する | [資料](../docs/ghost-runtime.md) |
 
 ## 比較元からたどる
 

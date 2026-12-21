@@ -1,5 +1,7 @@
 # 純正 Ghost Bot を手元で管理する
 
+[Ghost Bot と v0.7.0 の82項目を比較](comparison/ghost-v070.md) · [純正 Bot との連携と検証項目](ghost-runtime.md)
+
 Ghost Company の管理端末から、[The Harness v0.93.0 の agent](https://github.com/EvolvingLMMs-Lab/the-harness/tree/v0.93.0/packages/agent) を別プロセスで呼び出します。入口は `ghostco ghost` と同じ機能の `ghostco agent` です。引数なしならヘルプを表示します。Mattermost の DM、Office、モデルのツールにはこの入口を登録しません。
 
 ## 導入

@@ -10,6 +10,18 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
+## v0.8.0 で取り組む Ghost Bot との連携
+
+[82項目の比較](comparison/ghost-v070.md)で、v0.7.0 に相当する操作が4件、一部対応が27件、未実装が49件、対象外と未検証が各1件ありました。[7件の開発タスク](ghost-runtime.md)を [v0.8.0](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/21) に登録しました。
+
+- [#88 実行環境と個体の管理](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/88)
+- [#89 本人DMでの会話](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/89)
+- [#90 記憶・予定・行動履歴](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/90)
+- [#91 行動ルールとスキル](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/91)
+- [#92 共有スペースと連携](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/92)
+- [#93 モデルと権限、管理画面](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/93)
+- [#94 複数部署での業務検証](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/94)
+
 ## v0.7.0 のチャンネル別ヘッダー
 
 [ヘッダー画像の設定 #87](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/87) の[操作例と画面](guides/v0.7.0.md)を公開しました。営業は右上がりの矢印、開発はノート PC、品質保証は盾、運用はレンチと歯車が目印です。小さな見出しでも、色と形の両方で見分けられるようになりました。
