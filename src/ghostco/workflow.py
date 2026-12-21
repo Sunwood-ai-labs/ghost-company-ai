@@ -141,9 +141,10 @@ async def _develop(
                 instruction += (
                     "\n修正は1つのプログラムにまとめる。変更が入るとその版をQAに渡す。"
                     "\n指定した内容の新しいテキストファイルを1つ作るだけなら、"
-                    "from pathlib import Path と Path の write_text だけを使う。"
-                    "Path には依頼の相対ファイル名を、write_text には本文と encoding だけを渡す。"
-                    "write_text は末尾に改行を追加しない。指定の文字コードと改行を守る。"
+                    "code は次の形の Python 1行だけにする。\n"
+                    "from pathlib import Path; Path(相対ファイル名).write_text(本文, encoding=文字コード)\n"
+                    "先頭の import を省略しない。依頼の3つの値は引用符付きの文字列で指定する。"
+                    "write_text は末尾に改行を追加しない。本文と encoding だけを渡し、"
                     "余計な出力や検査を加えない。"
                 )
             proposal = await run.propose(instruction, messages)

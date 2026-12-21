@@ -156,6 +156,8 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("write_text", request)
             self.assertIn("末尾に改行を追加しない", request)
             self.assertIn("本文と encoding だけ", request)
+            self.assertIn("from pathlib import Path; Path(相対ファイル名)", request)
+            self.assertIn("先頭の import を省略しない", request)
             self.assertIn("余計な出力", request)
             self.assertNotIn("timeout.txt", request)
         self.assertNotIn("write_text", self.actor.instructions[-1])
