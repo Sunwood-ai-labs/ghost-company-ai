@@ -3,6 +3,14 @@
     pointer-events: none;
 }
 @media screen and (forced-colors: none) {
+    html:is([data-gc-palette=pastel], [data-gc-palette=mint], [data-gc-palette=violet], [data-gc-palette=apricot])
+    #SidebarContainer[data-gc-groups] .SidebarChannelGroup .SidebarChannelGroupHeader {
+        --gc-divider: color-mix(in srgb, var(--gc-channel-edge, #393a69) 35%, transparent);
+        background-image: linear-gradient(var(--gc-divider), var(--gc-divider));
+        background-position: center top;
+        background-size: calc(100% - 32px) 1px;
+        background-repeat: no-repeat;
+    }
     html:not([data-gc-palette=native]) #SidebarContainer .SidebarChannel:not(.unread)
     a.SidebarLink:not(.muted, .unread-title) > i.icon-globe:has(+ .gc-channel-icon[data-kind]) {
         display: none !important;

@@ -66,7 +66,8 @@ function ghostSidebar(store) {
         return svg;
     }
 
-    let sidebar, channels, team, frame, stopped = false;
+    let sidebar, channels, team, categoryOrder, categories, frame, stopped = false;
+    let grouped = false;
     const owned = new Map();
     let byName = new Map();
     const dirty = new Set();
@@ -105,6 +106,18 @@ function ghostSidebar(store) {
         const entities = store.getState().entities;
         const next = entities?.channels?.channels;
         const current = entities?.teams?.currentTeamId;
+        const byId = entities?.channelCategories?.byId;
+        const order = entities?.channelCategories?.orderByTeam?.[current];
+        if (categoryOrder !== order || categories !== byId || team !== current) {
+            categories = byId;
+            categoryOrder = order;
+            const active = Boolean(current && Array.isArray(order) && order.some(id =>
+                byId?.[id]?.team_id === current && byId[id].type === "custom"));
+            if (active !== grouped) {
+                grouped = active;
+                schedule();
+            }
+        }
         if (channels === next && team === current) return;
         channels = next;
         team = current;
@@ -140,11 +153,13 @@ function ghostSidebar(store) {
         const next = document.getElementById("SidebarContainer");
         if (next !== sidebar) {
             rows.disconnect();
+            sidebar?.removeAttribute("data-gc-groups");
             sidebar = next;
             if (sidebar) rows.observe(sidebar, {subtree: true, childList: true,
                 attributeOldValue: true, attributeFilter: ["class", "id", "href"]});
             scan = true;
         }
+        sidebar?.toggleAttribute("data-gc-groups", grouped);
         if (!sidebar || root.dataset.gcPalette === "native" || contrast.matches) {
             for (const link of owned.keys()) clear(link);
         } else {
@@ -173,6 +188,7 @@ function ghostSidebar(store) {
         unsubscribe();
         contrast.removeEventListener("change", refresh);
         mount.disconnect();
+        sidebar?.removeAttribute("data-gc-groups");
         palette.disconnect();
         rows.disconnect();
         if (frame != null) window.cancelAnimationFrame(frame);

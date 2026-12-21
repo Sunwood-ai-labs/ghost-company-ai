@@ -9,7 +9,13 @@ from pathlib import Path
 from playwright.async_api import async_playwright, expect
 
 from ghostco.drive import Drive
-from tools import lab_department_access, lab_department_plans, lab_departments_ui
+from tools import (
+    lab_channel_groups,
+    lab_channel_groups_ui,
+    lab_department_access,
+    lab_department_plans,
+    lab_departments_ui,
+)
 from tools.acceptance import require
 from tools.journey_ui import enter_site, walkthrough
 from tools.lab_department_access import registry
@@ -148,6 +154,7 @@ async def _common(mm, team, members):
             "休憩室に新しいコーヒーが届きました。試した感想はこちらへ。\nNew coffee in the break room. How do you like it?",
         ),
     )
+    common = []
     for slug, name, header, intro in notices:
         room = await mm.api(f"/teams/{team}/channels/name/{slug}")
         require(room["team_id"] == team and room["type"] == "O")
@@ -159,6 +166,8 @@ async def _common(mm, team, members):
             await _member(mm, cid, uid)
         require((await mm.api(f"/channels/{cid}"))["display_name"] == name)
         await _pin(mm, cid, intro)
+        common.append(cid)
+    return common
 
 
 async def company(mm, *, current=True):
@@ -172,7 +181,7 @@ async def company(mm, *, current=True):
     require((await mm.api(f"/teams/{team}"))["display_name"] == COMPANY)
     await mm.api(f"/channels/{original['channel_id']}/members/{mm.third}", method="DELETE")
     members = await _staff(mm, team)
-    await _common(mm, team, members)
+    common = await _common(mm, team, members)
     drive = Drive(mm.client, mm.site, mm.admin, mm.owner)
     rooms, roster = {}, []
     for key, (slug, title, header, staff) in DIRECTORY.items():
@@ -228,6 +237,7 @@ async def company(mm, *, current=True):
                 "社内の相談と実行済みの作業は区別してください。\n"
                 "Check the current project brief before making a recommendation. Proposals are not approvals.",
             )
+    await lab_channel_groups.organize(mm, team, common, rooms, members, DIRECTORY)
     if current:
         await revise(mm, rooms)
     return team, rooms, members, roster, speakers, tokens
@@ -261,6 +271,7 @@ async def dual_membership(mm, browser, rooms, staff, output):
         await page.goto(f"{mm.site}/labteam/channels/{ops['name']}", wait_until="domcontentloaded")
         await enter_site(page, page.locator("#global-header .gc-home"))
         await walkthrough(page, touch=False)
+        await lab_channel_groups_ui.exercise(page, rooms, output, member=True)
         composer = page.locator("#create_post #post_textbox")
         intro = page.locator("#channelIntro .action-button:has(.gc-intro-link):visible")
 
@@ -344,6 +355,7 @@ async def verify(mm, browser, output):
     async with _session(
         browser, mm, f"{mm.site}/labteam/channels/{sales['name']}", False, output, open_drive=False
     ) as page:
+        await lab_channel_groups_ui.exercise(page, rooms, output)
         await lab_departments_ui.exercise(mm, page, sales, dev, output)
         print(
             "PASS two-way switching, removal, retained membership and same-name files", flush=True
