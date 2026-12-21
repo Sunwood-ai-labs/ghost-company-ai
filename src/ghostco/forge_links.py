@@ -83,7 +83,8 @@ def _values(scope: Scope, link: Link) -> tuple:
     return _key(scope), link.alias, link.identity, link.issue, link.pr, link.head, link.repo_id
 
 
-_PATH = Path("data/forge-links.sqlite3")
+# Standalone databases directly under data/ are reserved for legacy receipt import.
+_PATH = Path("data/forge/links.sqlite3")
 
 
 def _database(home: Path):

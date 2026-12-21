@@ -6,11 +6,21 @@ from threading import Barrier
 
 import pytest
 
+from ghostco.config import legacy_ids
 from ghostco.forge_links import Link, bind, read, unbind
 from ghostco.ledger import Scope
 
 SCOPE = Scope("site", "owner", "channel", "root")
 LINK = Link("repo-1", "a" * 64, 1, 2, "b" * 40, 17)
+
+
+def test_receiver_can_start_with_case_links_but_still_detects_legacy_ledger(tmp_path):
+    bind(tmp_path, SCOPE, LINK)
+    assert legacy_ids(tmp_path, "http://127.0.0.1:18065", "owner") == set()
+    assert read(tmp_path, SCOPE) == LINK
+    (tmp_path / "data" / "old.db").touch()
+    with pytest.raises(ValueError, match="旧台帳"):
+        legacy_ids(tmp_path, "http://127.0.0.1:18065", "owner")
 
 
 @pytest.mark.parametrize(
@@ -85,7 +95,7 @@ def test_no_replacement_or_stale_delete(tmp_path, change):
 )
 def test_restart_and_unbind(tmp_path, link):
     bind(tmp_path, SCOPE, link)
-    assert (tmp_path / "data/forge-links.sqlite3").is_file()
+    assert (tmp_path / "data/forge/links.sqlite3").is_file()
     code = (
         "from pathlib import Path; from ghostco.forge_links import read, Link; "
         "from ghostco.ledger import Scope; "
