@@ -154,9 +154,36 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         for request in self.actor.instructions[:2]:
             self.assertIn("新しいテキストファイル", request)
             self.assertIn("write_text", request)
+            self.assertIn("末尾に改行を追加しない", request)
+            self.assertIn("本文と encoding だけ", request)
             self.assertIn("余計な出力", request)
             self.assertNotIn("timeout.txt", request)
         self.assertNotIn("write_text", self.actor.instructions[-1])
+
+    async def test_room_model_sees_work_details_but_approval_keeps_case_binding(self):
+        self.actor.case_id = "case-private"
+        self.actor.job_id = "job-private"
+        self.actor.proposals = iter([edit(30), Proposal("待機時間を変更")])
+        state, _ = await run_team(
+            self.actor, "待機時間を調整", self.roster, self.checks, submit_on_change=True
+        )
+        self.assertEqual(state, "DONE")
+        request = json.loads(self.actor.histories[0][0]["content"])
+        self.assertEqual(request["依頼"], "待機時間を調整")
+        self.assertEqual(
+            request["引き継ぎ"],
+            {
+                "from": "Research",
+                "to": "Dev",
+                "step": 1,
+                "summary": self.actor.summary,
+                "checks": list(json.loads(self.checks.read_bytes())),
+            },
+        )
+        for _, _, context, _ in self.actor.approvals:
+            self.assertIn("案件 case-private ジョブ job-private", context)
+            self.assertIn("引き継ぎ ", context)
+            self.assertIn("検査設定 ", context)
 
     async def test_room_cannot_request_a_second_write_on_the_way_to_qa(self):
         self.actor.proposals = iter([edit(30), edit(30)])
