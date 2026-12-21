@@ -116,3 +116,63 @@ def test_attributes_checked_before_lstat(tmp_path, monkeypatch):
         lambda path: 1024 if path == str(tmp_path) else 16,
     )
     assert capacity.main([str(tmp_path)]) == 2
+
+
+def test_save_new_private_report(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    private = tmp_path / "案内-private"
+    private.mkdir()
+    monkeypatch.setattr(
+        capacity.shutil, "disk_usage", lambda _: SimpleNamespace(total=100, free=12)
+    )
+    args = [str(private), ".", "--report", "点検-01.md", "--min-free-percent", "14", "--json"]
+    assert capacity.main(args) == 0
+    std = capsys.readouterr()
+    assert not std.err
+    result = json.loads(std.out)
+    assert result["warning_count"] == 1
+    path = tmp_path / "点検-01.md"
+    content = path.read_text(encoding="utf-8")
+    assert content.startswith("# 容量点検\n\n")
+    assert "UTC" in content and content.endswith(capacity._markdown(result) + "\n")
+    assert "14%" in content and "1, 2" in content and "警告 1 件" in content
+    assert str(tmp_path) not in content and "案内-private" not in content
+    if os.name != "nt":
+        assert stat.S_IMODE(path.stat().st_mode) & 0o077 == 0
+    path.write_bytes(b"original")
+    assert capacity.main(args) == 2
+    message = capsys.readouterr()
+    assert not message.out and "点検-01" not in message.err and "案内" not in message.err
+    assert path.read_bytes() == b"original"
+    assert set(tmp_path.iterdir()) == {private, path}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "",
+        "../wrong.md",
+        r"..\wrong.md",
+        "C:wrong.md",
+        "private.txt",
+        "private.md:stream",
+        ".hidden.md",
+        "private\n.md",
+        "NUL.md",
+        "com1.md",
+        "文" * 81 + ".md",
+    ],
+)
+def test_reject_invalid_report_name(tmp_path, monkeypatch, capsys, name):
+    monkeypatch.chdir(tmp_path)
+    assert capacity.main(["--report", name]) == 2
+    assert not list(tmp_path.iterdir())
+    error = capsys.readouterr()
+    assert not error.out and "private" not in error.err
+
+
+def test_no_report_if_measurement_fails(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    assert capacity.main([".", "missing", "--report", "inspection.md"]) == 2
+    assert not list(tmp_path.iterdir())
+    assert not capsys.readouterr().out

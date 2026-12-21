@@ -32,6 +32,19 @@ def test_inspect_before_install_creates_no_data(tmp_path):
     assert not home.exists()
 
 
+def test_terminal_adapter_is_specific_to_operator_chat(tmp_path):
+    from ghostco.native import command
+
+    args = command(tmp_path, "chat", "--help")
+    assert Path(args[-3]).name == "native_terminal.py"
+    assert args[-2:] == ["chat", "--help"]
+    assert not any(
+        value.endswith("native_terminal.py") for value in command(tmp_path, "ghost", "list")
+    )
+    explicit = command(tmp_path, "chat", script=Path(__file__))
+    assert explicit[-2:] == [str(Path(__file__).resolve()), "chat"]
+
+
 def test_command_targets_the_actual_interpreter(tmp_path):
     """Stopping a conversation must not leave a Windows venv child waiting on a pipe."""
     from ghostco.native import command

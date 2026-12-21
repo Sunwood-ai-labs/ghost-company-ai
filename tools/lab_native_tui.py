@@ -48,7 +48,7 @@ async def _drive():
     host = FixtureHost()
     output = Capture()
     results = {}
-    with create_pipe_input() as pipe, create_app_session(input=pipe, output=output):
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=output) as session:
         chat = Chat(host=host, input=pipe, output=output)
         # Run the actual key bindings without _begin's session startup and watchers.
         task = asyncio.create_task(chat.app.run_async(set_exception_handler=False))
@@ -97,6 +97,11 @@ async def _drive():
                     raise AssertionError("cancel changed identity or left input")
                 results[command] = {"screen": screen, "reads": host.reads.copy()}
         finally:
+            # Close an unfinished overlay first. Otherwise run_async waits for its
+            # terminal callback and a teardown timeout masks the original failure.
+            current = session.app
+            if current is not None and current is not chat.app and not current.is_done:
+                current.exit(result=None)
             chat.stop.set()
             if chat.app.is_running and not task.done():
                 chat.app.exit()
@@ -133,9 +138,13 @@ def child():
         raise ValueError("disposable home required")
     if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
         raise ValueError("isolated interpreter required")
+    import runpy
+
+    adapter = Path(__file__).resolve().parents[1] / "src" / "ghostco" / "native_terminal.py"
     # Windows asyncio creates its internal socketpair when initializing the loop.
     with asyncio.Runner() as runner:
         sys.addaudithook(_guard)
+        runpy.run_path(str(adapter))["install"]()
         return runner.run(_drive())
 
 

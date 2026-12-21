@@ -225,6 +225,8 @@ runpy.run_path(sys.argv[0],run_name='__main__')
 
 
 def command(root: Path, *words: str, script: Path | None = None) -> list[str]:
+    if script is None and words[:1] == ("chat",):
+        script = Path(__file__).with_name("native_terminal.py")
     # Windows venv launchers spawn another Python. The receiver must be able to
     # reap the interpreter itself on cancellation, and -S needs no venv packages.
     executable = getattr(sys, "_base_executable", None) if os.name == "nt" else None
@@ -245,7 +247,7 @@ def command(root: Path, *words: str, script: Path | None = None) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    # These read-only reports neither load the upstream runtime nor select an identity.
+    # These reports neither load the upstream runtime nor select an identity.
     # Let their own parsers handle paths and evidence without echoing them on errors.
     if argv[:1] == ["capacity"]:
         from . import native_capacity

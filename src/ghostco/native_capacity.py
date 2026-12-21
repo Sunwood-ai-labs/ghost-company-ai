@@ -7,6 +7,8 @@ import re
 import shutil
 import stat
 import sys
+import tempfile
+from datetime import UTC, datetime
 from pathlib import Path, PureWindowsPath
 
 
@@ -128,20 +130,43 @@ def _markdown(data: dict) -> str:
     return "\n".join(lines)
 
 
+def _write_report(name: str, data: dict) -> None:
+    if not re.fullmatch(r"[\w-]{1,80}\.md", name) or PureWindowsPath(name).is_reserved():
+        raise ValueError
+    folder, _ = _volume(".")
+    destination = folder / name
+    timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+    content = f"# 容量点検\n\n確認日時　{timestamp}\n\n{_markdown(data)}\n"
+    # Publish only complete reports, with exclusive creation even across concurrent calls.
+    with tempfile.TemporaryDirectory(dir=folder) as stage:
+        with tempfile.NamedTemporaryFile(dir=stage, delete=False) as file:
+            file.write(content.encode("utf-8"))
+        if os.name == "nt":
+            Path(file.name).rename(destination)
+        else:
+            os.link(file.name, destination)
+
+
 def main(argv: list[str]) -> int:
     parser = _Parser(prog="ghostco native capacity", allow_abbrev=False)
     parser.add_argument("paths", nargs="*", metavar="PATH")
     parser.add_argument("--min-free-percent", type=int, default=15)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--report", metavar="NAME.md", help="現在のフォルダに新しい点検表を保存")
     try:
         args = parser.parse_intermixed_args(argv)
         if len(args.paths) > 16 or not 1 <= args.min_free_percent <= 99:
             raise ValueError
         data = _report(args.paths or ["."], args.min_free_percent)
+        if args.report is not None:
+            _write_report(args.report, data)
     except SystemExit as exc:
         return int(exc.code)
     except (OSError, ValueError, OverflowError):
-        print("引数またはローカルパスを確認してください。", file=sys.stderr)
+        print(
+            "引数と保存先を確認してください。点検表には新しい名前を指定してください。",
+            file=sys.stderr,
+        )
         return 2
     print(json.dumps(data) if args.json else _markdown(data))
     return 0
