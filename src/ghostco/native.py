@@ -7,6 +7,7 @@ import asyncio
 import hashlib
 import io
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -249,6 +250,13 @@ def main(argv: list[str]) -> int:
         allow_abbrev=False,
         description="運用PC専用。純正 Ghost Bot での作業には運用者のOS権限が使われます。",
     )
+    parser.add_argument(
+        "--profile",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="運用者用の保存先を分けます（例 sales）。同じ個体は別セッションの経験も参照します。",
+    )
     commands = parser.add_subparsers(dest="action", required=True)
     setup = commands.add_parser(
         "install", help="指定版を取得して検証し、専用の保存先に導入", allow_abbrev=False
@@ -283,6 +291,15 @@ def main(argv: list[str]) -> int:
     python.add_argument("file", type=Path)
     python.add_argument("args", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
+    if args.profile and (
+        len(args.profile) != 1
+        or args.action in {"install", "check"}
+        or not re.fullmatch(r"[a-z][a-z0-9-]{0,31}", args.profile[0])
+    ):
+        parser.error(
+            "--profile は install・check 以外で1回だけ指定できます。英小文字で始まる英小文字・数字・ハイフンの32文字以内です。"
+        )
+    profile = f"operator-{args.profile[0]}" if args.profile else "operator"
     try:
         home = home_dir(create=args.action == "install")
         if args.action == "install":
@@ -291,7 +308,7 @@ def main(argv: list[str]) -> int:
         if args.action in ("install", "check"):
             print(INFO)
             return 0
-        folder = _path(home / "native" / "operator")
+        folder = _path(home / "native" / profile)
         if (
             args.action == "console"
             and args.mode != "serve"
