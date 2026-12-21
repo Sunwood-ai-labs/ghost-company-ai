@@ -11,6 +11,33 @@ from ghostco.model import Model, ModelConfig, ModelError, NextStep, Proposal
 
 
 class ModelTests(unittest.IsolatedAsyncioTestCase):
+    async def test_team_handoff_does_not_reclassify_the_developer_prompt(self):
+        from ghostco.workflow import _DEV
+
+        systems = []
+
+        def answer(request):
+            systems.append(json.loads(request.content)["messages"][0]["content"])
+            payload = json.dumps({"summary": "確認します。", "code": None})
+            return httpx.Response(200, json={"choices": [{"message": {"content": payload}}]})
+
+        model = Model(
+            ModelConfig("http://localhost/v1", "local"), transport=httpx.MockTransport(answer)
+        )
+        for note in ("必要な値は30。", "ファイルを修正してテストする。"):
+            handoff = json.dumps(
+                {"依頼": "期限を延ばす", "引き継ぎ": {"要点": note}}, ensure_ascii=False
+            )
+            await model.propose(
+                _DEV + "\n実行環境は Python 3.12 標準ライブラリのみ。",
+                [{"role": "user", "content": handoff}],
+            )
+
+        self.assertEqual(systems[0], systems[1])
+        self.assertIn(_DEV, systems[0])
+        self.assertIn("実行可能な Python", systems[0])
+        self.assertIn("外部通信、公開", systems[0])
+
     def test_invalid(self):
         for url in ["https://a:b@test", "http://not-local", "https://example.org/?token=x"]:
             with self.assertRaises(ValueError):

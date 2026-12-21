@@ -182,6 +182,7 @@ def _outline(content: str) -> Proposal:
     return Proposal(summary)
 
 
+SOLO_TASK = "開発担当。具体的な操作には必ず code を提案する。"
 WORK_REQUEST = re.compile(
     r"実行|操作|ファイル|書き込|保存|テスト|変更|修正|読み込|検索|スクリプト|プログラム|\b(?:file|run|test|python|execute|write to|save)\b",
     re.IGNORECASE,
@@ -300,9 +301,14 @@ JSON 以外は出力しない。"""
                 + instructions
             )
         else:
-            # Prompt style is an internal detail. Other agents still receive the original request.
-            prompt = messages[-1].get("content", "") if messages else ""
-            preamble = _PROGRAM_INSTRUCTIONS if WORK_REQUEST.search(prompt) else INSTRUCTIONS
+            # Only classify the solo task. Team handoffs can quote file or test instructions.
+            preamble = INSTRUCTIONS
+            if (
+                messages
+                and instructions.partition("\n")[0] == SOLO_TASK
+                and WORK_REQUEST.search(messages[-1].get("content", ""))
+            ):
+                preamble = _PROGRAM_INSTRUCTIONS
             instructions = f"{preamble}\n{instructions}"
             properties["code"] = {"type": ["string", "null"]}
         if changes:

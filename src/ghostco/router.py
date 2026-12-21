@@ -22,7 +22,16 @@ from .harnesses import ROLES, Registry
 from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
-from .model import WORK_REQUEST, Model, ModelError, NextStep, Proposal, ProviderError, exact_source
+from .model import (
+    SOLO_TASK,
+    WORK_REQUEST,
+    Model,
+    ModelError,
+    NextStep,
+    Proposal,
+    ProviderError,
+    exact_source,
+)
 from .names import DEFAULT_NAMES, Names
 from .office import LABEL, Office, command, help_text, targeted
 from .records import save_approval, save_document
@@ -553,7 +562,7 @@ class Run:
         failed = False
         after_success = False
         for turn in range(24):
-            instructions = "開発担当。具体的な操作には必ず code を提案する。"
+            instructions = SOLO_TASK
             if verbatim and turn:
                 instructions = "原文指定の処理は終了した。実行記録から本人の求めた報告だけを返す。code は null。"
             if verbatim and not turn:
