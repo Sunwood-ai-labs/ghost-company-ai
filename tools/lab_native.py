@@ -14,6 +14,7 @@ CASES = (
     "memory",
     "learning",
     "commons",
+    "routing",
     "board",
     "transfer",
     "rights",

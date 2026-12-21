@@ -60,6 +60,31 @@ def _catalog(onboarding, models):
     return local
 
 
+def _calendar_assets(handler, app):
+    """Cancel an obsolete search when the operator already opened a result."""
+    # The first calendar response can draw results before the input timer fires.
+    # When a hit is opened, its handler clears query. A late search() then runs
+    # draw() with an empty query and dismisses the entry the user just opened.
+    path = app / "js" / "calendar.js"
+    script = path.read_bytes()
+    old = b"asking = setTimeout(search, 200)"
+    if script.count(old) != 1:
+        raise ValueError("unexpected calendar asset")
+    script = script.replace(
+        old,
+        b"const pending = query; asking = setTimeout(() => { "
+        b"if (find.isConnected && pending === query) search() }, 200)",
+    )
+    original = handler._file
+
+    def serve(request, file, content_type):
+        if file == path:
+            return request._send_bytes(script, content_type)
+        return original(request, file, content_type)
+
+    return serve
+
+
 def _skill_diff(learning, name):
     """Compare two UTF-8 sources in the operator process without changing stored revisions."""
     import difflib
@@ -153,11 +178,12 @@ def main(action, idle=7200):
             )
         return 0
     if action == "serve":
+        from harness.host import http
         from harness_agent.memory.learning import Learning
         from harness_agent.runtime.life import Service
 
+        http.Handler._file = _calendar_assets(http.Handler, http.statics()["app"])
         Learning.diff = _skill_diff
-
         Service.keep_alive = _has_work
         onboarding.offered = _catalog(onboarding, model_list)
         return _serve(serve, running, idle)

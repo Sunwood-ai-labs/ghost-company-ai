@@ -65,8 +65,13 @@ async def screen(origin, key, output):
             page = await context.new_page()
             page.set_default_timeout(5500)
 
+            release_listing = asyncio.Event()
+            release_listing.set()
+
             async def route_local(route):
                 if permitted(route.request, origin, expected):
+                    if route.request.url.split("?")[0] == origin + CAL:
+                        await asyncio.wait_for(release_listing.wait(), 4)
                     await route.continue_()
                 else:
                     await route.abort()
@@ -125,16 +130,33 @@ async def screen(origin, key, output):
                     response.request.method == "GET" and response.url.split("?")[0] == origin + CAL
                 )
 
-            async def calendar():
+            async def calendar(early_search=None):
                 await (
                     page.locator("button.pg-me:visible")
                     .get_by_text("Linden", exact=True)
                     .first.wait_for()
                 )
-                async with page.expect_response(calendar_read) as listing:
-                    await page.locator("button.pg-new.cal").click()
+                if early_search:
+                    # A fast user can type before the initial listing returns. Keep
+                    # the real 200ms debounce pending while the first results open.
+                    now = datetime.now(UTC)
+                    await page.clock.install(time=now)
+                    await page.clock.pause_at(now + timedelta(seconds=1))
+                    release_listing.clear()
+                try:
+                    async with page.expect_response(calendar_read) as listing:
+                        await page.locator("button.pg-new.cal").click()
+                        if early_search:
+                            await page.locator(".pc-find").fill(early_search)
+                            release_listing.set()
+                finally:
+                    release_listing.set()
                 require((await listing.value).ok, "calendar load")
                 await page.locator(".pc-create").wait_for()
+                if not early_search:
+                    await page.locator(
+                        ".pc-body :is(.pc-grid, .pc-month, .pc-year, .pc-sched)"
+                    ).first.wait_for()
 
             async def write(button, action, **fields):
                 expected.update(action=action, **fields)
@@ -155,8 +177,11 @@ async def screen(origin, key, output):
                 ) as ready:
                     await page.reload(wait_until="domcontentloaded")
                 require((await ready.value).ok, "app reload")
-                await calendar()
-                await page.locator(".pc-find").fill(title)
+                if title == TITLE:
+                    await calendar(early_search=title)
+                else:
+                    await calendar()
+                    await page.locator(".pc-find").fill(title)
 
             async def reopen(title, stage, description):
                 await search(title)
@@ -176,7 +201,12 @@ async def screen(origin, key, output):
                     ),
                     "day view must contain the requested revision",
                 )
-                await page.locator(".pc-pop [data-edit]").wait_for()
+                edit = page.locator(".pc-pop [data-edit]")
+                await edit.wait_for()
+                if title == TITLE:
+                    await page.clock.fast_forward(250)
+                    await page.clock.resume()
+                    require(await edit.is_visible(), "pending search dismissed the opened entry")
 
             await calendar()
             await page.locator(".pc-create").click()
