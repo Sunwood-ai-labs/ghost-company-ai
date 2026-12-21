@@ -501,6 +501,8 @@ if __name__ == "__main__":
         asyncio.run(main())
     except Exception as exc:  # noqa: BLE001 - redact lab messages and tokens
         lines = [
-            f.lineno for f in traceback.extract_tb(exc.__traceback__) if f.filename == __file__
+            f"{Path(f.filename).stem}@{f.lineno}"
+            for f in traceback.extract_tb(exc.__traceback__)
+            if Path(f.filename).parent == Path(__file__).parent
         ]
         raise SystemExit(f"FAIL speakers {type(exc).__name__} at {lines}") from None

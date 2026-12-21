@@ -11,11 +11,12 @@ from unittest.mock import AsyncMock, Mock
 import httpx
 from test_records import BOT, CHANNEL, CODE, Store
 
+from ghostco import harnesses
 from ghostco.config import Settings
 from ghostco.host import Host
 from ghostco.ledger import Ledger, Scope
 from ghostco.mattermost import Mattermost, Post
-from ghostco.model import Model, ModelConfig, Proposal
+from ghostco.model import Model, ModelConfig, Proposal, ProviderError
 from ghostco.router import Router
 
 ROOT = "r" * 26
@@ -30,6 +31,9 @@ class Boundary(Mattermost):
         self.valid = True
         self.prompts = asyncio.Queue()
         self.sent = []
+
+    async def check_owner(self):
+        return "ja"
 
     async def _login(self):
         self._bot = BOT
@@ -99,6 +103,11 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.dm.sent), 1)
         channel, root, summary, props = self.dm.sent[0]
         self.assertEqual((channel, root, props["ghostco_kind"]), (CHANNEL, ROOT, "result"))
+        self.assertEqual(props["ghostco_brief"], "warning")
+        self.assertIn("リン", summary)
+        self.assertIn("時間を置", summary)
+        self.assertIn("`!models`", summary)
+        self.assertIn("Provider limit", props["ghostco_alt"])
         [file] = json.loads(props["ghostco_drive"])
         for text in (summary, self.dm.store.data[file["id"]].decode()):
             self.assertIn("利用制限", text)
@@ -106,11 +115,139 @@ class FileTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("127.0.0.1", text)
         self.assertFalse(self.result.exists())
 
+    async def test_parallel_provider_failure_names_the_failing_employee(self):
+        # The first task fails after the other two have entered their model calls.
+        self.model.config = ModelConfig("http://localhost:11434/v1", "demo")
+        all_started = asyncio.Event()
+        seen = []
+
+        async def respond(instructions, *args, **kwargs):
+            role = instructions.split("。")[0].split()[-1]
+            seen.append(role)
+            if len(seen) == 3:
+                all_started.set()
+            await all_started.wait()
+            if role == "research":
+                raise ProviderError("authentication")
+            return Proposal("確認します")
+
+        self.model.propose.side_effect = respond
+        await self.router.handle(Post(ROOT, CHANNEL, ROOT, "!consult 調べるポイント"))
+        await asyncio.wait_for(self.router.active.task, 5)
+        self.assertCountEqual(seen, ["research", "dev", "qa"])
+        [(_, _, body, props)] = self.dm.sent
+        self.assertIn("シオリ (research)", body)
+        self.assertIn("Shiori (research)", props["ghostco_alt"])
+        self.assertNotIn("No other model received", props["ghostco_alt"])
+        self.assertEqual(self.ledger.latest(self.scope).state, "FAILED")
+
+    def install_directory(self):
+        home = self.router.settings.home
+        targets = {f"connection_{n}": "setup" for n in range(20)}
+        harnesses.install(
+            home,
+            {
+                "version": 1,
+                "instances": targets,
+                "default": "connection_0",
+                "roles": {"dev": "connection_1"},
+            },
+        )
+        model = Model(ModelConfig("http://localhost:11434/v1", "qwen2.5:3b"))
+        self.router.harnesses = harnesses.Registry.load(home, model)
+
+    async def test_unavailable_private_storage_keeps_assignments_and_no_phantom_button(self):
+        self.install_directory()
+        self.dm.store.conflict = 1
+        await self.router.handle(Post(ROOT, CHANNEL, ROOT, "!models"))
+        [(_, _, body, props)] = self.dm.sent
+        self.assertIn("保存できません", body)
+        self.assertNotIn("下の本人用資料", body)
+        self.assertNotIn("ghostco_drive", props)
+        self.assertIn("could not be saved", props["ghostco_alt"])
+        for name in ("リン", "シオリ", "タクミ", "ミオ", "`connection_1`"):
+            self.assertIn(name, body)
+        self.model.propose.assert_not_awaited()
+
+    async def test_owner_gets_short_directory_and_all_ids_in_a_private_file(self):
+        self.install_directory()
+        await self.router.handle(Post(ROOT, CHANNEL, ROOT, "!models"))
+        [(_, _, body, props)] = self.dm.sent
+        self.assertEqual(props["ghostco_reader"], OWNER)
+        self.assertEqual(props["ghostco_brief"], "directory")
+        self.assertEqual(props["ghostco_kind"], "details")
+        self.assertLessEqual(len(body), 600)
+        for name in ("リン", "シオリ", "タクミ", "ミオ", "`connection_1`"):
+            self.assertIn(name, body)
+        [file] = json.loads(props["ghostco_drive"])
+        detail = self.dm.store.data[file["id"]].decode()
+        self.assertIn("connection_19", detail)
+        self.assertIn("qwen2.5:3b", detail)
+        self.model.propose.assert_not_awaited()
+
+    async def test_pages_and_decision_have_same_case_and_patch_hint(self):
+        patch = "P" + "d4" * 31 + "0"
+        for page in (1, 2):
+            text = f"変更と検査　{page}/2　QA 合格・未反映\n│ abc\n"
+            self.assertTrue(
+                await self.router.reply(self.scope, text, kind="review", revision=patch)
+            )
+            caption = self.dm.sent[-1][2]
+            self.assertIn("全ページ", caption)
+            self.assertIn(patch[:9], caption)
+            self.assertNotIn(patch, caption)
+            self.assertIn("!review 2" if page == 1 else "変更できません", caption)
+            case = re.search(r"案件 G-[0-9A-F]{4}-[0-9A-F]{4}", caption)[0]
+        text = f"再修正を記録しました。元の作業先には未反映です。\n提出版 {patch}\n変更点を添えて、新しい依頼を送ってください。"
+        self.assertTrue(await self.router.reply(self.scope, text, kind="decision", revision=patch))
+        caption = self.dm.sent[-1][2]
+        for hint in (case, "新しい依頼", patch[:9], "未反映"):
+            self.assertIn(hint, caption)
+        self.assertNotIn(patch, caption)
+        self.assertFalse(
+            await self.router.reply(self.scope, text, kind="decision", revision="!approve abcdef12")
+        )
+        self.assertEqual(len(self.dm.sent), 3)
+        self.model.propose.assert_not_awaited()
+
+    async def test_help_leads_to_a_task_and_never_offers_a_vote(self):
+        await self.router.handle(Post(ROOT, CHANNEL, ROOT, "!help"))
+        [(_, _, body, props)] = self.dm.sent
+        self.assertEqual(props["ghostco_brief"], "help")
+        self.assertIn("**新しい依頼**", body)
+        for value in (body, props["ghostco_alt"]):
+            for cmd in (
+                "!status",
+                "!stop",
+                "!members",
+                "!models",
+                "!review",
+                "!desk",
+                "!profile",
+                "!check",
+                "!ask",
+            ):
+                self.assertIn("`" + cmd, value)
+            self.assertNotIn("!approve", value)
+        self.assertIsNone(self.ledger.latest(self.scope))
+
+    async def test_ordinary_brief_stays_inline_with_no_job(self):
+        await self.router.handle(Post(ROOT, CHANNEL, ROOT, "!desk"))
+        [(_, _, body, props)] = self.dm.sent
+        self.assertTrue(body.startswith("**本人用メニュー**"))
+        self.assertEqual(props["ghostco_brief"], "menu")
+        self.assertIn("**Owner tools**", props["ghostco_alt"])
+        self.assertFalse(self.dm.store.rows)
+        self.assertIsNone(self.ledger.latest(self.scope))
+
     async def test_original_is_private_and_report_is_separate(self):
         await self.start()
         token = await asyncio.wait_for(self.dm.prompts.get(), 3)
         self.assertFalse(self.result.exists())
         _, _, text, props = self.dm.sent[-1]
+        self.assertRegex(text, r"案件 G-[0-9A-F]{4}-[0-9A-F]{4}")
+        self.assertIn("固定作業先", text)
+        self.assertIn("今回の実行だけ", text)
         self.assertNotIn("Path(", text)
         self.assertNotIn("J-", text)
         self.assertNotIn("Python 全文", text)

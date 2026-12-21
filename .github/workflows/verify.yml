@@ -33,12 +33,26 @@ jobs:
       - run: python -m pip install '.[test,browser]'
       - if: contains(fromJSON('["inference","natural","crew","office","speakers","scenarios","drive","dialogue","meeting","journeys","journeys-ui"]'), matrix.suite)
         name: Check Chrome and load Japanese fonts before using the Web App
+        env:
+          LAB_SUITE: ${{ matrix.suite }}
         run: |
           google-chrome --version
+          packages=()
           if ! test -n "$(fc-list :lang=ja)"; then
-            sudo -n apt-get -qq update
-            sudo -n apt-get -q install -y fonts-noto-cjk
+            packages+=(fonts-noto-cjk)
           fi
+          if [[ "$LAB_SUITE" == inference ]] && ! command -v rg >/dev/null; then
+            packages+=(ripgrep)
+          fi
+          if (( ${#packages[@]} )); then
+            # Both packages come from Ubuntu. Leave the runner's other sources alone.
+            sources=/etc/apt/sources.list.d/ubuntu.sources
+            test -s "$sources"
+            apt_options=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=-)
+            sudo -n apt-get "${apt_options[@]}" -qq update
+            sudo -n apt-get "${apt_options[@]}" -q install -y "${packages[@]}"
+          fi
+          test -n "$(fc-list :lang=ja)"
           fc-match :lang=ja
       - if: matrix.suite == 'runtime'
         run: |
@@ -140,10 +154,6 @@ jobs:
       - if: matrix.suite == 'inference'
         name: Verify the pinned OpenCode client and its local request
         run: |
-          if ! command -v rg >/dev/null; then
-            sudo -n apt-get -qq update
-            sudo -n apt-get -q install -y ripgrep
-          fi
           rg --version
           archive="$RUNNER_TEMP/opencode-linux-x64-1.2.27.tgz"
           bin="$RUNNER_TEMP/ghostco-opencode"
@@ -181,6 +191,7 @@ jobs:
           if [ "$SUITE" = "crew" ]; then
             python -B -m tools.lab_crew
           elif [ "$SUITE" = "speakers" ]; then
+            python -m playwright install chromium --no-shell
             python -B -m tools.lab_speakers
           else
             python -B -m tools.lab_office

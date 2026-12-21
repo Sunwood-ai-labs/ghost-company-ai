@@ -8,15 +8,16 @@ import json
 import re
 from collections import OrderedDict
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import decisions, delegation, desk, meeting, usage
+from . import briefs, decisions, delegation, desk, meeting, usage
 from .browser import Browser, BrowserError, Selection
 from .config import Settings
 from .drive import DriveError
-from .harnesses import Registry
+from .harnesses import ROLES, Registry
 from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
@@ -27,12 +28,6 @@ from .records import save_approval, save_document
 from .speakers import Speakers
 from .team import Roster, RosterError, progress
 
-HELP = """新規 DM に依頼を書き、返信で追記できます。
-!approve 番号 / !reject 番号　原文と実行条件を確認して1回だけ許可 / 拒否
-!status　直近の状態を確認　!stop　作業を停止
-!desk　本人用メニューと連携設定 / Owner tools\n!review　本人用の資料で差分を確認して採否を記録
-!profile work|personal|public　新規DMで閲覧専用に設定
-!check　登録先を照合　!ask 質問　許可済みの本文を要約"""
 _NAMES_ONLY = re.compile(
     r"(?:ファイル(?:の)?(?:名(?:前)?|パス)|相対パス)\s*(?:だけ|のみ)|\b(?:only|just) (?:the )?(?:file ?names?|paths?)\b",
     re.IGNORECASE,
@@ -52,6 +47,29 @@ _WORK = re.compile(
     r"実行|操作|ファイル|書き込|保存|テスト|変更|修正|読み込|検索|スクリプト|プログラム|\b(?:file|run|test|python|execute|write to|save)\b",
     re.IGNORECASE,
 )
+# Do not offer a program to someone asking for a list of suggestions.
+_POINTS = re.compile(
+    r"箇条書き|(?:[二三四五六七八九十]|(?<![0-9０-９])[2-9２-９])(?:つ|点|項目|個)(?:だけ|ずつ|に|を|挙げ|教え|[。、？?]|$)|"
+    r"\b(?:bullet(?:ed)? (?:list|points)|list (?:the |a few |some )?(?:ideas|tasks|priorities|steps)|"
+    r"(?:two|three|four|five|[2-9]) (?:tasks?|points?|suggestions?|steps?|ideas?|options?))\b",
+    re.IGNORECASE,
+)
+_OTHER_FORMAT = re.compile(
+    r"一文で|表で|表に|図で|原文|そのまま|箇条書き(?:は不要|にしない|なし|を使わず)|"
+    r"\b(?:sentence|table|diagram|verbatim|no bullets|without bullets)\b",
+    re.IGNORECASE,
+)
+
+
+def _wants_list(text):
+    return (
+        _POINTS.search(text)
+        and not _ONE_WORD.search(text)
+        and not _WORK.search(text)
+        and not _OTHER_FORMAT.search(text)
+    )
+
+
 _VOTE = re.compile(r"!(approve|reject) ([0-9a-fA-F]{8})")
 
 
@@ -74,6 +92,7 @@ def _reply_instructions(question: str) -> str:
         )
     return (
         "最新の質問に直接答える。実行や外部検索は行わない。"
+        "複数の要点には改行とMarkdownの箇条書き、重要な箇所には太字を使える。"
         "前の回答をそのまま繰り返さない。「日付だけ」なら月と日だけ、"
         "「会場名だけ」なら名前だけにし、文や補足や句点を加えない。"
     )
@@ -148,21 +167,29 @@ _DOCUMENT = re.compile(
 )
 
 
-def _file_note(kind, text):
+def _file_note(kind, text, scope, revision):
     first = text.partition("\n")[0]
+    if kind in {"review", "decision"}:
+        if not re.fullmatch(r"P[0-9a-f]{63}", revision):
+            raise DriveError("提出版を確認できません。")
+        # A visual hint only. Decisions still use the full sealed reference or a bound ticket.
+        context = f"案件 {_ticket(scope)}　提出版 {revision[:9]}…"
     if kind == "review":
         match = re.match(r"変更と検査　([0-9]+)/([0-9]+)", first)
         if not match:
             raise DriveError("提出版を確認できません。")
         page, total = map(int, match.groups())
         action = (
-            f"次のページは !review {page + 1}"
+            f"次のページは !review {page + 1}。判断方法は最終ページにあります。"
             if page < total
-            else "資料の末尾で採否の記録方法を確認できます。"
+            else "判断は資料の末尾で確認できます。確定後は変更できません。"
         )
-        return f"変更と検査-{page}.txt", f"{first}\n{action}"
+        return (
+            f"変更と検査-{page}.txt",
+            f"{first}\n{context}\n全ページの差分と検査範囲を確認してください。\n{action}",
+        )
     if kind == "decision":
-        return "採否の記録.txt", first
+        return "採否の記録.txt", f"{first}\n{context}\n{text.rsplit(chr(10), 1)[-1]}"
     if kind == "usage":
         return "利用量と費用.txt", "担当ごとの利用量と費用をまとめました。"
     if kind == "status":
@@ -270,12 +297,22 @@ class Run:
             )
             else None
         )
+        failed_role = failure.role if failure and failure.role in ROLES else self.role
         ok = await self.router.reply(
             self.scope,
             text,
             approval=kind == "approval",
             report=answer,
-            failure=failure,
+            failure=(
+                briefs.fault(
+                    failure,
+                    self.router.names.name(ROLES[failed_role]),
+                    failed_role,
+                    self.routes.alias(failed_role) if self.routes else "",
+                )
+                if failure is not None
+                else None
+            ),
             kind=kind,
             files=files,
             job_id=self.job_id,
@@ -313,17 +350,24 @@ class Run:
             return self.routes.client(role or self.role)
         return self.router.model
 
+    @contextmanager
     def _meter(self, role=None, name=None):
+        role = role or self.role
         if self.routes:
-            name = self.routes.label(role or self.role)
+            name = self.routes.label(role)
         model = name or getattr(getattr(self.router.model, "config", None), "model", None)
-        return usage.record(
+        with usage.record(
             self.router.ledger,
             self.job_id,
-            role or self.role,
+            role,
             model if isinstance(model, str) else "unknown",
             home=self.home,
-        )
+        ):
+            try:
+                yield
+            except ProviderError as error:
+                # Parallel consultations share the Run, never a last-caller field.
+                raise ProviderError(error.reason, role=role) from None
 
     async def propose(self, instructions, messages, **options):
         self.time_left()
@@ -437,9 +481,17 @@ class Run:
                     else ("修正案を作成" if self.assignment == "team" else "作業先で実行")
                 )
                 version = proof.revisions[0].version
+                destination = (
+                    "提出版のコピーを読み取るだけです。"
+                    if readonly
+                    else "変更できるのは作業コピーだけです。元の作業先は変わりません。"
+                    if self.assignment == "team"
+                    else "固定作業先のファイルを変更できます。"
+                )
                 body = (
                     f"承認待ち　{role} · {self.router.names.name(role)}　{action}（第{version}版）\n"
-                    f"{'読み取り専用' if readonly else '変更可能'}。原文と実行条件を開いてから、この返信欄で判断してください。"
+                    f"案件 {_ticket(self.scope)}　{destination}\n"
+                    "原文と実行条件の両方を開いてください。今回の実行だけを許可するか拒否するか、下の1行を選んで返信します。"
                 )
             else:
                 # The terminal demo has no server. It is the only local execution surface.
@@ -527,6 +579,10 @@ class Run:
                     raise Halt("FAILED", "ファイル名の回答にプログラムを含めることはできません。")
             elif not turn and conversation.changes:
                 proposal = await self.propose(instructions, messages, changes=conversation.changes)
+            elif not turn and _wants_list(text):
+                proposal = await self.propose("", messages, report=True, outline=True)
+                if proposal.code is not None:
+                    raise Halt("FAILED", "一覧の回答にプログラムを含めることはできません。")
             elif not turn and _SHORT_ANSWER.search(text) and not _WORK.search(text):
                 proposal = await self.propose(
                     _reply_instructions(text),
@@ -682,7 +738,9 @@ class Run:
             await self.guard_room()
             roster.employee(role)
             answer = task.result()
-            await router.speakers.respond(role, scope.channel, scope.root, answer)
+            await router.speakers.respond(
+                role, scope.channel, scope.root, answer, discussion=not meeting.value_only(question)
+            )
             router.meetings.append(scope, role, question, answer, target=targets[role])
 
     async def drive(self, conversation: Conversation, text: str):
@@ -860,33 +918,39 @@ class Router:
     async def reply(
         self,
         scope: Scope,
-        text: str,
+        text: str | briefs.Brief,
         *,
         approval: bool = False,
         report: str | None = None,
-        failure: ProviderError | None = None,
+        failure: briefs.Brief | None = None,
         kind="",
         files=(),
         job_id="",
+        revision="",
     ) -> bool:
         try:
             target, origin = self._private(scope)
+            brief = text if isinstance(text, briefs.Brief) else None
+            if brief and (approval or report is not None or kind or files):
+                return False
             if not isinstance(self.transport, Mattermost):
+                if brief:
+                    text = brief.document or brief.ja
                 options = {"origin": origin} if origin else {}
                 await self.transport.send(*target, text, approval=approval, **options)
                 return True
-            if approval:
+            if brief:
+                if not brief.document:
+                    await self.transport.send(*target, brief, origin=origin)
+                    return True
+                kind, text = "details", brief.document
+            elif approval:
                 if not files or kind != "approval":
                     return False
             elif report and len(report) <= 600 and not _DOCUMENT.search(report):
                 # A normal question has neither an execution report nor a progress post.
                 await self.transport.send(*target, text, report=report)
                 return True
-            elif kind == "models" and len(text) <= 600 and not _DOCUMENT.search(text):
-                await self.transport.send(*target, text, origin=origin, kind=kind)
-                return True
-            elif kind == "models":
-                kind = "details"
             elif kind == "received":
                 text = (
                     f"案件 {_ticket(scope)} を受け付けました。進み具合は !status で確認できます。"
@@ -906,9 +970,11 @@ class Router:
                 job = self.ledger.latest(scope)
                 if not job_id:
                     job_id = job.job_id if job else scope.root
-                filename, caption = _file_note(kind, text)
-                if kind == "result" and failure is not None:
-                    caption = failure.notice
+                filename, caption = _file_note(kind, text, scope, revision)
+                if brief:
+                    caption = brief
+                elif kind == "result" and failure is not None:
+                    caption = failure
                 try:
                     channel, drive = await self.library(scope)
                     item = await save_document(
@@ -919,7 +985,10 @@ class Router:
                 except (OSError, ValueError, RuntimeError):
                     await self.transport.send(
                         *target,
-                        "資料を保存できませんでした。接続と空き容量を確認してください。",
+                        brief.without_details()
+                        if brief
+                        else failure
+                        or "資料を保存できませんでした。接続と空き容量を確認してください。",
                         origin=origin,
                     )
                     return False
@@ -1113,7 +1182,7 @@ class Router:
                 scope, "依頼元を再確認できないため、差分の表示と採否の記録を保留します。"
             )
         args = self.ledger, self.settings.home, scope
-        kind = ""
+        kind = patch = ""
         try:
             if match := _REVIEW.fullmatch(text):
                 patch, report, ticket = await asyncio.to_thread(decisions.review_ticket, *args)
@@ -1141,7 +1210,7 @@ class Router:
                 )
         except ValueError as error:
             message = str(error) + " この依頼の返信欄で !review を確認してください。"
-        return await self.reply(scope, message, kind=kind)
+        return await self.reply(scope, message, kind=kind, revision=patch)
 
     async def handle(self, post: Post):
         scope = Scope(self.settings.site, self.settings.owner, post.channel, post.root)
@@ -1162,13 +1231,7 @@ class Router:
             return await self.reply(
                 target,
                 answer,
-                kind=(
-                    "models"
-                    if verb == "!models"
-                    else "usage"
-                    if verb == "!usage" and answer.startswith("モデル呼び出し")
-                    else ""
-                ),
+                kind=("usage" if verb == "!usage" and answer.startswith("モデル呼び出し") else ""),
             )
         review_command = verb in {
             "!review",
@@ -1265,7 +1328,7 @@ class Router:
                 )
             if text == "!members":
                 return await self.reply(scope, self.names.members(single=not self.team))
-            return await self.reply(scope, HELP + "\n!members　担当の呼び名を確認")
+            return await self.reply(scope, briefs.HELP)
         if self.active:
             if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                 await self.reply(scope, "処理中です。完了後に再送してください。")

@@ -1,4 +1,4 @@
-"""Three real owner turns, two DM threads, no approvals or host actions."""
+"""Five real owner turns, four DM threads, no approvals or host actions."""
 
 import asyncio
 import json
@@ -27,7 +27,9 @@ from tools.lab_touch import phone
 ASK = "青葉商店の利用開始日は4月17日です。お客様への案内を日付入りの一文で考えて。"
 MORE = "念のため、利用開始日はいつだっけ？ 日付だけ教えて。"
 OTHER = "朝会は若葉会議室です。会場名だけ短く教えて。"
-QUESTIONS = (ASK, MORE, OTHER)
+LIST = "明日の持ち物は名札と筆記用具です。「持ち物」を太字の見出しにして、その下に品名だけを一つずつ箇条書きで伝えて。"
+HANDOVER = "明日の来客に備えて、会議室の予約と受付への連絡を引き継ぎます。私がやることを二つ教えてください。"
+QUESTIONS = (ASK, MORE, OTHER, LIST, HANDOVER)
 FORBIDDEN = re.compile(
     r"`|~~~|DONE|!approve|!reject|[A-Za-z0-9_-]{16,}|J-[a-z0-9]{6,}|^(?: {4}|\t)",
     re.IGNORECASE | re.MULTILINE,
@@ -46,12 +48,66 @@ def dated_sentence(body: str) -> bool:
     )
 
 
+def packing_list(body: str) -> bool:
+    lines = [line.rstrip() for line in body.splitlines() if line.strip()]
+    return (
+        len(lines) == 3
+        and lines[0] == "**持ち物**"
+        and all(re.fullmatch(r"[-*+] (?:名札|筆記用具)", line) for line in lines[1:])
+        and {line[2:] for line in lines[1:]} == {"名札", "筆記用具"}
+    )
+
+
+def handover_list(body: str) -> bool:
+    """No format hints in the request. Keep both tasks separate and still pending."""
+    lines = [line.rstrip() for line in body.splitlines() if line.strip()]
+    if len(lines) != 3 or not re.fullmatch(r"\*\*[^*\n]{1,36}\*\*", lines[0]):
+        return False
+    if re.search(r"若葉|青葉|持ち物|名札|筆記用具|完了|済み?|しました|しない|不要|[!<>@`]", body):
+        return False
+    if not all(re.fullmatch(r"[-+*] .+", item) for item in lines[1:]):
+        return False
+    return sorted(
+        ("会議室" in item and "予約" in item, "受付" in item and "連絡" in item)
+        for item in lines[1:]
+    ) == [(False, True), (True, False)]
+
+
+def submitted_list(proposal) -> str:
+    """Independently derive the expected post from the real, non-executing fields."""
+    require(set(proposal) == {"heading", "items"})
+    title, values = proposal["heading"], proposal["items"]
+    require(isinstance(title, str) and title.strip())
+    require(isinstance(values, list) and len(values) == 2)
+    require(all(isinstance(v, str) and v.strip() for v in values))
+    title = title.strip().strip("*")
+    items = [re.sub(r"^(?:[-+*]\s+|[・•]\s*)", "", item.strip()) for item in values]
+    require(all("\n" not in v and "\r" not in v for v in [title, *items]))
+    return f"**{title}**\n- {items[0]}\n- {items[1]}"
+
+
+def list_shape(body: str) -> str:
+    """Return structural counters only. Do not put chat text in a public job log."""
+    lines = [line.rstrip() for line in body.splitlines() if line.strip()]
+    return (
+        f"lines={len(lines)} bold={int(bool(re.fullmatch(r'[*][*][^*]+[*][*]', lines[0] if lines else '')))} "
+        f"markers={sum(line.startswith(('-', '+', '*', '・', '•')) for line in lines[1:])} "
+        f"bullets={sum(line.startswith(('- ', '+ ', '* ')) for line in lines[1:])} "
+        f"heading={int(bool(lines and lines[0].startswith('#')))}"
+    )
+
+
 def check_history(payload, answers):
     n = len(answers)
-    require(n < 3 and payload["model"] == MODEL)
+    require(n < len(QUESTIONS) and payload["model"] == MODEL)
     messages = payload["messages"]
     turns = [m for m in messages if m["role"] != "system"]
     require(turns[-1] == {"role": "user", "content": QUESTIONS[n]})
+    if n >= 3:
+        schema = payload["response_format"]["json_schema"]["schema"]
+        require(schema["required"] == ["heading", "items"])
+        require(set(schema["properties"]) == {"heading", "items"})
+        require(not schema["additionalProperties"])
     if n == 1:
         require(len(turns) == 3 and turns[0] == {"role": "user", "content": ASK})
         require(turns[1]["role"] == "assistant")
@@ -59,7 +115,7 @@ def check_history(payload, answers):
         require(previous == answers[0] or json.loads(previous)["summary"] == answers[0])
     else:
         require(len(turns) == 1)
-    if n == 2:
+    if n >= 2:
         body = json.dumps(payload, ensure_ascii=False)
         require(not DATE.search(body))
         require(all(s not in body for s in (ASK, MORE, "青葉商店", *answers)))
@@ -83,7 +139,10 @@ async def observe(base):
                 require(message["role"] == "assistant" and not message.get("tool_calls"))
                 proposal = json.loads(message["content"])
                 require(proposal.get("code") is None)
-                answer = proposal["summary"].strip()
+                if len(answers) >= 3:
+                    answer = submitted_list(proposal)
+                else:
+                    answer = proposal["summary"].strip()
                 require(answer and not FORBIDDEN.search(answer))
                 answers.append(answer)
                 return web.Response(body=response.content, content_type="application/json")
@@ -114,6 +173,27 @@ async def capture(mm, root, pair, name):
     async with phone(mm) as ui:
         await ui.open()
         await ui.thread(root)
+        if name in {"dialogue-list", "dialogue-handover"}:
+            post = pair[-1]
+            article = ui.page.locator(
+                f'#threadViewerScrollContainer [id$="{post["id"]}"].post-message__text ~ .gc-rich:visible'
+            )
+            await article.wait_for()
+            expected = [line.rstrip() for line in post["message"].splitlines() if line.strip()]
+            require(await article.locator("strong").all_inner_texts() == [expected[0][2:-2]])
+            items = await article.locator("ul > li").all_inner_texts()
+            require(len(items) == 2 and items == [line[2:] for line in expected[1:]])
+            require(await article.get_attribute("lang") == "ja")
+            require(not await article.locator("a,button,pre,iframe").count())
+            require(
+                await article.evaluate("""e => {
+                const box=e.getBoundingClientRect();
+                return box.top>=0 && box.bottom<=innerHeight && box.left>=0 && box.right<=innerWidth+1 &&
+                    e.scrollWidth<=e.clientWidth+1 && !e.innerText.includes('**');
+            }""")
+            )
+            await ui.capture(name)
+            return
         await ui.visible(pair[-1], pair[-1]["message"])
         require("返信" in await ui.page.locator("body").inner_text())
         for post in pair:
@@ -139,6 +219,7 @@ async def dialogue(mm, answers):
     seen = {p["id"] for p in await mm.posts()}
     root = ""
     pairs = []
+    lists = []
     for n, text in enumerate(QUESTIONS):
         parent = root if n == 1 else ""
         owner = await mm.post(text, root=parent)
@@ -146,7 +227,7 @@ async def dialogue(mm, answers):
         require(owner["channel_id"] == mm.dm and owner["message"] == text)
         if n == 0:
             root = owner["id"]
-        if n == 2:
+        if n >= 2:
             require(owner["id"] != root)
         async with asyncio.timeout(105):
             for _ in range(205):
@@ -175,6 +256,15 @@ async def dialogue(mm, answers):
                         require(dated_sentence(body))
                     elif n == 1:
                         require(DATE.fullmatch(quoted) and quoted in answers[n])
+                    elif n in {3, 4}:
+                        check = packing_list if n == 3 else handover_list
+                        require(body == answers[n])
+                        ok = check(body)
+                        lists.append(ok)
+                        print(f"List {n + 1} {list_shape(body)} valid={ok}", flush=True)
+                        require(
+                            reply["props"]["ghostco_kind"] == "answer" and not reply.get("file_ids")
+                        )
                     else:
                         require(
                             quoted == "若葉会議室"
@@ -184,7 +274,7 @@ async def dialogue(mm, answers):
                         )
                     pairs.append((owner, reply))
                     print(
-                        f"PASS DM turn={n + 1} chars={len(body)} date={bool(DATE.search(body))}",
+                        f"Observed delivery turn={n + 1} chars={len(body)} date={bool(DATE.search(body))}",
                         flush=True,
                     )
                     seen.add(reply["id"])
@@ -192,9 +282,12 @@ async def dialogue(mm, answers):
                 await asyncio.sleep(0.5)
             else:
                 raise TimeoutError
+    require(lists == [True, True])
     if os.getenv("GHOSTCO_SCREEN_DIR"):
         await capture(mm, root, pairs[1], "dialogue-followup")
         await capture(mm, pairs[2][0]["id"], pairs[2], "dialogue-separate")
+        await capture(mm, pairs[3][0]["id"], pairs[3], "dialogue-list")
+        await capture(mm, pairs[4][0]["id"], pairs[4], "dialogue-handover")
     require(all(p["id"] in seen for p in await mm.posts() if p["user_id"] == mm.bot))
 
 
@@ -203,11 +296,12 @@ def verify_state(state):
     with closing(sqlite3.connect(ledger.as_uri() + "?mode=ro", uri=True)) as db:
         require(db.execute("SELECT count(*) FROM approvals").fetchone() == (0,))
         require(
-            db.execute("SELECT state,calls,run_id FROM jobs").fetchall() == [("DONE", 1, "")] * 3
+            db.execute("SELECT state,calls,run_id FROM jobs").fetchall()
+            == [("DONE", 1, "")] * len(QUESTIONS)
         )
         require(
             db.execute("SELECT model,outcome FROM model_calls").fetchall()
-            == [(MODEL, "success")] * 3
+            == [(MODEL, "success")] * len(QUESTIONS)
         )
     for path in state.rglob("host.sqlite3"):
         with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
@@ -230,9 +324,9 @@ async def run():
 
             await run_cli(mm, folder, cli, endpoint, exercise_dm=exercise, model=MODEL)
             verify_state(folder / "state")
-            require(len(answers) == completions(cid) == 3)
+            require(len(answers) == completions(cid) == len(QUESTIONS))
     print(
-        f"PASS dialogue model={MODEL} calls=3 history=true isolated=true approvals=0 executions=0 code_blocks=0"
+        f"PASS dialogue model={MODEL} calls={len(QUESTIONS)} markdown=true unprompted_list=true history=true isolated=true approvals=0 executions=0 code_blocks=0"
     )
 
 

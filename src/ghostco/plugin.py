@@ -139,7 +139,8 @@ def bundle(*, brand_dir: Path | None = None, server: Path | None = None) -> byte
     skin += "\n" + root.joinpath("calendar.css").read_text("utf-8")
     skin += "\n" + root.joinpath("drive.css").read_text("utf-8")
     rich = "\n".join(
-        root.joinpath(name).read_text("utf-8") for name in ("rich.js", "sysml.js", "diagrams.js")
+        root.joinpath(name).read_text("utf-8")
+        for name in ("rich.js", "replies.js", "sysml.js", "diagrams.js")
     )
     skin += "\n" + root.joinpath("diagrams.css").read_text("utf-8")
     skin += "\n" + root.joinpath("brand.css").read_text("utf-8")

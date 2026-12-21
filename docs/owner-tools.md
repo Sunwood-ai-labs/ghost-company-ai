@@ -4,6 +4,12 @@ Open **Company → Owner tools** next to Search. On a narrow screen, use the Gho
 
 If you started a job in a registered room, check the ticket next to **Open latest case in DM** or open the matching case in the room thread. The requester sees the shortcut. Other participants can read the room’s progress and the command guide. Private case links stay out of room posts. In a conversation with Rin, send `!desk` for the command list.
 
+## What changed in the thread
+
+Send `!help` for the main steps or `!desk` for owner tools. The Web App shows one language at a time for these guides and model settings. Short answers can be a single date or name. Longer answers can use headings, lists and inline code. Switching the interface language leaves authored answers and source files in their original language.
+
+In a discussion, the label **QA proposal · No action taken** means Mio suggested a check. Look for a separate inspection result before relying on it. When a case needs permission, read both private files for the version in the notification. A later adoption decision records your choice. The original project stays unchanged until someone applies it.
+
 ## Pick a person or request work
 
 With three verified employee bots, send `!ask @takumi What can you help with?` as a new post in the registered room. Replace `takumi` with the configured bot username. Only the named bot replies with a fixed guide. For a real discussion, send `@team discuss What might slow down this release?` in the room. Each configured employee answers without starting a job that executes code. To start work, send a separate request such as `@all Check the timeout setting and propose a fix`. Other room members cannot approve or start jobs. See [room setup](office.md) and [targeted replies](targeted-replies.md).

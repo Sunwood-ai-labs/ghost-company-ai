@@ -79,8 +79,21 @@ button.gc-thread-help:focus-visible { outline: 3px solid currentColor; outline-o
     #ghostco-guide nav, #ghostco-guide ul { grid-template-columns: 1fr; }
 }
 
+/* Keep the revision next to its action on narrow approval posts. */
+.post-message__text strong.gc-receipt-title {
+    display:inline-block;
+    max-width:100%;
+    vertical-align:top;
+    white-space:normal;
+    text-wrap:balance;
+    line-break:strict;
+    word-break:keep-all;
+    overflow-wrap:anywhere;
+    font-weight:700;
+}
+
 /* A sent command is readable, selectable text. It is never a button. */
-:is(.post-message__text, #gc-workspace p) strong.gc-chat-command {
+:is(.post-message__text, .gc-brief, #gc-workspace p) strong.gc-chat-command {
     background: #eae6ff;
     color: #383781;
     box-shadow: inset 0 0 0 1px #cdc7f2;
@@ -94,21 +107,21 @@ button.gc-thread-help:focus-visible { outline: 3px solid currentColor; outline-o
     user-select: text;
     cursor: text;
 }
-html[data-gc-palette=violet] :is(.post-message__text, #gc-workspace p) strong.gc-chat-command {
+html[data-gc-palette=violet] :is(.post-message__text, .gc-brief, #gc-workspace p) strong.gc-chat-command {
     background: #e4ebff; color: #2e397c; box-shadow: inset 0 0 0 1px #bbc6f1;
 }
-html[data-gc-palette=mint] :is(.post-message__text, #gc-workspace p) strong.gc-chat-command {
+html[data-gc-palette=mint] :is(.post-message__text, .gc-brief, #gc-workspace p) strong.gc-chat-command {
     background: #d4f5e5; color: #145143; box-shadow: inset 0 0 0 1px #96d6bf;
 }
-html[data-gc-palette=apricot] :is(.post-message__text, #gc-workspace p) strong.gc-chat-command {
+html[data-gc-palette=apricot] :is(.post-message__text, .gc-brief, #gc-workspace p) strong.gc-chat-command {
     background: #ffebd2; color: #77391d; box-shadow: inset 0 0 0 1px #edbc90;
 }
-html[data-gc-palette=native] :is(.post-message__text, #gc-workspace p) strong.gc-chat-command {
+html[data-gc-palette=native] :is(.post-message__text, .gc-brief, #gc-workspace p) strong.gc-chat-command {
     background: var(--center-channel-bg); color: var(--center-channel-color);
     box-shadow: inset 0 0 0 1px currentColor;
 }
 @media (forced-colors: active) {
-    :is(.post-message__text, #gc-workspace p) strong.gc-chat-command {
+    :is(.post-message__text, .gc-brief, #gc-workspace p) strong.gc-chat-command {
         outline: 1px solid CanvasText; outline-offset: -1px;
     }
 }

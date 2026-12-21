@@ -1,3 +1,13 @@
+// In Mattermost's F6 mode the document capture handler uses Up/Down to move
+// between posts. Let the browser scroll a focused source pane instead.
+function keepCodeArrows(event) {
+  if ((event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || event.isComposing ||
+      event.defaultPrevented || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
+  const box = event.target;
+  if (box === document.activeElement && box.matches?.('article.gc-rich pre[role="region"][tabindex="0"]') &&
+      box.scrollHeight > box.clientHeight) event.stopPropagation();
+}
+
 // A small, flat report grammar. All user content stays in text children.
 function renderRichText(h, source, diagram) {
   if (typeof source !== 'string') return [];
@@ -56,7 +66,16 @@ function renderRichText(h, source, diagram) {
         if (figures.length >= 8 || code.length > 8192) return [source];
         figures.push({index: blocks.length, language, code});
       }
-      blocks.push(element('pre', element('code', code)));
+      const label = typeof tr === 'function' ? tr('コードブロック', 'Code block') : 'コードブロック';
+      blocks.push(h('pre', {
+        key: 'r' + serial++, tabIndex: 0, role: 'region', 'aria-label': label,
+        onFocus(event) {
+          const box = event.currentTarget;
+          if (event.target === box && box.matches(':focus-visible')) {
+            box.scrollIntoView({block: 'center', inline: 'nearest'});
+          }
+        }
+      }, element('code', code)));
       i = end + 1;
     } else if (title) {
       blocks.push(element('h' + Math.min(5, title[1].length + 2), ...inline(title[2])));

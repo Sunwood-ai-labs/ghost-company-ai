@@ -57,6 +57,7 @@ nekoshift = "ghostco.cli:main"
     "ghost-company.svg",
     "ghost-office.png",
     "rich.js",
+    "replies.js",
     "sysml.js",
     "diagrams.js",
     "diagram-frame.js",

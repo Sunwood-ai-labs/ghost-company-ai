@@ -292,6 +292,20 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(state, "FAILED")
         self.assertFalse(self.actor.approvals)
 
+    async def test_research_separates_observed_facts_from_the_requested_edit(self):
+        self.actor.summary = "INSUFFICIENT_EVIDENCE"
+        request = "ログイン待機を調べてください。\n値を「30」に変更して QA に渡してください。"
+        state, _ = await run_team(self.actor, request, self.roster, self.checks)
+        self.assertEqual(state, "FAILED")
+        self.assertEqual(self.actor.roles, ["Research"])
+        context, instructions = self.actor.research_text.split("\n", 1)
+        self.assertEqual(json.loads(context), {"依頼の背景": request})
+        self.assertNotIn("30", instructions)
+        self.assertIn("資料にある", instructions)
+        self.assertIn("条件と結果", instructions)
+        self.assertIn("INSUFFICIENT_EVIDENCE", instructions)
+        self.assertFalse(self.actor.approvals)
+
     async def test_missing_research_evidence_stops_before_dev(self):
         self.actor.summary = "INSUFFICIENT_EVIDENCE"
         state, message = await self.workflow()

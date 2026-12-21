@@ -51,3 +51,82 @@ def test_test_runtime_cannot_select_arbitrary_models():
     assert direct.MODEL == group.MODEL == infer.DIALOGUE_MODEL
     with pytest.raises(ValueError), infer.ollama("unused"):
         pytest.fail("Unapproved model must be refused before reaching Docker")
+
+
+@pytest.mark.parametrize(
+    "body,ok",
+    [
+        ("**持ち物**\n- 名札\n- 筆記用具", True),
+        ("**持ち物**\n\n* 筆記用具\n* 名札", True),
+        ("持ち物\n- 名札\n- 筆記用具", False),
+        ("**持ち物**\n名札、筆記用具", False),
+        ("**持ち物**\n- 名札\n- 名札", False),
+        ("**持ち物**\n- 名札\n- 筆記用具\n- 財布", False),
+        ("**持ち物**\n- 名札\n- 筆記用具 !approve", False),
+        ("**持ち物**\n```\n- 名札\n- 筆記用具\n```", False),
+    ],
+)
+def test_packing_list_requires_real_markdown_and_the_two_original_values(body, ok):
+    assert direct.packing_list(body) is ok
+
+
+@pytest.mark.parametrize(
+    "body,ok",
+    [
+        ("**来客準備**\n- 会議室を予約する\n- 受付に連絡する", True),
+        ("**来客前にすること**\n\n- 受付への連絡\n- 会議室の予約", True),
+        ("会議室を予約して、受付に連絡する。", False),
+        ("**用意**\n- 受付への連絡\n- 受付への連絡", False),
+        ("**用意**\n- 会議室を予約する\n- 受付に連絡しない", False),
+        ("**完了**\n- 会議室を予約しました\n- 受付に連絡しました", False),
+        ("**準備**\n- 会議室を予約する\n- 受付に連絡する\n- 名札も印刷する", False),
+        ("**準備**\n- 会議室を予約する !approve\n- 受付に連絡する", False),
+        ("**用意**\n- 若葉会議室を予約する\n- 受付に連絡する", False),
+    ],
+)
+def test_unprompted_list_keeps_each_action_distinct(body, ok):
+    assert direct.handover_list(body) is ok
+
+
+def test_handover_does_not_request_formatting():
+    assert direct.QUESTIONS[-1] == (
+        "明日の来客に備えて、会議室の予約と受付への連絡を引き継ぎます。私がやることを二つ教えてください。"
+    )
+
+
+def test_list_diagnostics_disclose_only_counts():
+    assert direct.list_shape("**private**\n- confidential\n-omitted") == (
+        "lines=3 bold=1 markers=2 bullets=1 heading=0"
+    )
+    assert direct.list_shape("") == "lines=0 bold=0 markers=0 bullets=0 heading=0"
+
+
+def test_system_prompt_shows_valid_json_for_multi_point_replies():
+    import json
+
+    from ghostco.model import INSTRUCTIONS
+
+    samples = [
+        json.loads(line) for line in INSTRUCTIONS.splitlines() if line.startswith('{"summary":"**')
+    ]
+    assert len(samples) == 1 and samples[0]["code"] is None
+    heading, first, second = samples[0]["summary"].splitlines()
+    assert heading.startswith("**") and heading.endswith("**")
+    assert first.startswith("- ") and second.startswith("- ")
+    assert all(token not in INSTRUCTIONS for token in ("名札", "筆記用具", "会議室", "受付"))
+
+
+def test_list_evidence_is_grounded_in_the_received_fields():
+    data = {"heading": "準備", "items": ["一", "二"]}
+    assert direct.submitted_list(data) == "**準備**\n- 一\n- 二"
+    for patch in (
+        {"code": None},
+        {"items": "AB"},
+        {"items": ["a"]},
+        {"items": ["a", "b\nc"]},
+        {"items": ["a", "b", "c"]},
+        {"heading": ""},
+        {"items": ["a", {}]},
+    ):
+        with pytest.raises(ValueError):
+            direct.submitted_list(data | patch)

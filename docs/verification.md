@@ -2,6 +2,14 @@
 
 [版ごとの変更点](roadmap.md) · [受入記録のつけ方](acceptance.md)
 
+## v0.4.2 の社員の返信
+
+[5人の指摘と対応結果](reply-review.md)に、画面幅、言語、操作内容と実行記録をまとめました。複数の実行結果を使っており、各リンク先で検証したコミットを確認できます。
+
+- [書式指定なしの会話](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50698252579)では、見出しと箇条書き、日付だけの短答、別の話題の分離を確認しました。
+- [日英のモデル一覧とキーボード操作](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50700833600)では、表示言語の切り替え、長いモデル ID の折り返し、200%拡大時のコード欄とフォーカスを検査しました。
+- [開発と検査を別々に承認した試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50699073373)では、元の作業先を変更せず、採用した版を新しい Git 作業ツリーに渡しました。
+
 ## v0.4.1 のコマンドと社員の接続先
 
 - [PCの投稿と返信](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50652061103)では日本語の指名と引数、説明文の中の操作例、長い文の折り返しと選択、5配色、強制色、プラグインの解除を確認しました。投稿に含まれるコマンドの実行可否は各送信先で異なります。

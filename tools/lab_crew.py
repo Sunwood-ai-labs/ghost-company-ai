@@ -118,6 +118,24 @@ async def check_command(ui, post_id, original, *, instructions=False, capture=No
                         document.documentElement.scrollWidth > innerWidth + 1) return false;
                     if (instructions) {
                         const lines = body.innerText.split(/\r?\n/).filter(line => line.trim());
+                        const title = body.querySelector('strong:not(.gc-chat-command)');
+                        if (!title || title.innerText !== lines[0] ||
+                            !lines[0].startsWith("承認待ち") || !lines[1].startsWith("案件 G-") ||
+                            !lines[2].includes("原文と実行条件の両方")) return false;
+                        if (!title.matches('.gc-receipt-title') ||
+                            title.scrollWidth > title.clientWidth + 1 ||
+                            title.firstChild?.nodeType !== Node.TEXT_NODE) return false;
+                        const revision = title.innerText.match(/（第[0-9]+版）$/);
+                        if (!revision) return false;
+                        const version = document.createRange();
+                        version.setStart(title.firstChild, revision.index);
+                        version.setEnd(title.firstChild, title.innerText.length);
+                        // A fallback font can split Japanese glyphs and digits into
+                        // separate rectangles even when they share a line.
+                        const rects = [...version.getClientRects()];
+                        const line = parseFloat(getComputedStyle(title).lineHeight);
+                        if (!rects.length || !Number.isFinite(line) || rects.some(r =>
+                            Math.abs(r.top+r.bottom-rects[0].top-rects[0].bottom) >= line)) return false;
                         if (!expected.every((cmd,i) => lines.at(i-2) === cmd &&
                             body.innerText.split(cmd.split(' ')[0]).length === 2)) return false;
                     } else if (body.textContent !== expected[0] ||
@@ -200,8 +218,19 @@ async def exercise(mm, cfg, channel, speakers, ui):
                     r"^(FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-", text
                 ):
                     job = ledger.latest(scope)
+                    # Report a fixed diagnosis, never the user text, model answer or ticket.
+                    labels = (
+                        ("insufficient", "再現の根拠が不足"),
+                        ("handover", "引き継ぎ要約を確認できません"),
+                        ("provider", "モデルの接続先"),
+                        ("timeout", "時間内"),
+                        ("scope", "担当の権限"),
+                        ("format", "応答形式"),
+                    )
+                    cause = next((key for key, marker in labels if marker in text), "other")
                     phase(
-                        f"unexpected state={job.state} step={job.step} calls={job.calls} artifacts={len(ledger.artifacts(job.job_id))}"
+                        f"unexpected state={job.state} step={job.step} calls={job.calls} "
+                        f"artifacts={len(ledger.artifacts(job.job_id))} cause={cause}"
                     )
                     raise ValueError("unexpected transition")
             return None
@@ -239,6 +268,7 @@ async def exercise(mm, cfg, channel, speakers, ui):
     phase("private case header shows status and stop")
     await ui.visible(dev_prompt, "承認待ち　Dev ")
     await ui.visible(dev_prompt, "資料を開く")
+    require("作業コピーだけです。元の作業先は変わりません。" in dev_prompt["message"])
     await check_command(
         ui, dev_prompt["id"], "!approve " + dev, instructions=True, capture="command-dev-prompt"
     )
@@ -254,6 +284,7 @@ async def exercise(mm, cfg, channel, speakers, ui):
     require(ledger.get(job.job_id).state == "WAITING")
     phase("sealed patch verified before separate QA vote")
     await ui.visible(prompt, "承認待ち　QA ")
+    require("提出版のコピーを読み取るだけです。" in prompt["message"])
     await ui.visible(prompt, "資料を開く")
     await check_command(
         ui, prompt["id"], "!approve " + qa, instructions=True, capture="command-qa-prompt"
@@ -365,6 +396,7 @@ async def exercise(mm, cfg, channel, speakers, ui):
     await ui.visible(accepted, "採用を記録しました。")
     await ui.visible(accepted, "資料を開く")
     require("未反映" in decision and refs[1] in decision)
+    require("提出版 " + refs[1][:9] in accepted["message"] and "未反映" in accepted["message"])
     await ui.capture("adoption")
     await asyncio.to_thread(delivery_cli, cfg, job.job_id, refs[1], adopted=True)
     require(ledger.get(job.job_id).calls == 3)
