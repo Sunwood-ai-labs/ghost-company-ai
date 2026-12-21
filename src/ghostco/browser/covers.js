@@ -124,6 +124,7 @@ async function openChannelCovers({covers,content,put,make,c,current,fail,show}) 
         if (preset === "custom") continue;
         const button = make(grid,"",()=>select({preset,image:""}),"gc-cover-choice");
         button.dataset.cover = preset;
+        button.setAttribute("aria-label",label);
         const thumb = put(button,"img");
         thumb.alt = "";
         thumb.src = covers.url({preset});

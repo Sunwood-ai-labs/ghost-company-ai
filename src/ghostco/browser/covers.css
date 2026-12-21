@@ -1,5 +1,6 @@
 /* Align the small header with the illustrated pixels inside the 3:1 canvas.
-   These widths only remove transparent side margins on the stock artwork. */
+   Keep the full image in the background box for smooth downsampling.
+   Only subtract transparent margins on the stock artwork. */
 @media screen and (forced-colors:none) {
     html[data-gc-cover="sales"] {--gc-cover-ratio:1.58;}
     html[data-gc-cover="dev"] {--gc-cover-ratio:2.22;}
@@ -8,7 +9,8 @@
     html[data-gc-cover="news"] {--gc-cover-ratio:2.45;}
     html[data-gc-cover="lounge"] {--gc-cover-ratio:2.08;}
     html[data-gc-cover].gc-channel-art #channel-header .channel-header__title::before {
-        width:auto; aspect-ratio:var(--gc-cover-ratio, 3); background-size:auto 100%; vertical-align:middle;
+        --gc-gutter:calc((var(--gc-cover-ratio,3) - 3) * var(--gc-art-height) / 2);
+        margin-inline:var(--gc-gutter) calc(var(--gc-gutter) + 8px);
     }
 }
 
@@ -77,9 +79,12 @@
         min-width:0; flex:1 1 auto; align-items:center;
     }
     html[data-gc-cover]:not([data-gc-cover=default]).gc-channel-art #navbar .navbar-brand:has(#channelHeaderTitle)::before {
-        content:""; flex:none; pointer-events:none; height:clamp(19px, calc(10vw - 13px), 25px);
-        aspect-ratio:var(--gc-cover-ratio,3); margin-inline-end:5px;
-        background:var(--gc-room-cover) center / auto 100% no-repeat;
+        --gc-art-height:clamp(19px, calc(10vw - 13px), 25px);
+        --gc-gutter:calc((var(--gc-cover-ratio,3) - 3) * var(--gc-art-height) / 2);
+        content:""; flex:none; pointer-events:none;
+        height:var(--gc-art-height); width:calc(3 * var(--gc-art-height));
+        margin-inline:var(--gc-gutter) calc(var(--gc-gutter) + 5px);
+        background:var(--gc-room-cover) center / contain no-repeat;
     }
     html[data-gc-cover]:not([data-gc-cover=default]).gc-channel-art #navbar #channelHeaderDropdownButton {
         min-width:0; display:flex; align-items:center; text-align:start;

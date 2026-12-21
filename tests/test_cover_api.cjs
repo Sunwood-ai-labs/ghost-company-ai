@@ -127,6 +127,14 @@ test("custom image may be re-encoded by server",async()=>{
     assert.deepEqual(structuredClone(await f.run({...change,preset:"custom",image})),saved);
     assert.equal(JSON.parse(f.calls[0].body).image,image);
 });
+test("the same revision must return the exact PNG stored by the server",async()=>{
+    const image = header(1500,500).toString("base64");
+    const saved = {...cover,preset:"custom",image};
+    const different = {...saved,image:header(1200,400).toString("base64")};
+    const f = fixture([Response.json(saved),Response.json(different)]);
+    await assert.rejects(f.run({...change,preset:"custom",image}),{message:"conflict"});
+    assert.equal(f.calls.length,2);
+});
 test("custom image checks apply to both requests and responses",async()=>{
     const png = header().toString("base64");
     for (const image of ["",null,"https://office.invalid/image","data:image/png;base64,"+png,btoa("<svg/>"),

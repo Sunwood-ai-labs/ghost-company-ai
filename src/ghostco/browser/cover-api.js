@@ -102,19 +102,23 @@ async function ghostChannelCover(site, channelId, current, change) {
             throw new CoverError("origin");
         requireValid(site === url.origin + (url.pathname === "/" ? "" : url.pathname) &&
             /^(?:\/[\w.-]+)*$/.test(site.slice(url.origin.length)));
-        let update;
+        let update, saved;
         if (change !== undefined) {
             requireValid(shape(change,["expected","preset","image"]));
             update = {expected:change.expected,preset:change.preset,image:change.image};
             requireValid(revision(update.expected) && update.expected < Number.MAX_SAFE_INTEGER);
             validateImage(update);
-            const saved = await request(update);
+            saved = await request(update);
             check();
             verify(saved,update);
         }
         const cover = await request();
         check();
-        if (update) verify(cover,update);
+        if (update) {
+            verify(cover,update);
+            // Uploaded PNGs are re-encoded on the server. Compare the two server responses.
+            if (cover.image !== saved.image) throw new CoverError("conflict");
+        }
         return cover;
     } catch (error) {
         throw new Error(error instanceof CoverError ? error.message : "unavailable");

@@ -14,12 +14,13 @@
     }
     .gc-channel-art #channel-header .channel-header__title::before {
         content:""; display:inline-block; pointer-events:none; flex:none;
-        width:84px; height:28px; margin-inline-end:8px;
+        --gc-art-height:28px; width:calc(3 * var(--gc-art-height));
+        height:var(--gc-art-height); margin-inline-end:8px; align-self:center;
         background:var(--gc-room-cover,var(--gc-cover)) no-repeat center / contain;
     }
     @media(min-width:1150px) {
         .gc-channel-art #channel-header .channel-header__title::before {
-            width:108px; height:36px;
+            --gc-art-height:36px;
         }
     }
     @media(max-width:767px) {

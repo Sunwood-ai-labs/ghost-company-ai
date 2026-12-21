@@ -55,7 +55,7 @@ async def _check(mm, page, room, preset, source, shot=None):
     if await intro.count():
         await intro.scroll_into_view_if_needed()
     await page.wait_for_function(
-        """([selector, src, aspect]) => {
+        """([selector, src]) => {
         const header = document.querySelector(selector);
         const intro = document.querySelector('#channelIntro');
         return (intro ? [header, intro] : [header]).every(node => {
@@ -66,12 +66,13 @@ async def _check(mm, page, room, preset, source, shot=None):
             return style.content !== 'none' && style.display !== 'none' &&
                 style.visibility === 'visible' && Number(style.opacity) > 0 &&
                 w > 0 && h > 0 &&
-                Math.abs(w / h - (node === intro ? 3 : aspect)) < 0.05 &&
+                Math.abs(w / h - 3) < 0.05 && style.backgroundSize === 'contain' &&
+                (node === intro || style.alignSelf === 'center') &&
                 rect.top >= 0 && rect.top + h <= innerHeight &&
                 style.backgroundImage === 'url("' + src + '")';
         });
     }""",
-        arg=[_HEADER, source, {"sales": 1.58, "dev": 2.22, "default": 3}[preset]],
+        arg=[_HEADER, source],
         timeout=8000,
     )
     await _fits(page)
@@ -251,7 +252,8 @@ async def phone(mm, page, output):
                 const art = getComputedStyle(node, '::before');
                 const title = node.querySelector('#channelHeaderTitle');
                 return art.backgroundImage.startsWith('url("data:image/webp;base64,') &&
-                    parseFloat(art.width) >= 40 && parseFloat(art.height) >= 20 &&
+                    art.backgroundSize === 'contain' && parseFloat(art.height) >= 20 &&
+                    Math.abs(parseFloat(art.width) / parseFloat(art.height) - 3) < 0.05 &&
                     title && title.innerText.includes('開発部') &&
                     node.scrollWidth <= node.clientWidth + 1 &&
                     title.scrollWidth <= title.clientWidth + 1 &&
