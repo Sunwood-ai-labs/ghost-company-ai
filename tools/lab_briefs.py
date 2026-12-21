@@ -227,15 +227,18 @@ async def _keyboard(mm, page, output):
                 el.contains(document.elementFromPoint(box.x+box.width/2,y)));
     }""")
     )
-    await page.keyboard.press("ArrowRight")
-    await page.keyboard.press("ArrowDown")
-    await page.wait_for_function(
-        """() => {
-        const el = document.activeElement;
-        return el.matches('pre:focus-visible') && el.scrollTop > 0 && el.scrollLeft > 0;
-    }""",
-        timeout=3000,
-    )
+    for key, axis in (("ArrowRight", "scrollLeft"), ("ArrowDown", "scrollTop")):
+        await page.keyboard.press(key)
+        await page.wait_for_function(
+            """axis => {
+                const el = document.activeElement;
+                return el.matches('pre:focus-visible') && el[axis] > 0;
+            }""",
+            arg=axis,
+            timeout=3000,
+        )
+        await expect(region).to_be_focused()
+        print(f"PASS code pane {key}", flush=True)
     require(
         await region.evaluate("""el => {
         const r = new Range(), s = getSelection();

@@ -251,7 +251,8 @@
             const removeIdentity = mountIdentity(store, logo, __GHOST_IDENTITY__);
             // Mattermost's global Escape handler can consume the dialog's native cancel.
             const onKey = (event) => {
-                if (!dialog.open || event.key !== "Escape" || event.isComposing) return;
+                if (!dialog.open) return keepCodeArrows(event);
+                if (event.key !== "Escape" || event.isComposing) return;
                 event.preventDefault();
                 event.stopPropagation();
                 dialog.close();

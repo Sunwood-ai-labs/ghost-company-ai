@@ -1,3 +1,13 @@
+// In Mattermost's F6 mode the document capture handler uses Up/Down to move
+// between posts. Let the browser scroll a focused source pane instead.
+function keepCodeArrows(event) {
+  if ((event.key !== 'ArrowUp' && event.key !== 'ArrowDown') || event.isComposing ||
+      event.defaultPrevented || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
+  const box = event.target;
+  if (box === document.activeElement && box.matches?.('article.gc-rich pre[role="region"][tabindex="0"]') &&
+      box.scrollHeight > box.clientHeight) event.stopPropagation();
+}
+
 // A small, flat report grammar. All user content stays in text children.
 function renderRichText(h, source, diagram) {
   if (typeof source !== 'string') return [];

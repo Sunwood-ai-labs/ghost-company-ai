@@ -49,6 +49,7 @@ async def _thread():
                     const element = document.createElement(tag);
                     if (attributes.onFocus) {
                         element.tabIndex = attributes.tabIndex;
+                        element.setAttribute('role', attributes.role);
                         element.addEventListener('focus', attributes.onFocus);
                     }
                     element.append(...children);
@@ -77,5 +78,32 @@ async def _thread():
                 return r.top >= frame.top && r.bottom <= frame.bottom && e.matches(':focus-visible') &&
                     e.scrollHeight > e.clientHeight && e.scrollWidth > e.clientWidth;
             }""")
+            # Mattermost's document-level navigation handles Up/Down during F6 navigation.
+            await page.evaluate("""() => {
+                window.hostArrows = [];
+                document.addEventListener('keydown', event => {
+                    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+                    window.hostArrows.push(event.key);
+                    event.preventDefault();
+                }, true);
+                window.addEventListener('keydown', keepCodeArrows, true);
+            }""")
+            await expect(block).to_have_attribute("role", "region")
+            await page.keyboard.press("ArrowRight")
+            await page.wait_for_function("document.activeElement.scrollLeft > 0")
+            await page.keyboard.press("ArrowDown")
+            assert await page.evaluate("window.hostArrows") == []
+            await page.wait_for_function("document.activeElement.scrollTop > 0")
+            await expect(block).to_be_focused()
+            await page.keyboard.press("Shift+ArrowDown")
+            await page.keyboard.press("Tab")
+            await expect(page.locator("#after")).to_be_focused()
+            await page.keyboard.press("ArrowUp")
+            assert await page.evaluate("window.hostArrows") == ["ArrowDown", "ArrowUp"]
+            await page.keyboard.press("Shift+Tab")
+            await expect(block).to_be_focused()
+            await block.evaluate("e => e.style.maxHeight = 'none'")
+            await page.keyboard.press("ArrowDown")
+            assert await page.evaluate("window.hostArrows") == ["ArrowDown", "ArrowUp", "ArrowDown"]
         finally:
             await browser.close()
