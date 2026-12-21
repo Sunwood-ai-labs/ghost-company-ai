@@ -40,7 +40,7 @@
 | v0.4.0 | [チャンネルを用途別のアイコンで示す](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/60) | 雑談・全員・開発・告知を見分け、鍵・通知・選択・DM表示を保つ | [実際の画面](guides/v0.4.0.md) · [操作の検証](drive-results.md) |
 | v0.4.1 | [社員ごとの接続先](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/40)を選ぶ | リンの本人 DM で切り替え、次の依頼にローカルモデルが答える。設定の保存と応答確認を分ける | [設定・検証結果](harnesses.md) · [実画面](guides/v0.4.1.md) |
 | v0.4.1 | [引数と返信中の操作例を強調する](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/63) | 送る範囲がひと続きに見え、選択しても投票しない。本人用ツールの日英の例と PC・スマホ幅の会話を確認する | [操作方法](office.md) · [実画面](guides/v0.4.1.md) |
-| v0.4.2 | [社員の返信を読みやすくする](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/65) | モデル設定の保存と接続確認、提案と実施、実行承認と採用を区別する。日英と拡大時の表示を確認する | [5人のレビュー](reply-review.md) |
+| v0.4.2 | [社員の返信を読みやすくする](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/65) | モデル設定の保存と接続確認、提案と実施、実行承認と採用を区別する。日英と拡大時の表示を確認する | [5人のレビュー](reply-review.md) · [実画面](guides/v0.4.2.md) |
 
 ## v0.3.0 公開後の利用シナリオ
 
