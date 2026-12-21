@@ -30,6 +30,7 @@ CASES = (
     "skills",
     "persona",
     "tasks",
+    "delegate",
     "triggers",
     "channels",
     "terminal",

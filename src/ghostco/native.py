@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import hashlib
 import io
 import os
@@ -262,6 +263,15 @@ def main(argv: list[str]) -> int:
     console.add_argument(
         "--idle-seconds", type=int, default=7200, help="操作がないときの終了秒数（10〜86400）"
     )
+    for action, hint in (
+        ("local", "導入済みの Ollama モデルを運用者用の選択肢に追加"),
+        ("probe", "登録済みの Ollama モデルに検査用の短い質問を1回送る"),
+    ):
+        local = commands.add_parser(action, help=hint, allow_abbrev=False)
+        local.add_argument("model", help="タグ付きのモデル名")
+        local.add_argument(
+            "--origin", default="http://127.0.0.1:11434", help="このPCの Ollama の接続先"
+        )
     clone = commands.add_parser(
         "clone", help="運用者の個体を記憶と接続設定を除いて複製。追加の反応は無効"
     )
@@ -291,7 +301,20 @@ def main(argv: list[str]) -> int:
                 print("stopped")
                 return 0
             raise ValueError("管理画面を起動していません。")
+        if args.action in {"local", "probe"}:
+            from . import ollama_identity
+
+            try:
+                digest = asyncio.run(ollama_identity.fingerprint(args.model, base=args.origin))
+            except ValueError:
+                raise ValueError(
+                    "このPCの Ollama で指定のモデルを確認できません。接続先とタグを確認してください。"
+                ) from None
+            args.file = Path(__file__).with_name("native_local.py")
+            args.args = [args.action, args.model, args.origin + "/v1"]
         env = environment(folder)
+        if args.action in {"local", "probe"}:
+            env["PATH"] = env["TEMP"]
         if args.action == "console":
             args.file = Path(__file__).with_name("native_console.py")
             args.args = [args.mode, str(args.idle_seconds)]
@@ -304,19 +327,30 @@ def main(argv: list[str]) -> int:
             words = words[1:]
         if args.action == "run" and not words:
             words = ["--help"]
-        exclusive = args.action == "clone" or (args.action == "console" and args.mode == "serve")
+        exclusive = args.action in {"local", "clone"} or (
+            args.action == "console" and args.mode == "serve"
+        )
         with _locks(folder) if exclusive else nullcontext():
-            return subprocess.run(
+            status = subprocess.run(
                 command(root, *words, script=getattr(args, "file", None)),
                 cwd=folder,
                 env=env,
+                timeout={"local": 18, "probe": 90}.get(args.action),
                 check=False,
             ).returncode
+        if args.action == "probe":
+            if status or digest != asyncio.run(
+                ollama_identity.fingerprint(args.model, base=args.origin)
+            ):
+                raise ValueError("接続試験に失敗しました。登録名、接続先、応答を確認してください。")
+            print(f"運用者用の {args.model} への接続を確認しました。社員の設定は変わりません。")
+        return status
     except (
         OSError,
         ValueError,
         RuntimeError,
         httpx.HTTPError,
+        subprocess.TimeoutExpired,
         tarfile.TarError,
         zipfile.BadZipFile,
     ) as err:
