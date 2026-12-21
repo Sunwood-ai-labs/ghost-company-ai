@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import briefs, decisions, delegation, desk, meeting, readiness, usage
+from . import briefs, decisions, delegation, desk, forge, meeting, readiness, usage
 from .browser import Browser, BrowserError, Selection
 from .browser.visits import Registered
 from .config import Settings
@@ -961,7 +961,10 @@ class Router:
         speakers: Speakers | None = None,
         names: Names = DEFAULT_NAMES,
         harnesses: Registry | None = None,
+        repository_keys=None,
     ):
+        self.repository_keys = dict(repository_keys or {})
+        self.repository_tasks: dict[Scope, asyncio.Task] = {}
         self.harnesses = harnesses
         self.settings, self.ledger, self.host = settings, ledger, host
         self.model, self.transport = model, transport
@@ -1200,7 +1203,28 @@ class Router:
                 return await self.notice(run.scope, "相談を停止しました。")
             await run.say(self.status(run.scope), "stop")
 
+    async def _repository(self, target, text):
+        # Read-only lookups must not block the socket that receives stop and reject.
+        try:
+            answer = await forge.respond(self.settings.home, target, text, self.repository_keys)
+            if (
+                self.office
+                and target.channel in self.office.rooms
+                and not await self.room_valid(target)
+            ):
+                return
+            await self.reply(target, answer)
+        finally:
+            self.repository_tasks.pop(target, None)
+
     async def close(self):
+        tasks = tuple(self.repository_tasks.values())
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        self.repository_tasks.clear()
+        self.repository_keys.clear()
         if self.active:
             await self._stop(self.active, notify=False)
         self.meetings.clear()
@@ -1376,12 +1400,17 @@ class Router:
         source = self.office.source(post.channel, post.root) if self.office else None
         text = post.text.strip()
         verb = text.split(maxsplit=1)[0] if text else ""
-        if verb in desk.COMMANDS:
+        if verb == "!repo" or verb in desk.COMMANDS:
             if not self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
                 return
             if source and not await self.room_valid(source):
                 return await self.reply(scope, "元の部屋を確認できません。")
             target = source or scope
+            if verb == "!repo":
+                if target in self.repository_tasks or len(self.repository_tasks) >= 2:
+                    return await self.reply(target, forge.BUSY)
+                self.repository_tasks[target] = asyncio.create_task(self._repository(target, text))
+                return
             answer = await asyncio.to_thread(desk.respond, self, target, text)
             return await self.reply(
                 target,

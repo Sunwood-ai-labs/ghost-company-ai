@@ -36,6 +36,12 @@ _CATALOG = {
         "共有を許可したプロファイルで登録ページを読み取る",
         "ブラウザ担当が管理画面で共有のチェックを外して保存する",
     ),
+    "repo": _Integration(
+        "GitHub・Gitea",
+        "運用 PC の受信プロセス",
+        "本人 DM で登録済みリポジトリの Issue・PR と検査結果を読み取る",
+        "本人は !repo unlink で案件から解除。運用担当は ghostco repo remove NAME で接続先を削除する",
+    ),
     "team": _Integration(
         "調査・開発・品質の名簿",
         "各担当の専用環境",

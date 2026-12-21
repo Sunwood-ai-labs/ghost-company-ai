@@ -111,6 +111,7 @@ function companyPages({lang, company, content, put, make, show, items, c, team, 
         const tools = [
             ["!models", tr("社員とモデル","Employee runtimes"), tr("受付とのDMで !models を送ります。登録した接続先から選び、!models set dev 登録名 で開発担当を変更します。過去の会話は元の接続先に残ります。","Send !models in the coordinator DM. To switch the developer, send !models set dev NAME using a listed connection. Existing conversations keep their original connection."), "harnesses"],
             ["!consult", tr("みんなに相談","Ask for advice"), tr("新しいDMに !consult と質問を書きます。2〜3人が別々に回答します。実行はありません。","Start a new DM with !consult and a question. Two or three roles answer independently. They cannot run code."), "delegation"],
+            ["!repo", tr("Issue・PR と検査結果","Issues, PRs and checks"), tr("受付とのDMで !repo list を送って登録名を確認します。対象の返信欄で !repo link NAME issue 12 pr 15 の登録名と番号を置き換えて送ると、以降は !repo で現在の版と検査を確認できます。","In the coordinator DM, use !repo list to find a name. In the case thread, replace NAME and the numbers in !repo link NAME issue 12 pr 15. Send !repo to check the current commit and its checks."),tr("repositories.ja","repositories")],
             ["!usage", tr("利用量と費用","Usage and cost"), tr("元の依頼の返信欄で !usage を送信します。実測トークンと推定費用を確認できます。","Reply with !usage in the request thread to see token counts and estimated cost. Missing prices stay unknown."), "usage"],
             ["!identity", tr("社員と人格","Employee identities"), tr("!identity show で社員Botに紐付けた人格を確認します。","Send !identity show to check which persona is linked to each employee bot."), "people"],
             ["!memory", tr("記憶の確認と削除","Review or erase memory"), tr("!memory list dev で開発担当の記憶を一覧にします。再利用は個別に許可します。","Use !memory list dev to review the developer’s notes. Authorize reuse one note at a time."), "people"],
@@ -126,7 +127,7 @@ function companyPages({lang, company, content, put, make, show, items, c, team, 
             put(title,"strong",label);
             const body=put(details,"div","","gc-skill-body");
             commandNote(put(body,"p"),note);
-            const help = doc === "harnesses" ? "Read setup instructions ↗" : "Read instructions in Japanese ↗";
+            const help = (doc === "harnesses" || doc === "repositories") ? "Read setup instructions ↗" : "Read instructions in Japanese ↗";
             link(body,tr("手順を読む ↗",help),"blob/develop/docs/"+doc+".md");
         }
     }

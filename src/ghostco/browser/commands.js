@@ -13,7 +13,7 @@ function ghostCommand(text, inRoom = false) {
         '!profile', '!check', '!ask', '!consult',
         '!status', '!stop', '!pause', '!resume', '!members', '!help',
         '!team', '!dev', '!research', '!qa',
-        '!models', '!desk', '!tools', '!identity', '!memory', '!rule', '!skill', '!usage',
+        '!models', '!desk', '!repo', '!tools', '!identity', '!memory', '!rule', '!skill', '!usage',
     ];
     return known.includes(token[0]) ? token[0] : '';
 }
@@ -26,6 +26,7 @@ function commandHints(text) {
     // leading tab. Injecting bold markers would change the example itself.
     if (/^(?: {4}| {0,3}\t)/m.test(text)) return [];
     const args = {
+        repo: /^ (?:list|unlink|link (?:NAME|[a-z][a-z0-9-]{0,23}) (?:issue [1-9][0-9]*(?: pr [1-9][0-9]*)?|pr [1-9][0-9]*))\b/,
         models: /^ set (?:single|research|dev|qa) (?:[a-zA-Z0-9_-]+|登録名)/,
         approve: /^ (?:[a-f0-9]{8}|番号)(?![a-zA-Z0-9_-])/,
         reject: /^ (?:[a-f0-9]{8}|番号)(?![a-zA-Z0-9_-])/,
@@ -37,7 +38,7 @@ function commandHints(text) {
         ask: /^ 質問/,
         identity: /^ show\b/,
         memory: /^ list (?:dev|qa|research)\b/,
-        tools: /^ (?:browser|mattermost|git|docker|model)\b/,
+        tools: /^ (?:browser|mattermost|git|docker|model|repo)\b/,
         rule: /^ (?:help|list)\b/,
         skill: /^ (?:list|show|draft|history|approve)(?: (?:Dev|QA|Research) [a-zA-Z0-9_-]+(?: [a-f0-9]{8,64})?)?\b/,
     };

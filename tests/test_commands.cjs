@@ -13,7 +13,7 @@ test('recognizes the exact router, office and desk keys', () => {
         '!approve', '!reject', '!review', '!adopt', '!decline', '!revise',
         '!profile', '!check', '!ask', '!consult', '!status', '!stop',
         '!pause', '!resume', '!members', '!help', '!team', '!dev', '!research', '!qa',
-        '!models', '!desk', '!tools', '!identity', '!memory', '!rule', '!skill', '!usage',
+        '!models', '!desk', '!repo', '!tools', '!identity', '!memory', '!rule', '!skill', '!usage',
     ]) {
         assert.equal(ghostCommand(key), key);
         assert.equal(ghostCommand(key + '\t確認してください'), key);

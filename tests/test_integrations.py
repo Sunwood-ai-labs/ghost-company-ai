@@ -2,7 +2,7 @@ import pytest
 
 from ghostco.integrations import describe
 
-NAMES = {"mattermost", "model", "host", "browser", "team", "speakers", "office"}
+NAMES = {"mattermost", "model", "host", "browser", "team", "speakers", "office", "repo"}
 
 
 def send(text, available):
@@ -23,7 +23,7 @@ def test_private(owner, requester):
 @pytest.mark.parametrize("name", sorted(NAMES))
 def test_only_router_configuration_counts(name):
     listing = send("!tools", {name, "private-key"})
-    assert listing.count("設定済み") == 1 and listing.count("未設定") == 6
+    assert listing.count("設定済み") == 1 and listing.count("未設定") == len(NAMES) - 1
     assert f"- {name}（設定済み）" in listing
     assert "private-key" not in listing
     for available, state in [(set(), "未設定"), ({name}, "設定済み")]:
