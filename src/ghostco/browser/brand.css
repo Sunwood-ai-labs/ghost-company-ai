@@ -10,12 +10,12 @@
     .gc-enabled.gc-channel-art #channelIntro::before {
         display:block; content:""; pointer-events:none; flex:none;
         margin:0 auto 14px; width:min(94%, 560px); aspect-ratio:3 / 1;
-        background:var(--gc-cover) no-repeat center / contain;
+        background:var(--gc-room-cover,var(--gc-cover)) no-repeat center / contain;
     }
     .gc-channel-art #channel-header .channel-header__title::before {
         content:""; display:inline-block; pointer-events:none; flex:none;
         width:84px; height:28px; margin-inline-end:8px;
-        background:var(--gc-cover) no-repeat center / contain;
+        background:var(--gc-room-cover,var(--gc-cover)) no-repeat center / contain;
     }
     @media(min-width:1150px) {
         .gc-channel-art #channel-header .channel-header__title::before {

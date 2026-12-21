@@ -10,6 +10,7 @@ from playwright.async_api import async_playwright, expect
 
 from ghostco.drive import Drive
 from tools import (
+    lab_channel_covers,
     lab_channel_groups,
     lab_channel_groups_ui,
     lab_department_access,
@@ -358,6 +359,8 @@ async def verify(mm, browser, output):
     ) as page:
         await lab_channel_groups_ui.exercise(page, rooms, output)
         await lab_departments_ui.exercise(mm, page, sales, dev, output)
+        await lab_channel_covers.exercise(mm, page, sales, dev, output)
+        print("PASS channel headers, discarded preview, switching and restore", flush=True)
         print(
             "PASS two-way switching, removal, retained membership and same-name files", flush=True
         )
@@ -394,6 +397,7 @@ async def verify(mm, browser, output):
         await page.wait_for_url(f"{mm.site}/labteam/channels/{dev['name']}")
         await page.locator("#navbar .gc-pocket:visible").first.wait_for()
         print("PASS narrow department selection (390 CSS pixels)", flush=True)
+        await lab_channel_covers.phone(mm, page, output)
 
 
 async def run():

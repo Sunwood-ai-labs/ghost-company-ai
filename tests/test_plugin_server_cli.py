@@ -4,10 +4,11 @@ import json
 import subprocess
 import sys
 import tarfile
+from importlib.resources import files
 
 import pytest
 
-from ghostco.plugin import ID
+from ghostco.plugin import ID, channel_covers
 
 
 def run_plugin(output, *args):
@@ -51,7 +52,18 @@ def test_server_and_browser_archives(tmp_path):
             assert not name.startswith(f"{ID}/server/")
             assert web.getmember(name).mode == package.getmember(name).mode == 0o644
             if name != manifest:
-                assert web.extractfile(name).read() == package.extractfile(name).read()
+                full_bytes = package.extractfile(name).read()
+                if name == f"{ID}/webapp/dist/main.js":
+                    # The server build alone carries the gallery and its channel API.
+                    browser_files = files("ghostco.browser")
+                    for section in ("cover-api.js", "cover-file.js", "covers.js"):
+                        chunk = browser_files.joinpath(section).read_text("utf-8").encode() + b"\n"
+                        assert full_bytes.count(chunk) == 1
+                        full_bytes = full_bytes.replace(chunk, b"")
+                    gallery = json.dumps(channel_covers()).encode()
+                    assert full_bytes.count(gallery) == 1
+                    full_bytes = full_bytes.replace(gallery, b"null")
+                assert web.extractfile(name).read() == full_bytes
 
 
 @pytest.mark.parametrize(

@@ -10,6 +10,13 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
+## v0.7.0 のチャンネル別ヘッダー
+
+[ヘッダー画像の設定 #87](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/87) を [v0.7.0](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/20) に追加しました。営業は右上がりの矢印、開発はノート PC、品質保証は盾、運用はレンチと歯車が目印です。小さな見出しでも、色と形の両方で見分けられるようにします。
+
+- 「会社メニュー → ヘッダー画像」で、8 種類のイラストか手元の画像を選び、チャンネル名と並べて確認してから保存できます。「標準」を選ぶと従来の絵に戻ります。
+- 変更できるのは、そのチャンネルの設定を編集できる参加者です。チャンネルを切り替えたときの表示、同時編集、別の参加者への反映、スマホ幅での操作を検査します。
+
 ## v0.6.0 の案件追跡
 
 [GitHub・Gitea 連携 #85](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/85) を [v0.6.0](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/19) に追加しました。仕様書や配布資料を共有ストレージに置いたまま、リンとの本人 DM から案件ごとの Issue・PR と検査結果を確認できます。
