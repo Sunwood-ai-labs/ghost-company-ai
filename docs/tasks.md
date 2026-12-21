@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **92 / 98**　`█████████▍ 93.9%`
+確認済み **93 / 99**　`█████████▍ 93.9%`
 
-登録99件のうち対象外1件を除き、77件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録100件のうち対象外1件を除き、78件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 1 ・ 進行中 1 ・ 計画 2 ・ 保留 2
+一部 1 ・ 進行中 3 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -36,6 +36,7 @@
 | v0.6.0 | 2 / 2 | `██████████ 100%` |
 | v0.7.0 | 1 / 1 | `██████████ 100%` |
 | v0.8.0 | 7 / 7 | `██████████ 100%` |
+| v0.8.1 | 1 / 1 | `██████████ 100%` |
 | 未定 | 0 / 6 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -138,9 +139,10 @@
 | [#92](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/92) | BOT92 | 開発 | v0.8.0 | 確認済み | 複数の個体で会話、反応、未読、資料の版とボードの競合を確かめる。Mattermostの非公開資料を勝手に渡さない | [資料](../docs/ghost-runtime.md) |
 | [#93](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/93) | BOT93 | 開発 | v0.8.0 | 確認済み | モデルの選択、試験用ACPクライアントとの通信、予算、承認範囲、管理画面を検査する。状態照会でインストールや起動を行わない | [資料](../docs/ghost-runtime.md) |
 | [#94](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/94) | BOT94 | 開発 | v0.8.0 | 確認済み | 隔離した会社で依頼を受け、複数担当の報告を元の数値と照合する。指摘の反映と手順の再利用まで記録する | [資料](../docs/ghost-runtime.md) |
-| [#95](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/95) | BOT95 | 開発 | 未定 | 計画 | 許可した外部アカウントで認証と宛先を照合し、送達・取消・解除後の拒否と通信範囲を確認する | [資料](../docs/ghost-runtime.md) |
+| [#95](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/95) | BOT95 | 開発 | 未定 | 進行中 | 許可した外部アカウントで認証と宛先を照合し、送達・取消・解除後の拒否と通信範囲を確認する | [資料](../docs/ghost-runtime.md) |
 | [#96](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/96) | BOT96 | 運用 | 未定 | 進行中 | 継続運転の期間と停止条件を決め、予定の重複や担当別の引き継ぎと訂正件数を同等の条件で測定する | [資料](../docs/verification.md) |
-| [#97](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/97) | BOT97 | 開発 | 未定 | 計画 | デスクトップアプリの入力優先と通知・待受・再起動後の復旧を実機で検証する | [資料](../docs/verification.md) |
+| [#97](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/97) | BOT97 | 開発 | 未定 | 進行中 | デスクトップアプリの入力優先と通知・待受・再起動後の復旧を実機で検証する | [資料](../docs/verification.md) |
+| [#98](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/98) | BOT98 | 開発 | v0.8.1 | 確認済み | Windowsの深い保存先で同じ会話の履歴とメモを再読し、停止後に別の会話で回答を受け取る | [資料](../docs/verification.md) |
 
 ## 比較元からたどる
 

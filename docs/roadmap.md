@@ -10,6 +10,10 @@
 
 [タスクの進捗と受入条件](tasks.md) · [原典の画面一覧](ghost-pages.md) · [公開 Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestones)
 
+## v0.8.1　Windows で深い保存先を使う
+
+[本人 DM の保存先を維持する修正](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/98)では、受信機のホームを変えずに、質問の続きと明示的に保存したメモを読み戻せます。[更新手順](guides/v0.8.1.md)と[実測した範囲](verification.md)を掲載しています。
+
 ## v0.8.0 の Ghost Bot 連携
 
 [本人 DM の操作と管理画面](guides/v0.8.0.md) · [導入手順](ghost-runtime.md) · [82項目の検証範囲](comparison/ghost-v080.md) · [v0.7.0 時点](comparison/ghost-v070.md)
