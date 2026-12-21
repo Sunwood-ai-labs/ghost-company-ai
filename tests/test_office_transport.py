@@ -1,8 +1,10 @@
 import json
 import unittest
+from dataclasses import replace
 
 import httpx
 
+from ghostco.drive import Revision
 from ghostco.mattermost import Mattermost, Post
 
 OWNER, BOT, ROOM, DM, ROOT, REPLY, TOPIC, OTHER = (c * 26 for c in "obcdrptx")
@@ -185,6 +187,87 @@ class OfficeTests(unittest.IsolatedAsyncioTestCase):
         await self.mm.contribute(ROOM, ROOT, "Dev", "若葉会議室", discussion=False)
         self.assertEqual(self.sent[-1]["message"], "若葉会議室")
         self.assertEqual(self.sent[-1]["props"], {"ghostco_role": "Dev"})
+
+    async def test_discussion_citation_serializes_selected_revision_without_private_fields(self):
+        citation = Revision(
+            "1" * 32,
+            ROOM,
+            "展示会",
+            "要件.md",
+            OWNER,
+            "2" * 64,
+            2,
+            128,
+            123,
+        )
+        await self.mm.contribute(
+            ROOM,
+            ROOT,
+            "Research",
+            "資料の事実を確認します。",
+            discussion=True,
+            citation=citation,
+        )
+
+        self.assertEqual(self.sent[-1]["channel_id"], ROOM)
+        self.assertEqual(self.sent[-1]["root_id"], ROOT)
+        self.assertEqual(
+            self.sent[-1]["props"],
+            {
+                "ghostco_role": "Research",
+                "ghostco_discussion": "1",
+                "ghostco_citation": json.dumps(
+                    {
+                        "id": citation.id,
+                        "case": citation.case,
+                        "name": citation.name,
+                        "version": citation.version,
+                        "author": citation.author,
+                    },
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                ),
+            },
+        )
+        self.assertNotIn("digest", self.sent[-1]["props"]["ghostco_citation"])
+        self.assertNotIn("size", self.sent[-1]["props"]["ghostco_citation"])
+        self.assertNotIn("created", self.sent[-1]["props"]["ghostco_citation"])
+        self.assertNotIn(DM, str(self.sent[-1]))
+
+    async def test_discussion_citation_rejects_private_foreign_or_malformed_revision(self):
+        citation = Revision(
+            "1" * 32,
+            ROOM,
+            "展示会",
+            "要件.md",
+            OWNER,
+            "2" * 64,
+            2,
+            128,
+            123,
+        )
+        cases = (
+            ("not a discussion", citation, False),
+            ("private room", replace(citation, channel=DM, name="private.txt"), True),
+            ("foreign room", replace(citation, channel="f" * 26), True),
+            ("malformed revision", replace(citation, id="broken"), True),
+            ("invalid author", replace(citation, author="bad"), True),
+            ("invalid name", replace(citation, name="../copy.md"), True),
+            ("invalid version", replace(citation, version=True), True),
+        )
+        for label, item, discussion in cases:
+            with self.subTest(label=label):
+                before = len(self.sent)
+                with self.assertRaises((ValueError, RuntimeError)):
+                    await self.mm.contribute(
+                        ROOM,
+                        ROOT,
+                        "Research",
+                        "資料の事実を確認します。",
+                        discussion=discussion,
+                        citation=item,
+                    )
+                self.assertEqual(len(self.sent), before)
 
     async def test_workspace_metadata_is_bounded(self):
         from ghostco.names import Names

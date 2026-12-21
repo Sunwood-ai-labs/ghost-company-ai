@@ -14,7 +14,7 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
 from .briefs import Brief
-from .drive import Drive, Revision
+from .drive import Drive, Revision, validate_revision
 from .names import Names
 from .office import LABEL
 
@@ -417,7 +417,14 @@ class Mattermost:
         return Drive(self._client, self._api.removesuffix("/api/v4"), self._token, self._bot)
 
     async def contribute(
-        self, channel: str, root: str, role: str, text: str, *, discussion: bool = False
+        self,
+        channel: str,
+        root: str,
+        role: str,
+        text: str,
+        *,
+        discussion: bool = False,
+        citation: Revision | None = None,
     ) -> None:
         """Post read-only discussion text with no private reply metadata."""
         from .meeting import response
@@ -427,6 +434,18 @@ class Mattermost:
         props = {"ghostco_role": role}
         if discussion:
             props["ghostco_discussion"] = "1"
+        if citation is not None:
+            validate_revision(citation)
+            if not discussion or citation.channel != channel:
+                raise ValueError("相談と資料の部屋を照合できません。")
+            props["ghostco_citation"] = json.dumps(
+                {
+                    field: getattr(citation, field)
+                    for field in ("id", "case", "name", "version", "author")
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
         await self._deliver(channel, root, format_message(response(text)), props)
 
     async def private_drive(self, channel: str, root: str) -> Drive:

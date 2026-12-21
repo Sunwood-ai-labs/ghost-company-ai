@@ -17,6 +17,9 @@
 #gc-workspace .gc-drive-field { display: grid; gap: 5px; margin: 0; font-weight: 600; font-size: 14px; }
 #gc-workspace .gc-drive-trail { background: #f5f3ff; color: #444479; border-radius: 10px; padding-right: 14px; margin-bottom: 10px; }
 #gc-workspace .gc-drive-trail span { text-align: right; }
+#gc-workspace .gc-drive-newer:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; justify-content:space-between; padding:8px 12px; margin-top:10px; border:1px solid #d5a348; border-radius:10px; background:#fff6df; color:#5e4116; }
+#gc-workspace .gc-drive-newer span { flex:1 1 198px; font-weight:600; line-height:1.5; }
+#gc-workspace .gc-drive-newer button { min-height:44px; }
 #gc-workspace .gc-drive-results section { margin-top: 15px; }
 #gc-workspace .gc-drive-results h4 { margin: 0; font-size: 15px; line-height: 1.5; display: flex; align-items: center; gap: 9px; padding: 8px 0; color: var(--gc-ink); }
 #gc-workspace .gc-drive-results h4::before { content:""; width:16px; height:12px; border-radius:3px; border-top:3px solid #cf8c30; background:#ffe19a; flex-shrink:0; }
@@ -24,9 +27,10 @@
 #gc-workspace .gc-drive-item:hover { background: #f5f3ff; border-color:var(--gc-ink); }
 #gc-workspace .gc-drive-item span { background:#dcf5e7; color:#22563f; font-size: 13px; padding: 2px 8px; border-radius: 8px; }
 #gc-workspace .gc-drive-by, #gc-workspace .gc-library small { color: #535373; font-size: 13px; line-height: 1.55; font-weight:400; }
+#gc-workspace .gc-library :where(strong,small,.gc-note,.gc-drive-by) { min-width:0; overflow-wrap:anywhere; word-break:normal; }
 #gc-workspace .gc-drive-item small { grid-column: 1/-1; }
 #gc-workspace .gc-drive-sheet { background: #fffefb; border: 1px solid #ddd9e4; padding: 20px; margin: 14px 0; border-radius: 9px; box-shadow: 0 3px 9px #31255b0b; }
-#gc-workspace .gc-drive-sheet pre { display:block; margin:0; padding:0; border:0; background:transparent; color: #242242; font: 400 16px/1.85 "Noto Sans JP",sans-serif; max-height: 40vh; white-space:pre-wrap; overflow:auto; overflow-wrap:anywhere; tab-size:4; }
+#gc-workspace .gc-drive-sheet pre { display:block; margin:0; padding:0; border:0; background:transparent; color: #242242; font: 400 16px/1.85 "Noto Sans JP",sans-serif; max-height: 40vh; white-space:pre-wrap; word-break:normal; overflow:auto; overflow-wrap:anywhere; tab-size:4; }
 #gc-workspace .gc-drive-warning { color: #8c2f31; }
 #gc-workspace .gc-drive-saved { color: #20543d; background: #e2f9ec; padding: 6px 10px; border-radius:8px; }
 #gc-workspace .gc-library :focus-visible { outline:3px solid var(--gc-ink); outline-offset:2px; }

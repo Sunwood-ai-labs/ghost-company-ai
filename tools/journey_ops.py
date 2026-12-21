@@ -175,6 +175,7 @@ async def exercise(mm, page, room_url, other_url, output):
         await shot("op-01")
         stage = "op_01_cancel"
         await row(night).click()
+        require(f"{sun} 23:40 – {mon} 08:15 JST" in await planner.inner_text())
         await action("cancel").click()
         await action("confirm-cancel").click()
         await expect(action("canceled")).to_have_attribute("aria-pressed", "true")

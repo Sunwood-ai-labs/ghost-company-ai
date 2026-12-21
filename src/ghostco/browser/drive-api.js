@@ -19,9 +19,12 @@ function ghostDriveClient(site, user, channel, current) {
     requireValid(identity(user) && identity(channel) && typeof current === "function");
     let url;
     try { url = new URL(site); } catch { throw new DriveError("invalid"); }
-    requireValid(typeof site === "string" && url.origin === location.origin &&
-        (url.protocol === "https:" || (url.protocol === "http:" &&
-            ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))) &&
+    requireValid(typeof site === "string");
+    if (url.origin !== location.origin ||
+        !(url.protocol === "https:" || (url.protocol === "http:" &&
+            ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))))
+        throw new DriveError("origin");
+    requireValid(
         !site.endsWith("/") && !/[\s\\?#\x00-\x1f\x7f]/.test(site) &&
         site === url.origin + (url.pathname === "/" ? "" : url.pathname) &&
         !/%(?:2f|5c)/i.test(url.pathname));

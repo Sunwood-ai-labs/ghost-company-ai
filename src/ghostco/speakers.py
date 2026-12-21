@@ -3,6 +3,7 @@
 import asyncio
 import re
 
+from .drive import Revision
 from .mattermost import Mattermost, _id
 from .names import DEFAULT_NAMES, Names
 
@@ -97,11 +98,20 @@ class Speakers:
         await self._clients[role].announce(channel, root, text, role=role)
 
     async def respond(
-        self, role: str, channel: str, root: str, text: str, *, discussion: bool = False
+        self,
+        role: str,
+        channel: str,
+        root: str,
+        text: str,
+        *,
+        discussion: bool = False,
+        citation: Revision | None = None,
     ) -> None:
         if self._closed or not self._aliases or role not in STAGES:
             raise RuntimeError("発言用 Bot と担当を確認してください")
-        await self._clients[role].contribute(channel, root, role, text, discussion=discussion)
+        await self._clients[role].contribute(
+            channel, root, role, text, discussion=discussion, citation=citation
+        )
 
     async def announce(self, channel: str, root: str, role: str) -> None:
         if self._closed or not self._aliases:

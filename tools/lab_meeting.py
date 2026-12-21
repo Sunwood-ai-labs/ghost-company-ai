@@ -32,6 +32,7 @@ from tools.lab_speakers import provision, ready
 from tools.lab_team import INITIAL, fixture
 
 ROOM = "若葉会議室"
+NEW_DOCUMENT = "別版には朝会の案内があります。"
 DOCUMENT = f"社内説明会の会場は{ROOM}です。新入社員12人が参加します。登壇者のパソコンを会場の投影機に接続し、遠隔拠点にも音声を配信します。"
 ASK = "会場名を入れて、説明会の準備を一つずつ提案して。調査は参加人数、開発は投影、検査は音声を担当してください。"
 MORE = "さっきの説明会の会場名だけ、もう一度教えてください。"
@@ -166,10 +167,16 @@ async def check_discussion(thread, posts, *, english):
         expected = titles[role] + suffix
         await label.filter(has_text=expected).wait_for()
         require((await label.inner_text()).strip() == expected)
-        visible = (await card.inner_text()).strip()
-        require(
-            visible.startswith(expected) and visible[len(expected) :].strip() == post["message"]
-        )
+        visible = (await card.locator("p").inner_text()).strip()
+        require(visible == post["message"])
+        if "ghostco_citation" in post["props"]:
+            button = card.locator("button[data-gc-file]")
+            await button.wait_for()
+            require(
+                "v1" in await button.inner_text()
+                if english
+                else "第1版" in await button.inner_text()
+            )
         require(
             await label.evaluate("""label => {
             const el = label.closest('.gc-discussion');
@@ -197,6 +204,31 @@ async def check_discussion(thread, posts, *, english):
         await thread.evaluate("""el => el.scrollWidth <= el.clientWidth + 1 &&
         document.documentElement.scrollWidth <= innerWidth + 1""")
     )
+
+
+async def check_revision(page, thread, mm, output, *, english):
+    from playwright.async_api import expect
+
+    await thread.locator(".gc-discussion:visible button[data-gc-file]").first.click()
+    drive = page.locator("#gc-workspace .gc-library:visible")
+    selector = drive.locator("[data-drive=version]")
+    preview = drive.locator("[data-drive=preview]")
+    latest = drive.locator("[data-drive=latest]")
+    await expect(selector).to_have_value("1")
+    await expect(preview).to_have_text(DOCUMENT)
+    await expect(latest).to_have_text("Open latest (v2)" if english else "最新版を開く（第2版）")
+    await expect(latest).to_be_in_viewport()
+    suffix = "en" if english else "ja"
+    await _shot(page, mm, output / f"office-meeting-cited-{suffix}.png")
+    await latest.click()
+    await expect(selector).to_have_value("2")
+    await expect(selector).to_be_focused()
+    await expect(preview).to_have_text(NEW_DOCUMENT)
+    await expect(latest).to_have_count(0)
+    await _shot(page, mm, output / f"office-meeting-latest-{suffix}.png")
+    await page.keyboard.press("Escape")
+    await expect(drive).to_have_count(0)
+    await expect(thread.locator(".gc-discussion:visible")).to_have_count(3)
 
 
 async def capture(mm, posts, output):
@@ -253,6 +285,7 @@ async def capture(mm, posts, output):
             output.mkdir(parents=True, exist_ok=True)
             await check_discussion(thread, posts, english=False)
             await _shot(page, mm, output / "office-meeting.png")
+            await check_revision(page, thread, mm, output, english=False)
             await mm.api(f"/users/{mm.owner}/patch", {"locale": "en"}, method="PUT")
             try:
                 require((await mm.api("/users/me"))["locale"] == "en")
@@ -284,6 +317,7 @@ async def capture(mm, posts, output):
                 await page.evaluate("document.fonts.ready.then(() => true)")
                 await check_discussion(thread, posts, english=True)
                 await _shot(page, mm, output / "office-meeting-tablet-en.png")
+                await check_revision(page, thread, mm, output, english=True)
             finally:
                 await mm.api(f"/users/{mm.owner}/patch", {"locale": "ja"}, method="PUT")
         finally:
@@ -317,6 +351,19 @@ async def exercise(mm, channel, speakers, revision, answers, failures, task):
                 body = post["message"]
                 if i < 3:
                     require(post["props"].get("ghostco_discussion") == "1")
+                    if i == 0:
+                        require(
+                            json.loads(post["props"]["ghostco_citation"])
+                            == {
+                                "case": revision.case,
+                                "name": revision.name,
+                                "id": revision.id,
+                                "author": revision.author,
+                                "version": 1,
+                            }
+                        )
+                    else:
+                        require("ghostco_citation" not in post["props"])
                     require(body == format_message(" ".join(answer.split())))
                     match = on_topic(role, body)
                     print(
@@ -328,6 +375,7 @@ async def exercise(mm, channel, speakers, revision, answers, failures, task):
                     require(match)
                 else:
                     require("ghostco_discussion" not in post["props"])
+                    require("ghostco_citation" not in post["props"])
                     exact = body.strip(" 。．.") == ROOM
                     print(f"Observed follow-up exact={exact} chars={len(body)}", flush=True)
                     if not exact and (destination := os.getenv("GHOSTCO_SCREEN_DIR")):
@@ -378,9 +426,7 @@ async def run():
             revision = await drive.put(channel, "社内説明会", "開催案内.md", 0, DOCUMENT.encode())
             require(re.fullmatch("[0-9a-f]{32}", revision.id) and revision.channel == channel)
             require(await drive.read(revision) == DOCUMENT.encode())
-            newer = await drive.put(
-                channel, revision.case, revision.name, 1, "別版には朝会の案内があります。".encode()
-            )
+            newer = await drive.put(channel, revision.case, revision.name, 1, NEW_DOCUMENT.encode())
             require(newer.version == 2 and revision.version == 1)
             dm = await mm.post(f"{PRIVATE}の{APPROVAL}")
             require(dm["channel_id"] == mm.dm and dm["message"] == f"{PRIVATE}の{APPROVAL}")
