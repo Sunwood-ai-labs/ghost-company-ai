@@ -168,6 +168,13 @@ function mountWorkspace(registry, store, openGuide, logo) {
             ? people : ["リン", "シオリ", "タクミ", "ミオ"];
     }
     function assign(c, items) {
+        const coordinator = peopleFor(items)[0];
+        if (c?.type === "D" || allowed(c)) {
+            put(content, "p", tr(
+                "受付だけに相談するには、"+coordinator+"とのDMで「"+coordinator+"、」から新しい質問を始めます。接続先は !models で確認できます。",
+                "For an answer from "+displayName(coordinator)+" alone, start a new post in their DM with “"+displayName(coordinator)+", ”. Use !models to see the assigned connection."
+            ), "gc-note");
+        }
         if (!allowed(c)) {
             put(content, "p", tr("仕事を頼むには、登録した非公開チャンネルかグループDMを開いてください。", "Open a registered private channel or group DM to request work."));
             return;
@@ -212,7 +219,7 @@ function mountWorkspace(registry, store, openGuide, logo) {
             hour: "2-digit", minute: "2-digit", hour12: false});
         if (!items.length) {
             put(content, "h3", tr("表示できる案件はありません", "No cases to show"));
-            put(content, "p", allowed(c) ? tr("部屋で依頼の下の「返信」を開くと、読み込んだ案件がここに並びます。", "Open the replies under a request. Cases loaded in this room will appear here.")
+            put(content, "p", allowed(c) ? tr("相談への提案は元のスレッドに残ります。作業を依頼したら、その「返信」を開くと案件がここに並びます。", "Discussion proposals stay in the original thread. Open the replies under a work request to see the case here.")
                 : tr("依頼した部屋を開いてから「案件」を選んでください。", "Go to the original room, then choose Cases."));
             return;
         }

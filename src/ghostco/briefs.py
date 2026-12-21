@@ -93,8 +93,8 @@ def saved(name, role, alias, model, missing):
     }[role]
     ja_tip, en_tip = (
         (
-            "このDMで新しい質問を送ると、応答を試せます。",
-            "Send a new question in this DM to try it.",
+            f"このDMで「{name}、」から新しい質問を始めてください。受付だけが答えます。",
+            f"Start a new DM post with “{display(name, 'en')}, ” to ask only the coordinator.",
         )
         if role == "single" and not missing[0]
         else (

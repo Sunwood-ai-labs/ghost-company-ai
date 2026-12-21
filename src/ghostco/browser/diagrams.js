@@ -78,9 +78,13 @@ function registerRich(registry, store, frameUrl, openFile) {
                 : "この図を表示できません。対応する構文を確認してください。";
         return h("figure", {className:"gc-figure", "data-language":language,
             tabIndex:raw ? 0 : undefined, "aria-description":raw ? error : undefined,
-            onFocus:raw ? e => {
-                if (e.target === e.currentTarget) e.currentTarget.scrollIntoView({block:"center", inline:"nearest"});
-            } : undefined},
+            onFocus:e => {
+                if (e.target === e.currentTarget) {
+                    e.currentTarget.scrollIntoView({block:"center", inline:"nearest"});
+                } else if (e.target.matches?.("button:focus-visible")) {
+                    e.currentTarget.scrollIntoView({block:"start", inline:"nearest"});
+                }
+            }},
             h("figcaption", null, title, !raw && h("button", {type:"button",
                 onClick: e => { e.stopPropagation(); showText(!original); }}, toggle)),
             raw && h("p", {role:"status"}, error),
@@ -89,7 +93,7 @@ function registerRich(registry, store, frameUrl, openFile) {
             !raw && loaded && h("iframe", {sandbox:"allow-scripts", src:frameUrl, title, ref:frame,
                 referrerPolicy:"no-referrer", hidden:original, style:{height:height+"px"}}));
     }
-    function MeasuredArticle({onHeightChange, lang, children, className="gc-rich"}) {
+    function MeasuredArticle({onHeightChange, lang, children, className="gc-rich", figures, uiLang}) {
         const node = useRef(null);
         useEffect(() => {
             if (!node.current || typeof onHeightChange !== "function") return;
@@ -102,7 +106,33 @@ function registerRich(registry, store, frameUrl, openFile) {
             observer.observe(node.current);
             return () => observer.disconnect();
         },[onHeightChange]);
-        return h("article", {className, lang, ref:node}, children);
+        if (!figures?.length) return h("article", {className, lang, ref:node}, children);
+        // The last item in a long post is adjacent to the composer in the tab order.
+        // Keep all targets local to this rendered copy (channel or thread).
+        const jump = (event, index) => {
+            event.stopPropagation();
+            const figure = node.current?.querySelectorAll(".gc-figure")[index];
+            if (figure) (figure.querySelector("figcaption button") || figure).focus();
+        };
+        const back = event => {
+            if (event.key !== "Escape" || event.isComposing) return;
+            const figure = event.target.closest(".gc-figure");
+            if (!figure) return;
+            const index = Array.from(node.current.querySelectorAll(".gc-figure")).indexOf(figure);
+            const destination = node.current.querySelectorAll(".gc-figure-nav button")[index];
+            if (!destination?.getClientRects().length) return;
+            event.preventDefault();
+            event.stopPropagation();
+            destination.focus();
+        };
+        const label = uiLang === "en" ? "Find a diagram" : "図を選ぶ";
+        return h("article", {className, lang, ref:node, onKeyDown:back}, children,
+            h("nav", {className:"gc-figure-nav", lang:uiLang, "aria-label":label},
+                h("span", null, label),
+                ...figures.map((type, i) => h("button", {
+                    type:"button", key:i, onClick:event => jump(event, i)
+                }, (i+1) + ". " + (type === "sysml" ? "SysML v2" : "Mermaid")))));
+
     }
     function RichPost({postId, onHeightChange}) {
         const [, refresh] = useState(0);
@@ -110,7 +140,7 @@ function registerRich(registry, store, frameUrl, openFile) {
             const read = () => {
                 const e = store.getState().entities;
                 const p = e.posts.posts[postId];
-                return [p, e.users.profiles[p?.user_id], e.channels.channels[p?.channel_id],e.users.currentUserId,e.channels.currentChannelId];
+                return [p, p?.props?.ghostco_citation ? e.posts.posts[p.root_id] : null, e.users.profiles[p?.user_id], e.channels.channels[p?.channel_id],e.users.currentUserId,e.channels.currentChannelId];
             };
             let before = read();
             const stop = store.subscribe(() => {
@@ -135,10 +165,10 @@ function registerRich(registry, store, frameUrl, openFile) {
         const copy = replyCopy(e, p, lang);
         const card = copy && replyElements(h, copy, lang);
         const className = copy && (copy.label ? "gc-rich gc-discussion" : "gc-rich gc-brief gc-" + copy.layout);
-        if (p.props?.ghostco_drive) {
-            if (!openFile) return null;
-            const links=fileLinks(e,p);
-            if (!links.length) return null;
+        if (p.props?.ghostco_drive || (copy?.label && p.props?.ghostco_citation)) {
+            const links = openFile ? fileLinks(e,p) : [];
+            // A missing or edited parent invalidates the shortcut, not the proposal label.
+            if (!links.length) return copy?.label ? h(MeasuredArticle,{onHeightChange,lang,className}, ...card) : null;
             const buttons = links.map(file=>h("button", {
                     type:"button", key:file.id, "aria-haspopup":"dialog", "data-gc-file":file.id,
                     onClick:event=>{
@@ -165,13 +195,13 @@ function registerRich(registry, store, frameUrl, openFile) {
         if (!answer && !structured && (!author || (author.is_bot && !ownAnswer) ||
             !/^```(?:mermaid|sysml)\r?$/m.test(p.message) || /!(?:approve|reject)\b/i.test(p.message))) return null;
         const text = answer || p.message;
-        let figures = 0;
+        const figures = [];
         const blocks = renderRichText(h, text, (language, code, key) => {
-            figures++;
+            figures.push(language);
             return h(Figure, {key:key + "-" + lang, language, code, lang});
         });
-        if (!answer && !structured && !figures || blocks.length === 1 && typeof blocks[0] === "string") return null;
-        return h(MeasuredArticle, {onHeightChange, lang:structured || answer ? replyLanguage(text) : lang},
+        if (!answer && !structured && !figures.length || blocks.length === 1 && typeof blocks[0] === "string") return null;
+        return h(MeasuredArticle, {onHeightChange, figures, uiLang:lang, lang:structured || answer ? replyLanguage(text) : lang},
             answer && h("div", {className:"gc-report-label"}, p.message.split("\n")[1] + "　Dev"),
             ...blocks);
     }

@@ -51,7 +51,7 @@ def _label(value: str) -> None:
     _require(len(value.encode("utf-8")) <= 255)
 
 
-def _validate(item: Revision) -> Revision:
+def validate_revision(item: Revision) -> Revision:
     _require(isinstance(item, Revision))
     _identifier(item.channel)
     _identifier(item.author)
@@ -71,7 +71,7 @@ def _revision(row: object, channel: str) -> Revision:
     except TypeError:
         raise DriveError("Invalid drive revision") from None
     _require(item.channel == channel)
-    return _validate(item)
+    return validate_revision(item)
 
 
 def _decode(body: bytes) -> object:
@@ -161,7 +161,7 @@ class Drive:
         return items
 
     async def read(self, revision: Revision) -> bytes:
-        _validate(revision)
+        validate_revision(revision)
         data = await self._request(revision.channel + "/" + revision.id, revision.size)
         _require(len(data) == revision.size and hashlib.sha256(data).hexdigest() == revision.digest)
         return data

@@ -10,7 +10,7 @@
 
 The human owner sets priorities and approves each run. Rin handles requests, Shiori looks things up, Takumi proposes changes and Mio checks the submitted revision. In a private room, ask for opinions on a specific document or send the team a task. Execution decisions stay in the owner’s direct messages.
 
-[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.4.2](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.4.2) · [What changed](docs/releases/v0.4.2.md) · [Employee runtimes](docs/harnesses.md) · [15 browser tests across five roles](docs/journey-results.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
+[Try the local demo](#try-the-local-demo) · [Connect Mattermost](docs/getting-started.md) · [Download v0.4.2](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/tag/v0.4.2) · [What changed](docs/releases/v0.4.2.md) · [Employee runtimes](docs/harnesses.md) · [15 scripted browser tests](docs/journey-results.md) · [Five AI agents exploring Mattermost (Japanese)](docs/live-personas.md) · [Test results](docs/controlled-results.md) · [Roadmap](docs/roadmap.md) · [Task progress](docs/tasks.md) · [Issues](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues)
 
 <p align="center">
   <a href="assets/screens/v0.4.2/meeting.png"><img src="assets/screens/v0.4.2/meeting.png" alt="Research, Development and QA suggest preparations for a meeting of twelve in a Mattermost thread"></a>

@@ -11,7 +11,7 @@ const {ghostAgenda, ghostPlans, ghostPlanFields} = vm.runInNewContext(
     ['agenda.js', 'plans.js', 'plan-fields.js'].map(source).join('\n') +
     '\n({ghostAgenda, ghostPlans, ghostPlanFields})');
 const agenda = ghostAgenda();
-const {create, read, move, draft} = ghostPlanFields(agenda);
+const {create, read, move, draft, formFields, shiftStart, endChanged} = ghostPlanFields(agenda);
 const id = '0123456789abcdef';
 const form = Object.freeze({
     title: '打ち合わせ', kind: 'goal', role: 'qa', startDate: '2024-02-28', endDate: '2024-02-29',
@@ -44,6 +44,28 @@ test('更新はフォームのID、削除指定、版番号を無視してJSTの
         end: '2024-02-29T01:00', allDay: false, repeat: 'weekly', note: form.note,
         deleted: false, revision: 4,
     });
+});
+
+test('開始日時の変更は既存の長さを保ち、途中入力では終了を動かさない', () => {
+    const multiDay = Object.freeze({...previous, start: '2024-02-28T23:30', end: '2024-03-01T01:00'});
+    const fields = formFields(multiDay);
+    const shifted = shiftStart(fields, {startDate: '2024-03-30'});
+    assert.equal(shifted.endDate, '2024-04-01');
+    assert.equal(shifted.endTime, '01:00');
+    assert.equal(read(multiDay, shifted).end, '2024-04-01T01:00');
+    const explicitEnd = endChanged(fields, {endDate: '2024-03-05'});
+    assert.equal(shiftStart(explicitEnd, {startDate: '2024-03-30'}).endDate, '2024-03-05');
+
+    const timeShifted = shiftStart(fields, {startTime: '22:30'});
+    assert.equal(timeShifted.endDate, '2024-03-01');
+    assert.equal(timeShifted.endTime, '00:00');
+    assert.equal(shiftStart(fields, {startDate: '2024-02'}), null);
+    assert.equal(fields.endDate, '2024-03-01');
+
+    const allDay = Object.freeze({...multiDay, start: '2024-02-28T00:00', end: '2024-03-02T00:00', allDay: true});
+    const allDayShifted = shiftStart(formFields(allDay), {startDate: '2024-03-30'});
+    assert.equal(allDayShifted.endDate, '2024-04-01');
+    assert.equal(read(allDay, allDayShifted).end, '2024-04-02T00:00');
 });
 
 test('終日は最終日を含め、月をまたいで翌日0時に終了', () => {

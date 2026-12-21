@@ -1,4 +1,23 @@
 /* Palette sampled from ghost-office.png. Use deeper ink for small text. */
+/* Mattermost translates the closed mobile drawer offscreen but leaves its
+   channels in the tab order. The open and desktop lists stay accessible. */
+@media screen and (max-width:768px) {
+    html.gc-enabled #SidebarContainer:has(> .mobileSidebarHeader):not(.move--right) {
+        /* Mattermost sets visibility:visible on the individual links. */
+        visibility:hidden;
+        interactivity:inert;
+    }
+    html.gc-enabled #SidebarContainer:has(> .mobileSidebarHeader):not(.move--right) * {
+        visibility:hidden !important;
+    }
+}
+@media (forced-colors:active) {
+    html.gc-enabled #navbar button.navbar-toggle svg,
+    html.gc-enabled #navbar button.navbar-toggle svg path {fill:ButtonText !important;}
+    html.gc-enabled #SidebarContainer :is(a,button,[tabindex]):focus-visible {
+        outline:3px solid Highlight !important; outline-offset:-4px !important;
+    }
+}
 html.gc-enabled {
     --gc-paper: #fef7ed;
     --gc-peach: #fecbb1;

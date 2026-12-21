@@ -52,6 +52,7 @@ for (const lang of ["en","ja"]) {
             assert.ok(body.includes(term),term);
         }
         assert.ok(body.includes(lang==="ja"?"本人用ツール":"Owner tools"));
+        assert.ok(body.includes(lang==="ja"?"「Rin、」":"“Rin, ”"));
         const hints=nodes.filter(n=>n.className==="gc-chat-command");
         assert.ok(hints.every(n=>n.tag==="strong" && n.parent.tag==="p" && !n.action && !n.href));
         assert.deepEqual(hints.map(n=>n.textContent),[

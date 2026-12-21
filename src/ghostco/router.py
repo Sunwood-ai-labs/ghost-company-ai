@@ -84,6 +84,18 @@ _DECIDE = re.compile(r"!(adopt|decline|revise) (P[0-9a-f]{63}|R-[0-9A-F]{4}-[0-9
 _CHOICES = {"adopt": "採用", "decline": "見送り", "revise": "再修正"}
 
 
+def _personal_question(text: str, names: Names) -> str:
+    """Recognize a salutation at the start of a fresh owner DM."""
+    names_for_chat = {name for name, role in names.aliases.items() if role == "team"}
+    names_for_chat.add(briefs.display(names.Coordinator, "en"))
+    match = re.fullmatch(
+        r"([ぁ-ゖァ-ヶーA-Za-z]+)(?:だけに相談)?[、,，:：。]\s*(.+)", text, re.DOTALL
+    )
+    if not match or match[1].casefold() not in {name.casefold() for name in names_for_chat}:
+        return ""
+    return match[2].strip()
+
+
 def _reply_instructions(question: str) -> str:
     if _ONE_WORD.search(question):
         return (
@@ -135,12 +147,45 @@ def _ticket(scope: Scope) -> str:
     return f"G-{digest[:4]}-{digest[4:8]}"
 
 
-def _review_page(patch: str, text: str, page: int, choice: str, ticket: str) -> str:
+def _request_subject(request: str) -> str:
+    """A short noun phrase for the verified owner DM. Never copy a body or an identifier."""
+    match = re.match(
+        r"(?:([ぁ-んァ-ヶ一-龯々ー]{2,24}?)を|"
+        r"(?:change|fix|check|update|review) (?:the )?([a-z]{2,12}(?: [a-z]{2,12}){0,2}?)"
+        r"(?= (?:to|for|from|in) |[.?!]?$))",
+        request,
+        re.IGNORECASE | re.ASCII,
+    )
+    if not match:
+        return ""
+    subject = match[1] or match[2]
+    if re.search(
+        r"認証|承認|番号|鍵|キー|秘密|機密|秘匿|個人|パスワード|トークン|暗証|住所|メール|"
+        r"secret|key|password|token|auth|private|credential|cookie|account|pin|code",
+        subject,
+        re.IGNORECASE,
+    ):
+        return ""
+    return f"件名　{subject}\n"
+
+
+def _review_context(scope: Scope, kind: str = "") -> str:
+    context = f"案件 {_ticket(scope)}"
+    return f"{context}　種別 {kind}" if kind else context
+
+
+def _review_page(
+    patch: str, text: str, page: int, choice: str, ticket: str, case_hint: str = ""
+) -> str:
     # Quote every line, including injected chat commands in the proposed patch.
     # The CLI prints case, job and base hashes first. They remain in !status.
     # On a phone, show the file and change before the long verification references.
     fields = text.split("\n", 4)
+    file_count = ""
     if len(fields) == 5 and fields[2] == "提出版 " + patch and fields[3].startswith("QA "):
+        header = re.match(r"変更ファイル ([1-9][0-9]*)件(?:\n|$)", fields[4])
+        if header:
+            file_count = header[1]
         text = fields[4] + "\n\n" + fields[3]
     size = 3000
     pages = max(1, (len(text) + size - 1) // size)
@@ -158,8 +203,13 @@ def _review_page(patch: str, text: str, page: int, choice: str, ticket: str) -> 
             f"提出版 {patch}\n"
             f"採用　!adopt {ticket}\n見送り　!decline {ticket}\n再修正　!revise {ticket}"
         )
+    heading = f"変更と検査　{page}/{pages}　QA 合格・未反映"
+    if case_hint:
+        heading += f"　{case_hint}"
+    if file_count:
+        heading += f"　変更ファイル {file_count}件"
     return (
-        f"変更と検査　{page}/{pages}　QA 合格・未反映\n"
+        heading + "\n"
         "縦線の右側に変更内容を示します。\n"
         + body
         + "\n\n"
@@ -185,6 +235,8 @@ def _file_note(kind, text, scope, revision):
         if not match:
             raise DriveError("提出版を確認できません。")
         page, total = map(int, match.groups())
+        if f"案件 {_ticket(scope)}" in first:
+            context = f"提出版 {revision[:9]}…"
         action = (
             f"次のページは !review {page + 1}。判断方法は最終ページにあります。"
             if page < total
@@ -192,7 +244,11 @@ def _file_note(kind, text, scope, revision):
         )
         return (
             f"変更と検査-{page}.txt",
-            f"{first}\n{context}\n全ページの差分と検査範囲を確認してください。\n{action}",
+            (
+                f"{first}\n{context}\n"
+                "登録した検査項目だけの合格です。全ページで意図しない変更がないか確認してください。\n"
+                f"{action}"
+            ),
         )
     if kind == "decision":
         return "採否の記録.txt", f"{first}\n{context}\n{text.rsplit(chr(10), 1)[-1]}"
@@ -682,7 +738,27 @@ class Run:
             timeout=min(self.time_left(), 90),
         )
 
+    async def chat(self, conversation: Conversation, text: str):
+        # Only retain complete turns. Failed calls must not seed the next question.
+        messages = [*conversation.messages[-30:], {"role": "user", "content": text}]
+        proposal = await self.propose(_reply_instructions(text), messages, report=True)
+        if proposal.code is not None or re.search(
+            r"!(?:approve|reject)\b", proposal.summary, re.IGNORECASE
+        ):
+            raise Halt("FAILED", "この相談では実行や承認を行えません。")
+        self.answer = _concise_answer(text, proposal.summary)
+        conversation.messages = [
+            *messages,
+            {
+                "role": "assistant",
+                "content": json.dumps({"summary": self.answer}, ensure_ascii=False),
+            },
+        ]
+        return "DONE", self.answer
+
     async def work(self, conversation: Conversation, text: str):
+        if conversation.role == "chat":
+            return await self.chat(conversation, text)
         if conversation.role == "consult":
             return "DONE", await self.consult(text)
         if conversation.selection:
@@ -721,9 +797,10 @@ class Run:
         for role in roles:
             roster.employee(role)
         doc = ""
+        citation = None
         if selected:
             library = await router.transport.room_drive(scope.channel, scope.root)
-            doc = await meeting.excerpt(library, scope.channel, selected)
+            doc, citation = await meeting.excerpt(library, scope.channel, selected)
 
         targets = {
             role: self.routes.target(role.lower()) if self.routes else "setup" for role in roles
@@ -753,9 +830,17 @@ class Run:
             await self.guard_room()
             roster.employee(role)
             answer = task.result()
+            discussion = not meeting.value_only(question)
             await router.speakers.respond(
-                role, scope.channel, scope.root, answer, discussion=not meeting.value_only(question)
+                role,
+                scope.channel,
+                scope.root,
+                answer,
+                discussion=discussion,
+                citation=citation if discussion else None,
             )
+            # One verified source shortcut per request, even with three speakers.
+            citation = None
             router.meetings.append(scope, role, question, answer, target=targets[role])
 
     async def drive(self, conversation: Conversation, text: str):
@@ -770,11 +855,11 @@ class Run:
                 else:
                     if self.assignment:
                         await self.guard_room()
-                        await self.router.connect_topic(self.scope, self.assignment)
+                        await self.router.connect_topic(self.scope, self.assignment, text)
                     # One answer is sufficient for an ordinary owner question.
                     if (
                         self.assignment
-                        or self.router.team
+                        or (self.router.team and conversation.role != "chat")
                         or not isinstance(self.router.transport, Mattermost)
                     ):
                         await self.say(
@@ -824,6 +909,7 @@ class Run:
                 self.router.team
                 and self.assignment in {"", "team"}
                 and conversation.selection is None
+                and conversation.role != "chat"
             ):
                 report += "\n" + progress(db.artifacts(self.job_id), job.step)
         if self.changes and self.changes not in report:
@@ -882,13 +968,13 @@ class Router:
         target = f"依頼主と{self.names.Coordinator}のDM"
         return f"詳細は{target}で確認できます。" if ok else f"{target}への配信を確認できません。"
 
-    async def connect_topic(self, scope: Scope, assignment: str) -> None:
+    async def connect_topic(self, scope: Scope, assignment: str, request: str = "") -> None:
         if not self.office:
             raise ValueError("部屋が登録されていません。")
         if not self.office.private(scope):
             kind = {"team": "修正と検査", "research": "調査", "qa": "基準版の検査"}[assignment]
             direct = await self.transport.open_topic(
-                f"案件 {_ticket(scope)}　{kind}　{self.names.label('Coordinator')}\n"
+                f"{_request_subject(request)}{_review_context(scope, kind)}　{self.names.label('Coordinator')}\n"
                 "この投稿の「返信」を開き、承認・拒否を送ってください。\n!status で確認　!stop で停止"
             )
             self.office.bind(scope, *direct)
@@ -1202,7 +1288,14 @@ class Router:
             if match := _REVIEW.fullmatch(text):
                 patch, report, ticket = await asyncio.to_thread(decisions.review_ticket, *args)
                 choice = decisions.decision(self.ledger, scope)
-                message = _review_page(patch, report, int(match[1] or 1), choice, ticket)
+                message = _review_page(
+                    patch,
+                    report,
+                    int(match[1] or 1),
+                    choice,
+                    ticket,
+                    _review_context(scope),
+                )
                 if message.startswith("変更と検査　"):
                     kind = "review"
             elif match := _DECIDE.fullmatch(text):
@@ -1363,7 +1456,18 @@ class Router:
                 await self.reply(scope, "閲覧専用です。!check または !ask を使用してください。")
             return
         direct_role = ""
+        if post.is_root and not conversation and not source:
+            question = _personal_question(text, self.names)
+            if question:
+                return await self.accept(scope, post, question, Conversation(), direct_role="chat")
         if not browser_job and text.startswith(("@", "＠")):
+            if conversation and conversation.role == "chat":
+                if self.ledger.import_posts(scope.site, scope.owner, [post.post_id]):
+                    await self.reply(
+                        scope,
+                        "この会話は受付との相談専用です。担当への指名は新しいDMで送ってください。",
+                    )
+                return
             handles = self.speakers.aliases if self.speakers else {}
             request = command(
                 text,

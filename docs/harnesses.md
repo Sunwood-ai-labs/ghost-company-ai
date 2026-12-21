@@ -79,7 +79,7 @@ A save confirmation names just the changed employee. It does not run a model. A 
 ## Read the reply before switching
 
 - **Saved** means the selected employee will use that connection for new requests. Existing conversations keep their original route. Other employees retain their assignments.
-- **Connection not tested** means no request was sent to the provider. To try Rin, start a new DM thread. For another role, run `ghostco harness check dev` on the receiver, replacing `dev` with the role to test. This check sends a request.
+- **Connection not tested** means no request was sent to the provider. To try Rin alone, start a new DM post such as “Rin, what time is 30 minutes after 10?” Use the same thread for follow-up questions. For another role, run `ghostco harness check dev` on the receiver, replacing `dev` with the role to test. This check sends a request.
 - **Missing credentials** identifies which assignment needs attention. Check credentials on the receiver. Never put a key in a message. A provider limit calls for waiting. For a timeout, check latency before starting a fresh request.
 - **Unknown connection** means the assignment did not change. Copy a registered connection name from `!models`. Check the role separately if the reply says **Unknown role**.
 
@@ -135,5 +135,7 @@ Mattermost の **Ghost Company → 本人用ツール → 社員とモデル** �
 [設定例](../examples/harnesses-opencode-local.json)では、タクミが GLM、ほかの3人が Qwen を OpenCode 経由で使います。受信PCにネイティブの OpenCode と ripgrep（`rg`）を用意し、Ollama に対象のモデルを登録します。`GHOSTCO_OPENCODE_OLLAMA` には `http://127.0.0.1:11434` のようにポートまで指定します。末尾の `/v1` は不要です。上のローカル用の手順で設定を登録し、同じ環境変数をサービスにも設定してください。
 
 リンの本人DMで `!models set dev engineering` を送ると、担当とモデル名の確認が返ります。以後の新しい依頼に適用され、進行中の会話は元のモデルのままです。全員の設定は `!models` で確認できます。実際の接続試験には `ghostco harness check dev` を使います。
+
+チームを設定している場合も、受付との会話だけを試せます。本人DMで `!models set single office` のように登録名を指定します。`!models` でほかの担当の設定を確認し、「リン、10時から30分の会議は何時に終わる？」を新しい投稿として送ります。受付の名前を変えている場合はその名前に読点を付けます。続きは同じ返信欄で聞けます。設定保存と接続確認は別です。運用PCでは `ghostco harness check single` で接続を確認できます。
 
 `opencode-local/` はローカルのモデルを選び、`opencode/` は無料料金の確認後に外部へ送ります。どちらも別のモデルに自動転送しません。ローカルでの処理に限定したい場合は、運用環境の通信制限も設定してください。Windows の試験で応答を確認した OpenCode は 1.2.27 です。1.18.3 と 1.19.6 では、16秒後に応答する試験の完了を確認できませんでした。

@@ -107,6 +107,10 @@ class DiscussionTests(unittest.IsolatedAsyncioTestCase):
         self.model.propose.side_effect = answer
         await self.request("@みんな 相談 " + REF + " 当日の準備は？")
         self.assertEqual(len(logs), 3)
+        self.assertEqual(
+            [c.kwargs.get("citation") for c in self.speakers.respond.await_args_list],
+            [self.stored, None, None],
+        )
         self.assertTrue(all(DOC.decode() in s and "当日.md" not in s for s in logs))
         self.drive.read.assert_awaited_once_with(self.stored)
         self.assertEqual(

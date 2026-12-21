@@ -4,6 +4,10 @@
 
 Start with the **Disposable integration lab** workflow in Actions. The runs below are independent. Each creates its own Mattermost instance with local accounts and a new workspace on the runner. No personal account, shared workspace, inference key or phone is needed. Leave the capture certificate empty to run without exporting images.
 
+## Who chooses the next action?
+
+In the `meeting` job, a script sends the requests and three employee bots generate replies with a local model. In `journeys`, Playwright follows fixed steps in the Web App. These checks can catch a regression in an ordered sequence. The [independent sessions](live-personas.md) record how five AI agents found their own way through the interface, including wrong turns and retests. The [optional field study](acceptance.md) records human observations separately.
+
 | Suite | What the test does | Evidence |
 | --- | --- | --- |
 | `natural` | A Japanese DM asks for a file without supplying code. Qwen proposes Python. The client compares the full visible proposal with a small set of allowed operations, then replies to that thread. | [One execution, exact file bytes and no preapproval file events](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50597360842) |

@@ -4,6 +4,32 @@ function calendarCount(n, unit) {
     return n + " " + unit + (n === 1 ? "" : "s");
 }
 
+function scheduleStateText(showCancelled, en) {
+    return en ? (showCancelled ? "Showing: Canceled plans" : "Showing: Active plans") :
+        (showCancelled ? "表示中：取消済みの予定" : "表示中：有効な予定");
+}
+
+function scheduleToggleText(showCancelled, en) {
+    return en ? (showCancelled ? "Show active plans" : "Show canceled plans") :
+        (showCancelled ? "有効な予定を表示" : "取消済みの予定を表示");
+}
+
+function calendarStateText(mode, en) {
+    const names = en ? {day:"Day view", week:"Week view", month:"Month view", year:"Year view"} :
+        {day:"日表示", week:"週表示", month:"月表示", year:"年表示"};
+    return en ? "Showing: " + names[mode] : "表示中：" + names[mode];
+}
+
+function calendarLoadErrorText(error, en) {
+    if (["team", "site", "origin"].includes(error?.message)) {
+        return en ? "Plans are unavailable here. Open this team from the approved Mattermost site. " +
+            "This page is not an allowed plan destination; ask your administrator for the managed site link." :
+            "この画面は予定の管理先として許可されていません。管理者が案内するチームのMattermost画面から開いてください。";
+    }
+    return en ? "Open a team and check your connection and sign-in. Saved plans have not changed." :
+        "チームを開き、接続とログイン状態を確認してください。保存済みの予定は変更していません。";
+}
+
 function ghostSiteBase(location, teams) {
     const team = teams?.teams?.[teams.currentTeamId]?.name;
     if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(team || "")) throw new Error("team");
@@ -59,10 +85,9 @@ function openPlanner(options, initial) {
         node.dataset.action=key;
         return node;
     }
-    function loadError() {
+    function loadError(error) {
         reset(tr("予定を開けません","Plans are unavailable"));
-        put(shell,"p",tr("チームを開き、接続とログイン状態を確認してください。保存済みの予定は変更していません。",
-            "Open a team and check your connection and sign-in. Saved plans have not changed."));
+        put(shell,"p",calendarLoadErrorText(error,en));
         button(shell,tr("再読み込み","Reload"),load,"reload");
     }
     async function load() {
@@ -76,7 +101,7 @@ function openPlanner(options, initial) {
             if (!live()) return;
             const data = await plans.load();
             if (live()) { items = data; draw(); }
-        } catch { if (live()) loadError(); }
+        } catch (error) { if (live()) loadError(error); }
     }
     async function persist(record) {
         if (saving || !live()) return;
@@ -135,6 +160,8 @@ function openPlanner(options, initial) {
     function calendar() {
         const bar = group(shell,"gc-modes");
         for (const [key,name] of Object.entries(labels)) active(button(bar,name,()=>pick(day,key),key),key===mode);
+        const state=put(shell,"span",calendarStateText(mode,en),"gc-view-state");
+        state.setAttribute("role","status");
         const nav = group(shell,"gc-dates");
         const {from,to}=periods.range(day,mode);
         const caption = mode==="year"?day.slice(0,4) :
@@ -197,7 +224,8 @@ function openPlanner(options, initial) {
         query.value=term;
         query.placeholder=tr("件名を検索","Search titles");
         query.setAttribute("aria-label",query.placeholder);
-        active(button(top,showCancelled?tr("有効な予定","Active plans"):tr("取消済み","Canceled"),()=>{
+        put(top,"span",scheduleStateText(showCancelled,en),"gc-view-state").setAttribute("role","status");
+        active(button(top,scheduleToggleText(showCancelled,en),()=>{
             showCancelled=!showCancelled;
             pageIndex=0;
             term="";
@@ -229,20 +257,22 @@ function openPlanner(options, initial) {
         query.addEventListener("input",()=>{term=query.value;pageIndex=0;list();});
         list();
     }
+    function interval(event) {
+        const endDay=event.allDay ? agenda.shift(iso(event.end),-1):iso(event.end);
+        return event.allDay ? iso(event.start)+(endDay===iso(event.start)?"":" – "+endDay)+tr(" 終日"," All day")
+            : event.start.replace("T"," ")+" – "+(endDay===iso(event.start)?event.end.slice(11):event.end.replace("T"," "));
+    }
     function itemRow(parent, event) {
         const base=items.find(it=>it.id===event.id);
         const tile=button(parent,"",()=>detail(event,base),"details","gc-plan-row");
         tile.dataset.role=event.role;
         put(tile,"strong",event.title);
-        const endDay=event.allDay ? agenda.shift(iso(event.end),-1):iso(event.end);
-        const time=event.allDay ? iso(event.start)+(endDay===iso(event.start)?"":" – "+endDay)+tr(" 終日"," All day")
-            : event.start.replace("T"," ")+" – "+(endDay===iso(event.start)?event.end.slice(11):event.end.replace("T"," "));
-        put(tile,"span",time);
+        put(tile,"span",interval(event));
         put(tile,"small",[roles[event.role],types[event.kind],repeats[event.repeat]].join(" · "));
     }
     function detail(event, base) {
         reset(event.title);
-        put(shell,"p",long(iso(event.start))+(event.allDay?tr(" · 終日"," · All day"):" · "+event.start.slice(11))+" JST");
+        put(shell,"p",interval(event)+" JST");
         put(shell,"p",[roles[event.role],types[event.kind],repeats[event.repeat]].join(" · "),"gc-count");
         if (event.note) put(shell,"p",event.note,"gc-memo");
         if (base.repeat!=="none") put(shell,"p",tr("繰り返しの編集・移動・取消は初回からシリーズ全体に反映します。",
@@ -286,9 +316,15 @@ function openPlanner(options, initial) {
         put(shell,"p",tr("日本時間（JST）で入力します。予定とメモは本人のMattermost設定に保存します。",
             "Use Japan time (JST). Plans and notes are saved in your own Mattermost preferences."),"gc-note");
         const form=put(shell,"form","","gc-plan-form");
+        const controls=put(form,"div","","gc-plan-fields");
+        // Native focus can stop with only the first line of a textarea in view.
+        controls.addEventListener("focusin", event=>{
+            event.target.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});
+        });
         const input={};
+        let draftFields=fields.formFields(original);
         function field(name,label,type,value,choices) {
-            const tag=put(form,"label");
+            const tag=put(controls,"label");
             tag.dataset.field=name;
             put(tag,"span",label);
             const el=put(tag,choices?"select":type==="textarea"?"textarea":"input");
@@ -302,27 +338,47 @@ function openPlanner(options, initial) {
             el.name=name;
             return el;
         }
-        field("title",tr("件名","Title"),"text",original.title).maxLength=160;
-        field("kind",tr("種類","Type"),null,original.kind,types);
-        field("role",tr("依頼先の候補","Proposed teammate"),null,original.role,roles);
-        field("allDay",tr("終日","All day"),"checkbox",original.allDay);
-        field("startDate",tr("開始日","Start date"),"date",iso(original.start));
-        field("startTime",tr("開始時刻","Start time"),"time",original.start.slice(11));
-        field("endDate",tr("終了日","End date"),"date",agenda.shift(iso(original.end),original.allDay?-1:0));
-        field("endTime",tr("終了時刻","End time"),"time",original.end.slice(11));
-        field("repeat",tr("繰り返し","Repeat"),null,original.repeat,repeats);
-        field("note",tr("自分用のメモ","Private note"),"textarea",original.note).maxLength=3000;
+        field("title",tr("件名","Title"),"text",draftFields.title).maxLength=160;
+        field("kind",tr("種類","Type"),null,draftFields.kind,types);
+        field("role",tr("依頼先の候補","Proposed teammate"),null,draftFields.role,roles);
+        field("allDay",tr("終日","All day"),"checkbox",draftFields.allDay);
+        field("startDate",tr("開始日","Start date"),"date",draftFields.startDate);
+        field("startTime",tr("開始時刻","Start time"),"time",draftFields.startTime);
+        field("endDate",tr("終了日","End date"),"date",draftFields.endDate);
+        field("endTime",tr("終了時刻","End time"),"time",draftFields.endTime);
+        field("repeat",tr("繰り返し","Repeat"),null,draftFields.repeat,repeats);
+        field("note",tr("自分用のメモ","Private note"),"textarea",draftFields.note).maxLength=3000;
         function toggle() {
             for (const el of [input.startTime,input.endTime]) {
                 el.disabled=input.allDay.checked; el.parentElement.hidden=el.disabled;
             }
         }
-        input.allDay.addEventListener("change",toggle);
-        toggle();
-        input.startDate.addEventListener("change",()=>{
-            if (input.startDate.value>input.endDate.value) input.endDate.value=input.startDate.value;
+        input.allDay.addEventListener("change",()=>{
+            draftFields={...draftFields,allDay:input.allDay.checked};
+            toggle();
         });
-        const actions=group(form);
+        toggle();
+        function syncStart(name) {
+            const next=fields.shiftStart(draftFields,{[name]:input[name].value});
+            if (!next) return;
+            draftFields=next;
+            for (const key of ["endDate","endTime"]) {
+                if (input[key].value !== next[key]) input[key].value=next[key];
+            }
+        }
+        function syncEnd(name) {
+            const next=fields.endChanged(draftFields,{[name]:input[name].value});
+            if (next) draftFields=next;
+        }
+        for (const name of ["startDate","startTime"]) {
+            input[name].addEventListener("input",()=>syncStart(name));
+            input[name].addEventListener("change",()=>syncStart(name));
+        }
+        for (const name of ["endDate","endTime"]) {
+            input[name].addEventListener("input",()=>syncEnd(name));
+            input[name].addEventListener("change",()=>syncEnd(name));
+        }
+        const actions=group(form,"gc-plan-actions");
         const save=put(actions,"button",tr("保存","Save"),"gc-primary");
         save.type="submit";
         save.dataset.action="save";

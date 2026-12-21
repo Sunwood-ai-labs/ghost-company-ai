@@ -30,3 +30,20 @@ test("English day and plan counts keep the singular in labels and summaries", ()
         assert.equal(context.calendarCount(2, unit), "2 " + unit + "s");
     }
 });
+
+test("schedule labels state the visible list and the other list separately", () => {
+    assert.equal(context.scheduleStateText(false, true), "Showing: Active plans");
+    assert.equal(context.scheduleStateText(true, true), "Showing: Canceled plans");
+    assert.equal(context.scheduleToggleText(false, true), "Show canceled plans");
+    assert.equal(context.scheduleToggleText(true, true), "Show active plans");
+    assert.equal(context.scheduleStateText(false, false), "表示中：有効な予定");
+    assert.equal(context.scheduleStateText(true, false), "表示中：取消済みの予定");
+});
+
+test("calendar view and disallowed-origin errors explain the current state", () => {
+    assert.equal(context.calendarStateText("month", true), "Showing: Month view");
+    assert.equal(context.calendarStateText("month", false), "表示中：月表示");
+    assert.match(context.calendarLoadErrorText(new Error("origin"), true), /approved Mattermost site/);
+    assert.match(context.calendarLoadErrorText(new Error("origin"), true), /administrator/);
+    assert.match(context.calendarLoadErrorText(new Error("origin"), false), /許可されていません/);
+});

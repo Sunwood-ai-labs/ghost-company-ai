@@ -87,7 +87,7 @@ Docker mounts the workspace at `/work` and runs as UID/GID 65534 with a read-onl
 
 ### Choose a model for a new request
 
-For a local setup, follow [the OpenCode and Ollama guide](harnesses.md). Check each connection on the receiver. In Rin's DM, use `!models` to find the registered names. The [example](../examples/harnesses-opencode-local.json) uses `!models set single office` for Rin and `!models set dev engineering` for Takumi. Send a fresh request after switching. The highlighted part is what you can copy and send. No command runs when you select it.
+For a local setup, follow [the OpenCode and Ollama guide](harnesses.md). Check each connection on the receiver. In Rin's DM, use `!models` to find the registered names. The [example](../examples/harnesses-opencode-local.json) uses `!models set single office` for Rin and `!models set dev engineering` for Takumi. To ask Rin alone, start a new DM post with Rin’s name and a comma. Try “Rin, when does a 30-minute meeting starting at 10 end?” Open the replies under that post and ask a follow-up there. With the team enabled, this conversation still uses the `single` connection. It cannot run code, browse, or delegate a task. Start a separate request for team work. A saved assignment does not confirm connectivity. The highlighted part is what you can copy and send. No command runs when you select it.
 
 ## 3. Prepare Research, Dev and QA
 

@@ -83,7 +83,7 @@ function postCommands(post, store) {
         if (!post.root_id) {
             // The private case header predates hint metadata. Recognize only
             // the complete fixed template, never arbitrary top-level bot prose.
-            const topic=/^案件 G-[0-9A-F]{4}-[0-9A-F]{4}　(?:修正と検査|調査|基準版の検査)　[ぁ-ゖァ-ヶー]{2,10}（受付）\nこの投稿の「返信」を開き、承認・拒否を送ってください。\n!status で確認　!stop で停止$/;
+            const topic=/^(?:件名　(?:[ぁ-んァ-ヶ一-龯々ー]{2,24}|[A-Za-z]{2,12}(?: [A-Za-z]{2,12}){0,2})\n)?案件 G-[0-9A-F]{4}-[0-9A-F]{4}　(?:種別 )?(?:修正と検査|調査|基準版の検査)　[ぁ-ゖァ-ヶー]{2,10}（受付）\nこの投稿の「返信」を開き、承認・拒否を送ってください。\n!status で確認　!stop で停止$/;
             if (props.ghostco_kind || props.ghostco_reader || !topic.test(post.message)) return [];
         } else if (!(instruction || documentHint)) return [];
         return commandHints(post.message);
@@ -113,7 +113,7 @@ function receiptTitle(post, store) {
     const title=post.message.split("\n",1)[0];
     const heads = {
         approval:/^承認待ち　(?:Dev|QA) · [ぁ-ゖァ-ヶー]{1,10}　(?:提出版の検査|修正案を作成|作業先で実行)（第[1-9][0-9]{0,2}版）$/,
-        review:/^変更と検査　[1-9]\d?\/[1-9]\d?　QA 合格・未反映$/,
+        review:/^変更と検査　[1-9]\d?\/[1-9]\d?　QA 合格・未反映(?:　案件 G-[0-9A-F]{4}-[0-9A-F]{4})?(?:　変更ファイル [1-9]\d{0,3}件)?$/,
         decision:/^(?:採用|見送り|再修正)を記録しました。元の作業先には未反映です。$/,
         result:/^(?:作業が完了しました|作業を完了できませんでした|期限が切れました|作業を停止しました)。$/,
     };

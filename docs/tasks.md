@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **69 / 77**　`████████▉· 89.6%`
+確認済み **74 / 77**　`█████████▌ 96.1%`
 
 登録78件のうち対象外1件を除き、56件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 1 ・ 進行中 5 ・ 保留 2
+一部 1 ・ 保留 2
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -30,7 +30,7 @@
 | v0.4.0 | 8 / 8 | `██████████ 100%` |
 | v0.4.1 | 2 / 2 | `██████████ 100%` |
 | v0.4.2 | 6 / 6 | `██████████ 100%` |
-| v0.4.3 | 0 / 5 | `·········· 0%` |
+| v0.4.3 | 5 / 5 | `██████████ 100%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -110,11 +110,11 @@
 | [#67](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/67) | LIVELD | 遥 | v0.4.2 | 確認済み | 似た案件を区別し、判断に使った提出版と検査記録を照合する | [資料](../docs/live-personas.md) |
 | [#67](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/67) | LIVEOP | 奏 | v0.4.2 | 確認済み | 予定の変更と復旧を試し、操作後の予定と未送信の文章を照合する | [資料](../docs/live-personas.md) |
 | [#67](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/67) | LIVEAX | 葵 | v0.4.2 | 確認済み | 拡大表示でキーボードだけを使い、図の原文と会話を行き来できたか記録する | [資料](../docs/live-personas.md) |
-| [#68](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/68) | FIXCE | 真奈 | v0.4.3 | 進行中 | チームが有効でもリン本人の接続で質問に答え、他の担当や実行に渡らないことを確かめる | [資料](../docs/live-personas.md) |
-| [#69](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/69) | FIXAX | 葵 | v0.4.3 | 進行中 | 強制カラーと200%拡大で図と原文をキーだけで読み比べて会話に戻る | [資料](../docs/live-personas.md) |
-| [#70](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/70) | FIXOP | 奏 | v0.4.3 | 進行中 | 夜間の予定を編集し、保存と取消と復元を見分けて下書きを守る | [資料](../docs/live-personas.md) |
-| [#71](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/71) | FIXNE | ハル | v0.4.3 | 進行中 | 相談から共有資料の指定版に直接移動し、権限を保って同じ会話に戻る | [資料](../docs/live-personas.md) |
-| [#72](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/72) | FIXLD | 遥 | v0.4.3 | 進行中 | 本人DMで似た依頼を見分けて、検査と残りの差分を照合できる | [資料](../docs/live-personas.md) |
+| [#68](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/68) | FIXCE | 真奈 | v0.4.3 | 確認済み | チームが有効でもリン本人の接続で質問に答え、他の担当や実行に渡らないことを確かめる | [資料](../docs/live-personas.md) |
+| [#69](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/69) | FIXAX | 葵 | v0.4.3 | 確認済み | 強制カラーと200%拡大で図と原文をキーだけで読み比べて会話に戻る | [資料](../docs/live-personas.md) |
+| [#70](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/70) | FIXOP | 奏 | v0.4.3 | 確認済み | 夜間の予定を編集し、保存と取消と復元を見分けて下書きを守る | [資料](../docs/live-personas.md) |
+| [#71](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/71) | FIXNE | ハル | v0.4.3 | 確認済み | 相談から共有資料の指定版に直接移動し、権限を保って同じ会話に戻る | [資料](../docs/live-personas.md) |
+| [#72](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/72) | FIXLD | 遥 | v0.4.3 | 確認済み | 本人DMで似た依頼を見分けて、検査と残りの差分を照合できる | [資料](../docs/live-personas.md) |
 
 ## 比較元からたどる
 
