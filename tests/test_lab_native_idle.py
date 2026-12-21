@@ -14,6 +14,8 @@ class NativeIdleTests(unittest.TestCase):
 
         report = asyncio.run(exercise(checked(Path(os.environ["GHOSTCO_NATIVE_LAB_HOME"]))))
         self.assertEqual(report["clients"], 12)
+        self.assertEqual(len(report["listen_backlog"]), 2)
+        self.assertGreaterEqual(min(report["listen_backlog"]), 128)
         self.assertEqual(report["idle_limit"], 10)
         self.assertTrue(report["idle_exit"], report)
         self.assertGreaterEqual(report["elapsed"], 10)

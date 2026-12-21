@@ -60,8 +60,8 @@ def _catalog(onboarding, models):
     return local
 
 
-def _calendar_assets(handler, app):
-    """Cancel an obsolete search when the operator already opened a result."""
+def _operator_assets(handler, app):
+    """Serve two narrow UI fixes without modifying the verified installation."""
     # The first calendar response can draw results before the input timer fires.
     # When a hit is opened, its handler clears query. A late search() then runs
     # draw() with an empty query and dismisses the entry the user just opened.
@@ -75,11 +75,27 @@ def _calendar_assets(handler, app):
         b"const pending = query; asking = setTimeout(() => { "
         b"if (find.isConnected && pending === query) search() }, 200)",
     )
+    # Remember a selection made by Simulate, even when its result strip is
+    # cleared between trials. Keep a manually selected rule and any new draft.
+    tree = app / "js" / "customizations.js"
+    controls = tree.read_bytes()
+    trial = b"const runSimulatePayload = async"
+    select = b"if (simResult.primary) {"
+    if controls.count(trial) != 1 or controls.count(select) != 1:
+        raise ValueError("unexpected behavior tree asset")
+    controls = controls.replace(trial, b"let previousHit = null; " + trial).replace(
+        select,
+        b"if (!simResult.primary && previousHit && selectedNode === previousHit "
+        b"&& !addingNode && !treeOpMode) { selectedNode = null; treeDrawerOpen = false } "
+        b"previousHit = simResult.primary?.name || null; " + select,
+    )
     original = handler._file
 
     def serve(request, file, content_type):
         if file == path:
             return request._send_bytes(script, content_type)
+        if file == tree:
+            return request._send_bytes(controls, content_type)
         return original(request, file, content_type)
 
     return serve
@@ -179,10 +195,14 @@ def main(action, idle=7200):
         return 0
     if action == "serve":
         from harness.host import http
+        from harness.host.server import HostServer
         from harness_agent.memory.learning import Learning
         from harness_agent.runtime.life import Service
 
-        http.Handler._file = _calendar_assets(http.Handler, http.statics()["app"])
+        # Requests for the initial HTML, scripts and API data arrive together.
+        # Keep any larger platform default. This changes only the loopback UI.
+        HostServer.request_queue_size = max(128, HostServer.request_queue_size)
+        http.Handler._file = _operator_assets(http.Handler, http.statics()["app"])
         Learning.diff = _skill_diff
         Service.keep_alive = _has_work
         onboarding.offered = _catalog(onboarding, model_list)

@@ -51,7 +51,21 @@ def child(mode, control, port):
 
     sys.addaudithook(offline)
     from harness import onboarding
+    from harness.host.server import HostServer
     from harness_agent.memory import state
+
+    activate = HostServer.server_activate
+
+    def observe(server):
+        # Record the backlog configured at socket activation without
+        # patching listen() or touching unrelated event loop sockets.
+        backlog = server.request_queue_size
+        result = activate(server)
+        with (home / f"backlog-{mode}").open("x", encoding="ascii") as out:
+            out.write(str(backlog))
+        return result
+
+    HostServer.server_activate = observe
 
     def forbidden(*args, **kwargs):
         (home / "attempt").touch()
@@ -191,6 +205,10 @@ async def lifecycle(root, folder):
     return {
         **outcome,
         "clients": len(ids),
+        "listen_backlog": [
+            int((folder / f"backlog-{mode}").read_text(encoding="ascii"))
+            for mode in ("first", "restart")
+        ],
         "duplicate_refused": True,
         "idle_limit": IDLE,
         "elapsed": round(elapsed, 3),

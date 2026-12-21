@@ -209,9 +209,13 @@ async def screen(origin, key, output):
                         and result["wakes_llm"],
                         "owner route",
                     )
+                selection = await page.locator("[data-bt-detail] [data-bt-edit]").evaluate_all(
+                    "rows => rows.map(node => node.dataset.btEdit)"
+                )
                 cases.append(
                     {
                         "event": event,
+                        "inspected_nodes": selection,
                         "predicted": badge,
                         "paths": paths,
                         "primary": primary and primary["name"],

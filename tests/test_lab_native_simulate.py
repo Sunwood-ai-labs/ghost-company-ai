@@ -42,3 +42,5 @@ class SimulateTests(unittest.TestCase):
         self.assertFalse(report["execution_attempted"])
         self.assertTrue(report["idle_before_and_after"])
         self.assertTrue(report["stopped"])
+        self.assertEqual(owner["inspected_nodes"], ["owner_message"])
+        self.assertEqual(folder["inspected_nodes"], [], "previous rule shown for an empty result")
