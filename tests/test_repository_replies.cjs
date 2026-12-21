@@ -39,6 +39,7 @@ test("localized owner DM exposes only explicit, safe forge links",()=>{
         assert.ok(r);
         assert.ok(text(r).startsWith(lang==="ja"?"追跡中":"Tracking"));
         assert.ok(text(r).includes(data.base.split("//")[1]));
+        assert.equal(text(r).includes(lang==="ja"?"運用PC専用":"Host PC only"),data.base.startsWith("http:"));
         assert.deepEqual(links(r).map(n=>n.props.href),["issues/12",data.provider==="github"?"pull/23":"pulls/23",
             "commit/"+repo.head,"commit/"+repo.original].map(s=>data.base+"/"+data.repo+"/"+s));
         assert.ok(links(r).every(n=>n.props.target==="_blank" && n.props.rel==="noopener noreferrer"));

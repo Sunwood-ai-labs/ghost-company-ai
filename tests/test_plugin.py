@@ -78,11 +78,21 @@ def test_manifest_and_site_scoped_script():
         ):
             assert forbidden not in script
         assert "https://github.com/Sunwood-ai-labs/ghost-company-ai/" in script
-        # Loopback is only an exception to the HTTPS requirement for this origin.
+        # The two existing loopback API checks stay scoped to the Mattermost origin.
         local = '["127.0.0.1","[::1]","localhost"].includes(site.hostname)'
         local_drive = '["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)'
         assert script.count(local) == 1 and script.count(local_drive) == 2
-        assert "127.0.0.1" not in script.replace(local, "").replace(local_drive, "")
+        # A local Gitea URL is a user-followed anchor, never a Web App API endpoint.
+        local_link = 'if (scheme === "http") return host === "127.0.0.1" && !!port;'
+        renderer = files("ghostco.browser").joinpath("replies.js").read_text(encoding="utf8")
+        assert script.count(local_link) == renderer.count(local_link) == 1
+        assert "127.0.0.1" not in script.replace(local, "").replace(local_drive, "").replace(
+            local_link, ""
+        )
+        assert not any(
+            key in renderer for key in ("fetch(", "window.open(", "location.", "sendBeacon(")
+        )
+        assert 'target:"_blank", rel:"noopener noreferrer"' in renderer
         assert "registerPostMessageAttachmentComponent" in script
         # A single non-identifying palette preference. No post, token or user data.
         storage = [line.strip() for line in script.splitlines() if "localStorage" in line]

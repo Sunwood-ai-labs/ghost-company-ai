@@ -114,7 +114,7 @@ function replyElements(h, copy, lang) {
             links.push(link("commit/" + original, (en ? "Original " : "当初 ") + original.slice(0,12)));
     }
     return [...elements, h("div", {className:"gc-repository-links", key:"repository"},
-        h("bdi", {dir:"ltr"}, base), ...links)];
+        h("bdi", {dir:"ltr"}, (base.startsWith("http:") ? (en ? "Host PC only · " : "運用PC専用 · ") : "") + base), ...links)];
 }
 
 // Literal answers, help commands and votes use Mattermost's native renderer.
