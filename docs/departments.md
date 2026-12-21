@@ -6,6 +6,14 @@
 2. Under **Your departments**, check the channel name and choose **Switch**. If prompted, choose **Cancel** to finish your message or **Switch** to leave the draft in the original room.
 3. Check the destination before opening a case or sending a message. Only registered private channels you belong to and can read appear here. For a missing department, ask the administrator to check registration and invite you in Mattermost.
 
+## Organize your Mattermost sidebar
+
+In a persistent workspace, sign in with your own account. Open the **+** menu in the channel sidebar, choose **Create New Category** and name it **Departments**. Repeat for **Company-wide** and **Projects**. Drag the category headings into the order you prefer, then drag channels from **Channels** into each group. Leave your favorites and other categories in place.
+
+This changes only your sidebar for this team. Moving a channel does not register a department, invite anyone or grant access.
+
+The disposable Komorebi Works lab creates these categories once during setup for the CEO and each of the four employees. Each account gets Japanese or English labels and only the rooms it already belongs to. Setup stops for an account if it finds a custom category or a room it would need to move out of Favorites.
+
 ## What stays in each room
 
 - In **Calendar** or **Schedule**, choose **My plans in this department** before adding a plan. **Personal** covers your plans across rooms. Both views are private to you. Saving a plan sends no request.

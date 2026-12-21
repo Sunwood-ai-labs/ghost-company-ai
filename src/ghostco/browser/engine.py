@@ -13,6 +13,8 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import sources
+
 URLS = {
     "work": "https://github.com/notifications",
     "personal": "https://github.com/notifications",
@@ -31,10 +33,49 @@ class Selection:
 
 
 @dataclass(frozen=True)
+class Observation:
+    """Keep what was on screen separate from what the model infers."""
+
+    location: str
+    heading: str
+    body: str
+
+    @classmethod
+    async def capture(cls, page, location: str):
+        main = page.locator("main:visible, [role=main]:visible")
+        content = main if await main.count() == 1 else page.locator("body")
+        titles = content.locator("h1:visible")
+        headings = await titles.all_inner_texts()
+        if headings and os.getenv("GHOSTCO_PUBLIC_VISIBLE") == "1":
+            await titles.first.evaluate(
+                "el => el.scrollIntoView({block:'start',behavior:'instant'})"
+            )
+        heading = next((label.strip() for label in headings if label.strip()), "")
+        heading = " ".join(heading.split()).strip(" ¶")
+        if (
+            not heading
+            or len(heading) > 120
+            or re.search(r"[@!\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", heading)
+        ):
+            heading = "表示できる見出しなし"
+        return cls(location, heading, (await content.inner_text())[:6000])
+
+    def report(self, answer: str, question: str) -> str:
+        label, source, text = ("見出し", "参照先", "回答")
+        heading = self.heading
+        if re.search("[a-zA-Z]", question) and not re.search("[ぁ-ゖァ-ヺ一-龥]", question):
+            label, source, text = "Heading", "Source", "Answer"
+            if heading == "表示できる見出しなし":
+                heading = "No visible heading"
+        return f"**{label}**　{heading}\n**{source}**　{self.location}\n\n**{text}**\n{answer}"
+
+
+@dataclass(frozen=True)
 class Policy:
     revision: str = "initial"
     account: str = ""
     share: bool = False
+    catalog: str = ""
 
 
 def require(ok):
@@ -80,10 +121,11 @@ class Engine:
             type(data.share) is bool
             and isinstance(data.account, str)
             and isinstance(data.revision, str)
+            and isinstance(data.catalog, str)
         )
         return data
 
-    def save(self, key: str, account: str, share: bool):
+    def save(self, key: str, account: str, share: bool, *, catalog: str | None = None):
         with self.lock:
             self.policy(key)
             if key != "public" and share:
@@ -93,7 +135,13 @@ class Engine:
             )
             self.root.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
-            policy = Policy(secrets.token_hex(16), account, share)
+            revision = ""
+            if key == "public" and share:
+                records = sources.catalog(self.root.parent)
+                if records:
+                    revision = next(iter(records.values())).revision
+                require(catalog is None or catalog == revision)
+            policy = Policy(secrets.token_hex(16), account, share, revision)
             with tempfile.NamedTemporaryFile("w", dir=self.root, delete=False) as out:
                 json.dump(vars(policy), out)
             os.replace(out.name, self.root / (key + ".json"))
@@ -107,8 +155,9 @@ class Engine:
         return policy
 
     @asynccontextmanager
-    async def context(self, key: str, login=False):
+    async def context(self, key: str, login=False, *, registered=False):
         require(key in URLS)
+        require(not registered or (key == "public" and not login))
         with self.lock:
             require(key not in self.active)
             self.active.add(key)
@@ -130,7 +179,18 @@ class Engine:
                 require(channel in (None, "chrome", "chromium"))
                 ctx = await pw.chromium.launch_persistent_context(
                     folder,
-                    headless=not login,
+                    headless=not (
+                        login or (key == "public" and os.getenv("GHOSTCO_PUBLIC_VISIBLE") == "1")
+                    ),
+                    java_script_enabled=not registered,
+                    args=[
+                        "--disable-background-networking",
+                        "--host-resolver-rules=MAP * ~NOTFOUND",
+                        "--no-proxy-server",
+                        "--disable-quic",
+                    ]
+                    if registered
+                    else [],
                     channel=channel,
                     accept_downloads=False,
                     service_workers="block",
@@ -177,7 +237,7 @@ class Engine:
             await page.goto(URLS[key], wait_until="domcontentloaded")
             await page.wait_for_event("close", timeout=300_000)
 
-    async def inspect(self, selection: Selection, read: bool) -> str:
+    async def inspect(self, selection: Selection, read: bool) -> str | Observation:
         key = selection.profile_id
         policy = self.validate(selection, read)
         url = URLS[key]
@@ -197,7 +257,10 @@ class Engine:
                 require(page.url == url and self.validate(selection, read) == policy)
 
             await verify()
-            body = await page.locator("body").inner_text() if read else ""
+            if read and key == "public":
+                body = await Observation.capture(page, url.removeprefix("https://"))
+            else:
+                body = (await page.locator("body").inner_text())[:6000] if read else ""
             await verify()
         self.validate(selection, read)
-        return body[:6000]
+        return body

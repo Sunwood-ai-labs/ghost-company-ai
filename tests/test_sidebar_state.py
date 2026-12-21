@@ -157,6 +157,37 @@ class SidebarStateTest(unittest.TestCase):
         self.check_row("room", private=True)
         self.assertTrue(self.page.locator("i.icon-lock-outline").is_visible())
 
+    def test_dividers_follow_custom_groups_in_the_current_team_only(self):
+        grouped = self.page.locator("#SidebarContainer[data-gc-groups]")
+        self.assertEqual(grouped.count(), 0)
+        self.change("""
+            entities.channelCategories={orderByTeam:{one:['native','mine'],two:['other']},
+                byId:{native:{type:'channels',team_id:'one'},other:{type:'custom',team_id:'two'}}};
+            notify()
+        """)
+        self.assertEqual(grouped.count(), 0)
+        self.change("""
+            const cats=entities.channelCategories;
+            cats.byId={...cats.byId,mine:{type:'custom',team_id:'one'}}; notify()
+        """)
+        self.assertEqual(grouped.count(), 1)
+        self.change("entities.teams.currentTeamId='fresh';notify()")
+        self.assertEqual(grouped.count(), 0)
+        self.change("entities.teams.currentTeamId='two';notify()")
+        self.assertEqual(grouped.count(), 1)
+        self.change("window.old=document.querySelector('#SidebarContainer');old.remove()")
+        self.assertFalse(self.page.evaluate("old.hasAttribute('data-gc-groups')"))
+        self.change("document.body.innerHTML='<div id=SidebarContainer></div>'")
+        self.assertEqual(grouped.count(), 1)
+        self.change(
+            "entities.channelCategories.orderByTeam={...entities.channelCategories.orderByTeam,two:[]};notify()"
+        )
+        self.assertEqual(grouped.count(), 0)
+        self.change("entities.teams.currentTeamId='one';notify()")
+        self.assertEqual(grouped.count(), 1)
+        self.change("cleanup()")
+        self.assertEqual(grouped.count(), 0)
+
     def test_late_mount_and_recycled_link(self):
         self.change("document.querySelector('#SidebarContainer').remove()")
         self.change("document.body.innerHTML = '<div id=SidebarContainer></div>'")

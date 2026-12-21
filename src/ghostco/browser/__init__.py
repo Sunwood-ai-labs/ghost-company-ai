@@ -5,8 +5,9 @@ import os
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from . import broker
-from .engine import URLS, BrowserError, Engine, Selection, require
+from ..briefs import Brief
+from . import broker, visits
+from .engine import URLS, BrowserError, Engine, Observation, Selection, require
 
 
 class Browser:
@@ -19,6 +20,8 @@ class Browser:
         return broker.request(int(self._uid), op, selection)
 
     def select(self, profile_id: str) -> Selection:
+        if profile_id.startswith("public "):
+            return visits.register(self._local, profile_id[7:])
         require(profile_id in URLS)
         if profile_id == "public":
             revision = self._local.policy(profile_id).revision
@@ -26,7 +29,7 @@ class Browser:
             revision = self._request("select", Selection(profile_id, ""))
         return Selection(profile_id, revision)
 
-    async def _run(self, selection: Selection, op: str) -> str:
+    async def _run(self, selection: Selection, op: str) -> str | Observation:
         if selection.profile_id != "public":
             return await asyncio.to_thread(self._request, op, selection)
         if op == "validate":
@@ -34,18 +37,28 @@ class Browser:
             return ""
         return await self._local.inspect(selection, op == "read")
 
-    async def check(self, selection: Selection) -> str:
+    async def check(self, selection: Selection) -> str | Brief:
+        if isinstance(selection, visits.Registered):
+            return await visits.visit(self._local, selection, 0, read=False)
         await self._run(selection, "check")
         return "登録ページを確認しました。"
 
     async def ask(
         self, selection: Selection, question: str, answer: Callable[[str, str], Awaitable[str]]
     ) -> str:
-        body = await self._run(selection, "read")
-        await self._run(selection, "validate")
-        result = await answer(question, body)
-        await self._run(selection, "validate")
-        return result
+        if isinstance(selection, visits.Registered):
+            index, question = visits.parse(question, selection.source)
+            body = await visits.visit(self._local, selection, index, read=True)
+            visits.validate(self._local, selection, True)
+        else:
+            body = await self._run(selection, "read")
+            await self._run(selection, "validate")
+        result = await answer(question, body.body if isinstance(body, Observation) else body)
+        if isinstance(selection, visits.Registered):
+            visits.validate(self._local, selection, True)
+        else:
+            await self._run(selection, "validate")
+        return body.report(result, question) if isinstance(body, Observation) else result
 
 
 def panel(

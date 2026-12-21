@@ -6,9 +6,9 @@
 
 ## タスクの進捗
 
-確認済み **77 / 80**　`█████████▋ 96.2%`
+確認済み **80 / 83**　`█████████▋ 96.4%`
 
-登録81件のうち対象外1件を除き、59件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録84件のうち対象外1件を除き、62件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
 一部 1 ・ 保留 2
 
@@ -31,7 +31,7 @@
 | v0.4.1 | 2 / 2 | `██████████ 100%` |
 | v0.4.2 | 6 / 6 | `██████████ 100%` |
 | v0.4.3 | 5 / 5 | `██████████ 100%` |
-| v0.5.0 | 3 / 3 | `██████████ 100%` |
+| v0.5.0 | 6 / 6 | `██████████ 100%` |
 | 未定 | 0 / 3 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -119,6 +119,9 @@
 | [#76](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/76) | DEPT | 運用 | v0.5.0 | 確認済み | 同一チームで所属する複数の部署へ切り替えられる。登録解除で資料や予定を消さず所属解除後は他部署の資料を開けない | [資料](../server/departments.go) |
 | [#75](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/75) | HANDOFF75 | 業務検証 | v0.5.0 | 確認済み | 同じ仮想会社の5人が所属部署と共同案件の資料を照合して画面から行動を選び判断まで引き継ぐ | [資料](../docs/department-trial.md) |
 | [#77](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/77) | READINESS77 | 業務検証 | v0.5.0 | 確認済み | 本人の相談で開場予定より遅い前提作業の時刻を照合し未検査品を数えず案内を保留する | [資料](../tools/lab_readiness.py) |
+| [#79](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/79) | GROUPS79 | 運用 | v0.5.0 | 確認済み | 全社・所属部署・共同案件を折りたためる見出しで区切り非公開の鍵と個人の並び順を保つ | [資料](../tools/lab_channel_groups_ui.py) |
+| [#80](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/80) | DESK80 | 運用 | v0.5.0 | 確認済み | 常設の工房を本人限定の入口から開きサービス再起動後も同じ共同案件の資料と会話を確認する | [資料](../docs/resident.ja.md) |
+| [#81](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/81) | CHROME81 | 調査 | v0.5.0 | 確認済み | 本人のDMから登録したリンクを社員専用のWindows版Chromeで開き実際の見出しと回答を照合する | [資料](../src/ghostco/browser/visits.py) |
 
 ## 比較元からたどる
 

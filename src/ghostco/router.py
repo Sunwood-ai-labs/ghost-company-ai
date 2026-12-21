@@ -16,6 +16,7 @@ from pathlib import Path
 
 from . import briefs, decisions, delegation, desk, meeting, readiness, usage
 from .browser import Browser, BrowserError, Selection
+from .browser.visits import Registered
 from .config import Settings
 from .drive import DriveError
 from .harnesses import ROLES, Registry
@@ -313,6 +314,7 @@ class Run:
         self.pending: Pending | None = None
         self.changes = ""
         self.answer: str | None = None
+        self.link_menu: briefs.Brief | None = None
         self.stopping = False
         self.task: asyncio.Task | None = None
 
@@ -769,7 +771,11 @@ class Run:
             return "DONE", await self.consult(text)
         if conversation.selection:
             if text == "!check":
-                return "DONE", await self.router.browser.check(conversation.selection)
+                result = await self.router.browser.check(conversation.selection)
+                if isinstance(result, briefs.Brief):
+                    self.link_menu = result
+                    return "DONE", result.ja
+                return "DONE", result
             answer = await self.router.browser.ask(
                 conversation.selection, text[5:].strip(), self._answer
             )
@@ -865,7 +871,11 @@ class Run:
                     # One answer is sufficient for an ordinary owner question.
                     if (
                         self.assignment
-                        or (self.router.team and conversation.role != "chat")
+                        or (
+                            self.router.team
+                            and conversation.role != "chat"
+                            and not isinstance(conversation.selection, Registered)
+                        )
                         or not isinstance(self.router.transport, Mattermost)
                     ):
                         await self.say(
@@ -918,6 +928,10 @@ class Run:
                 and conversation.role != "chat"
             ):
                 report += "\n" + progress(db.artifacts(self.job_id), job.step)
+        if self.link_menu is not None and job.state == "DONE" and report == self.link_menu.ja:
+            ok = await self.router.reply(self.scope, self.link_menu)
+            db.delivery(self.job_id, "result", ok)
+            return
         if self.changes and self.changes not in report:
             report += "\n" + self.changes
         await self.say(
@@ -1437,6 +1451,8 @@ class Router:
                 except (OSError, ValueError, RuntimeError):
                     return await self.reply(scope, "登録プロファイルと権限分離を確認してください。")
                 self._remember(scope, Conversation(selection))
+                if isinstance(selection, Registered):
+                    return await self.reply(scope, briefs.public_page(selection.source.alias))
                 return await self.reply(
                     scope, f"{key} を選択しました。閲覧専用です。!check で照合できます。"
                 )
