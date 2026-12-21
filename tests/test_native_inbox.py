@@ -272,3 +272,86 @@ class NativeInboxTests(unittest.IsolatedAsyncioTestCase):
             note.assert_not_called()
         release.set()
         await self.finish()
+
+    async def test_manage_paused_requests_by_reference(self):
+        await self.send("root", "!ghost single 最初")
+        await self.finish()
+        await self.send("hold", "!ghost pause")
+        self.assertIn("保留", self.last())
+        a = await self.send("a", "火曜の予定")
+        b = await self.send("b", "不要な相談")
+        c = await self.send("c", "優先の相談")
+        line = self.router.native.lines[self.scope()]
+        self.assertIsNone(line.task)
+
+        def key(job):
+            ident = job.job_id.upper()
+            return f"Q-{ident[:4]}-{ident[4:8]}-{ident[8:12]}"
+
+        self.assertIn(key(c), self.last())
+        await self.send("show", "!ghost queue")
+        self.assertIn("順番待ち 3件", self.last())
+        self.assertLess(self.last().index(key(a)), self.last().index(key(c)))
+        self.assertNotIn("火曜の予定", self.last())
+        self.assertRegex(self.last(), r"^\*\*[^*\n]+\*\*\n")
+        await self.send("change", f"!ghost edit {key(a)} 水曜の予定")
+        self.assertIn(key(a), self.last())
+        await self.send("remove", f"!ghost remove {key(b)}")
+        self.assertEqual(self.db.get(b.job_id).state, "CANCELLED")
+        await self.send("remove", f"!ghost remove {key(c)}")
+        await self.send("top", f"!ghost first {key(c)}")
+        self.assertIsNone(line.task)
+        await self.send("check", "!ghost queue")
+        self.assertLess(self.last().index(key(c)), self.last().index(key(a)))
+        await self.send("now", f"!ghost send {key(c)}")
+        await asyncio.wait_for(line.task, 3)
+        self.assertTrue(line.paused)
+        self.assertEqual(self.db.get(c.job_id).state, "DONE")
+        self.assertEqual(self.db.get(a.job_id).state, "RECEIVED")
+        await self.send("stale", f"!ghost remove {key(c)}")
+        self.assertIn("見つかりません", self.last())
+        await self.send("resume", "!ghost resume")
+        await asyncio.wait_for(line.task, 3)
+        self.assertEqual([t[2] for t in self.turns], ["最初", "優先の相談", "水曜の予定"])
+        self.assertEqual(self.db.get(a.job_id).state, "DONE")
+
+    async def test_queue_refuses_wrong_scope_commands_and_early_dispatch(self):
+        _, release = await self.hold_first()
+        waiting = await self.send("a", "waiting")
+        line = self.router.native.lines[self.scope()]
+        ident = waiting.job_id.upper()
+        ref = f"Q-{ident[:4]}-{ident[4:8]}-{ident[8:12]}"
+        await self.send("early", f"!ghost send {ref}")
+        self.assertIn("回答中", self.last())
+        for i, value in enumerate(("!approve bad", "@all", "＠全員", "", "a" * 4001)):
+            await self.send(f"bad{i}", f"!ghost edit {ref} {value}")
+            self.assertNotIn("差し替えました", self.last())
+        await self.send("wrong", f"!ghost remove {ref}", "elsewhere")
+        self.assertEqual([t for _, t in line.waiting], ["waiting"])
+        await self.send("pause", "!ghost pause")
+        release.set()
+        await asyncio.wait_for(line.task, 3)
+        self.assertEqual(self.db.get(waiting.job_id).state, "RECEIVED")
+        await self.send("stop", "!stop")
+        self.assertEqual(self.db.get(waiting.job_id).state, "CANCELLED")
+        self.assertEqual(self.model.propose.await_count, 1)
+
+    def test_empty_notes_explains_state_and_next_action(self):
+        from ghostco.native_notes import receipt
+
+        message = receipt("!ghost notes", [])
+        self.assertIn("メモはありません", message.ja)
+        self.assertIn("!ghost remember", message.ja)
+        self.assertIn("No notes", message.en)
+        self.assertEqual(message.ja.split("`")[1::2], message.en.split("`")[1::2])
+
+    def test_localized_queue_keeps_all_references_and_commands(self):
+        from types import SimpleNamespace
+
+        from ghostco.native_waiting import listing
+
+        jobs = [(SimpleNamespace(job_id=f"{i:032x}"[::-1]), "private") for i in range(5)]
+        for paused in (False, True):
+            msg = listing(SimpleNamespace(waiting=jobs, current=None, paused=paused))
+            self.assertEqual(msg.ja.split("`")[1::2], msg.en.split("`")[1::2])
+            self.assertNotIn("private", msg.ja + msg.en)

@@ -7,7 +7,7 @@ import re
 from collections import deque
 from dataclasses import dataclass, field
 
-from . import briefs, native_notes, native_relay, readiness
+from . import briefs, native_notes, native_relay, native_waiting, readiness
 from .harnesses import ROLES
 from .ledger import Busy
 from .mattermost import Mattermost
@@ -30,6 +30,10 @@ _START = re.compile(r"!ghost[ \t　]+(single|research|dev|qa)\s+(.+)", re.DOTALL
 CONTROL = {"!ghost pause", "!ghost resume", "!ghost queue", "!ghost clear", "!stop"}
 MAX_THREADS = 4
 MAX_WAITING = 5
+
+
+def _question(text):
+    return 0 < len(text) <= native_relay.MAX_TEXT and not text.startswith(("!", "@", "＠"))
 
 
 @dataclass
@@ -98,12 +102,12 @@ class Inbox:
     async def close(self):
         await asyncio.gather(*(self._stop(s) for s in tuple(self.lines)))
 
-    def _advance(self, scope, line):
+    def _advance(self, scope, line, *, one=False):
         from .router import Conversation
 
         if self.lines.get(scope) is not line or line.task is not None:
             return
-        if line.paused:
+        if line.paused and not one:
             return
         if not line.waiting:
             self.lines.pop(scope)
@@ -121,6 +125,40 @@ class Inbox:
 
         line.task = run.task = asyncio.create_task(process())
 
+    def _change(self, scope, line, text):
+        fields = text.split(maxsplit=3)
+        verb = fields[1]
+        if len(fields) != (4 if verb == "edit" else 3):
+            return native_waiting.INVALID
+        key = fields[2].upper()
+        if not native_waiting.REF.fullmatch(key):
+            return native_waiting.INVALID
+        if line is None:
+            return native_waiting.MISSING
+        indexes = [
+            i for i, (run, _) in enumerate(line.waiting) if native_waiting.reference(run) == key
+        ]
+        if len(indexes) != 1:
+            return native_waiting.MISSING
+        index = indexes[0]
+        run, question = line.waiting[index]
+        if verb == "edit":
+            updated = fields[3].strip()
+            if not _question(updated):
+                return native_waiting.INVALID
+            line.waiting[index] = (run, updated)
+        elif verb == "remove":
+            self.router.ledger.stop(run.job_id)
+            del line.waiting[index]
+        else:
+            if verb == "send" and (not line.paused or line.task):
+                return native_waiting.NOT_READY
+            del line.waiting[index]
+            line.waiting.appendleft((run, question))
+            if verb == "send":
+                self._advance(scope, line, one=True)
+        return native_waiting.receipt(run, verb)
+
     async def _control(self, scope, text):
         line = self.lines.get(scope)
         if text == "!stop":
@@ -130,13 +168,19 @@ class Inbox:
                 if count
                 else "進行中の相談はありません。"
             )
-        if not line:
-            return "この会話に進行中の相談や順番待ちはありません。"
+        if text == "!ghost queue":
+            return native_waiting.listing(line)
         if text == "!ghost pause":
+            if not line:
+                if len(self.lines) >= MAX_THREADS:
+                    return "4件の会話が進行中です。保留中の会話を再開するか停止してください。"
+                line = self.lines[scope] = Line()
             line.paused = True
             return (
                 "次の相談から保留します。再開は `!ghost resume`、すべて停止するには `!stop` です。"
             )
+        if not line:
+            return "この会話に進行中の相談や順番待ちはありません。"
         if text == "!ghost resume":
             line.paused = False
             self._advance(scope, line)
@@ -144,8 +188,7 @@ class Inbox:
         if text == "!ghost clear":
             count = self._discard_waiting(line)
             return f"順番待ちの{count}件を取り消しました。"
-        state = "保留中" if line.paused else "受付中"
-        return f"**{state}**　回答中 {int(bool(line.current))}件、順番待ち {len(line.waiting)}件。"
+        raise ValueError("unknown control")
 
     async def handle(self, scope, post, text):
         """Called only after Mattermost verifies the owner and excludes Office topics."""
@@ -189,6 +232,11 @@ class Inbox:
             finally:
                 self.notes_in_progress.discard(scope)
             return True
+        if binding and explicit and len(tokens) >= 2 and tokens[1] in native_waiting.ACTIONS:
+            if db.import_posts(scope.site, scope.owner, [post.post_id]):
+                result = self._change(scope, self.lines.get(scope), text)
+                await self.router.reply(scope, result)
+            return True
         if binding and text in CONTROL:
             if db.import_posts(scope.site, scope.owner, [post.post_id]):
                 await self.router.reply(scope, await self._control(scope, text))
@@ -202,7 +250,7 @@ class Inbox:
             return False
         else:
             role = binding[0]
-        if not 0 < len(text) <= native_relay.MAX_TEXT or text.startswith(("!", "@", "＠")):
+        if not _question(text):
             return await notice(
                 "この会話には4,000文字以内の質問だけを送ってください。担当の変更は新しいDMから行えます。"
             )
@@ -240,6 +288,9 @@ class Inbox:
             run.role = role
             run.routes = routes
             line = self.lines.setdefault(scope, Line())
+            waiting = line.paused or line.task is not None
             line.waiting.append((run, text))
             self._advance(scope, line)
+            if waiting:
+                await self.router.reply(scope, native_waiting.receipt(run, "queued"))
         return True

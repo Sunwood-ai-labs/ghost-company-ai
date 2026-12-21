@@ -103,7 +103,11 @@ def receipt(text, result):
         and all(isinstance(k, str) and _KEY.fullmatch(k) for k in result)
     ):
         if not result:
-            return help_reply()
+            return Brief(
+                "**この会話にメモはありません**\n`!ghost remember 会場 星見ホール` のように、名前と内容を指定して保存できます。",
+                "**No notes in this thread**\nTo save one, send `!ghost remember 会場 星見ホール`.",
+                "help",
+            )
         names = ", ".join(f"`{k}`" for k in result)
         return Brief(
             f"**この会話のメモ**\n{names}\n\n`!ghost recall {result[0]}` で最初のメモを確認できます。",
