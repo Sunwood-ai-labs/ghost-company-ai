@@ -10,7 +10,7 @@
 
 調べるのはシオリ、修正案を作るのはタクミ、検査はミオ。受付のリンは、実行してよいかを本人だけの DM で確認します。部屋では案件ごとに資料を共有し、会話には要点と対象の版を残します。1対1の相談なら受付 Bot だけで始められます。
 
-**v0.4.2**　[変更点と実画面](docs/guides/v0.4.2.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [前回の画面レビュー](docs/usability.md) · [社員の実行先を選ぶ](docs/harnesses.md) · [5人の利用シナリオ15件と修正結果](docs/journey-results.md)
+**v0.4.2**　[変更点と実画面](docs/guides/v0.4.2.md) · [ダウンロード](https://github.com/Sunwood-ai-labs/ghost-company-ai/releases/latest) · [ロードマップ](docs/roadmap.md) · [開発タスク](docs/tasks.md) · [Issue](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues) · [検証記録](docs/verification.md) · [20課題の結果](docs/controlled-results.md) · [前回の画面レビュー](docs/usability.md) · [社員の実行先を選ぶ](docs/harnesses.md) · [手順を固定した15件の試験](docs/journey-results.md) · [5人のAIが画面を見て選んだ操作と改善結果](docs/live-personas.md)
 
 <p align="center">
   <a href="assets/screens/v0.4.2/meeting.png"><img src="assets/screens/v0.4.2/meeting.png" alt="開発室で12人の説明会について、担当ごとに作業前の提案を返信"></a>

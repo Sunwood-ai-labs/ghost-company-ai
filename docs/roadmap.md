@@ -44,15 +44,15 @@
 
 ## v0.4.2 公開後の操作調査
 
-[5人の操作調査 #67](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/67) では、各担当が画面を見て操作を選びました。[調査記録](live-personas.md)のとおり3人が目的を達成し、2人が途中で止まりました。調査済みの5件と、次の改善5件を[タスク表](tasks.md)で分けて追跡します。
+[5人の操作調査 #67](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/67) では、独立した5人の AI エージェントが Mattermost の画面を見て次の操作を選びました。**公開版では3人、修正後の開発版では5人が目的を達成しました。** [調査記録](live-personas.md)には、途中で止まった操作と再試験の結果を両方残しています。[タスク表](tasks.md)では調査5件と改善5件を分けています。
 
-## v0.4.3 の改善と再確認
+## v0.4.3 に向けた改善と再確認
 
-- [リンへの直接相談 #68](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/68) で、3人のチームを設定していても本人の質問がリンに届くことを確認します。
-- [図と原文 #69](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/69) を、200%拡大と強制カラーでキーだけで読み比べます。
-- [夜間の予定 #70](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/70) を、日付変更から中止と復元まで確認します。
-- [相談で参照した資料 #71](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/71) の指定版を開き、同じ会話に戻ります。
-- [似た依頼と差分 #72](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/72) を、変更ファイルと残りのページまで見分けられるか試します。
+- [リンへの直接相談 #68](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/68)　チームを有効にしたまま、リンだけが本人DMで質問と続きに回答しました。モデルの呼び出し先も照合しました。
+- [図と原文 #69](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/69)　200%拡大と強制カラーでキーだけを使い、工程の順番と部品の接続を読み比べました。
+- [夜間の予定 #70](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/70)　日またぎの予定を中止して復元。月をまたぐ予定でも終了日時が合い、下書きが残りました。
+- [相談で参照した資料 #71](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/71)　返信から当時の版を開き、最新版の会場と人数が変わったことを確認して会話に戻れました。
+- [似た依頼と差分 #72](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/72)　ログイン案件を特定し、登録検査に合格しても2ページ目に依頼外の変更があると判断できました。
 
 ## v0.3.0 公開後の利用シナリオ
 
