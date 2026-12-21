@@ -62,7 +62,7 @@ html.gc-enabled {
 .gc-brand-icon { display: block; object-fit: contain; flex: none; border-radius: 6px; }
 #global-header .gc-bar { gap: 5px; margin-right: 12px; }
 .gc-bar .gc-command, button.gc-pocket {
-    box-sizing: border-box; font: 700 14px/1.3 "Yu Gothic UI", "Noto Sans JP", sans-serif;
+    box-sizing: border-box; font: 700 14px/1.3 var(--gc-text-font);
     gap: 6px; padding: 0 10px; border: none; border-radius: 9px; cursor: pointer;
     color: #fff; background: transparent; justify-content: center; white-space: nowrap;
 }
@@ -191,7 +191,7 @@ button.gc-pocket { display: none; }
     padding: 0; border: 1px solid var(--gc-border); border-radius: 18px;
     margin: auto; max-height: 90vh; max-height: 90dvh; overflow: auto;
     background: #fff; color: var(--gc-text); overscroll-behavior: contain;
-    font: 15px/1.6 "Yu Gothic UI","Noto Sans JP",sans-serif;
+    font: 15px/1.6 var(--gc-text-font);
     box-shadow: 0 16px 58px #17183b40; text-align: left; overflow-wrap: anywhere;
     scroll-padding-top: 138px;
 }
@@ -202,9 +202,11 @@ button.gc-pocket { display: none; }
 }
 #gc-workspace h2, #ghostco-guide h2 {
     flex: 1; min-width: 0; color: inherit; margin: 0;
-    font: 700 18px/1.35 "Yu Gothic UI","Noto Sans JP",sans-serif;
+    font: 700 18px/1.35 var(--gc-text-font);
     overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
+#gc-workspace :is(h3,h4,button,input,select,textarea) {font-family:var(--gc-text-font);}
+#gc-workspace code, #ghostco-guide code {font-family:var(--gc-code-font);}
 #gc-workspace h3 { font-size: 17px; margin: 6px 0; }
 #gc-workspace button, #gc-workspace a, #ghostco-guide button {
     min-height: 44px; cursor: pointer; color: var(--gc-ink); background: none;
