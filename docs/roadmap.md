@@ -14,6 +14,8 @@
 
 [本人の DM での並列相談 #83](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/83) では、調査が不足している情報と確認先、開発が具体的な作業とその影響、検査が試験と合格条件を考えます。[相談の使い方](delegation.md)と[マイルストーン](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/18)から確認できます。
 
+[部屋での追加質問 #84](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/84) では、最後の返信が見えてすぐに同じスレッドから質問した場合、送信の確認を最長1秒待ちます。応答が確定し、部屋の参加者をもう一度確認できた場合だけ、指名した社員が自分の回答を踏まえて答えます。v0.5.1 ではこの2件を加え、計85件を追跡します。
+
 ## v0.5.0 の部署間の引き継ぎ
 
 [こもれび工房の実験](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/17)では、1つの Mattermost チームを1社として使います。全体連絡と共同案件は同じ会社の中に置きます。[部署の操作ガイド](departments.ja.md)と[5人の操作記録](department-trial.md)を公開しています。

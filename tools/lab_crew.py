@@ -36,6 +36,23 @@ REQUEST = (
 QA = "from pathlib import Path\nassert Path('timeout.txt').read_bytes() == b'30'\n"
 
 
+def failure_cause(text: str) -> str:
+    """Only a fixed category may leave the lab, never a message or approval ticket."""
+    labels = (
+        ("insufficient", "再現の根拠が不足"),
+        ("handover", "引き継ぎ要約を確認できません"),
+        ("provider", "モデルの接続先"),
+        ("timeout", "時間内"),
+        ("timeout", "時間または回数の上限"),
+        ("scope", "担当の権限"),
+        ("format", "応答形式"),
+        ("syntax", "Pythonの構文を確認できません"),
+        ("approval-storage", "実行原文と条件を本人用の資料に保管できず"),
+        ("runtime", "処理を続行できません。接続先とローカルの実行環境"),
+    )
+    return next((key for key, marker in labels if marker in text), "other")
+
+
 def code_shape(source: str) -> str:
     """Only syntax counts may leave the disposable lab when a vote is denied."""
     try:
@@ -233,16 +250,7 @@ async def exercise(mm, cfg, channel, speakers, ui):
                     r"^(FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-", text
                 ):
                     job = ledger.latest(scope)
-                    # Report a fixed diagnosis, never the user text, model answer or ticket.
-                    labels = (
-                        ("insufficient", "再現の根拠が不足"),
-                        ("handover", "引き継ぎ要約を確認できません"),
-                        ("provider", "モデルの接続先"),
-                        ("timeout", "時間内"),
-                        ("scope", "担当の権限"),
-                        ("format", "応答形式"),
-                    )
-                    cause = next((key for key, marker in labels if marker in text), "other")
+                    cause = failure_cause(text)
                     phase(
                         f"unexpected state={job.state} step={job.step} calls={job.calls} "
                         f"artifacts={len(ledger.artifacts(job.job_id))} cause={cause}"

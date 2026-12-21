@@ -131,6 +131,107 @@ class DiscussionTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("準備案", logs[-1])
         self.assertEqual(self.drive.read.await_count, 1)
 
+    async def test_followup_arrives_before_ack_of_last_visible_contribution(self):
+        visible, acknowledged = asyncio.Event(), asyncio.Event()
+
+        async def respond(role, *args, **kwargs):
+            if role == "QA":
+                visible.set()
+                await asyncio.wait_for(acknowledged.wait(), 2)
+
+        self.speakers.respond.side_effect = respond
+        await self.router.handle(
+            Post("p" * 26, ROOM, ROOT, "@みんな 相談 会場はどこ？", office=True)
+        )
+        first = self.router.active.task
+        await asyncio.wait_for(visible.wait(), 2)
+        follow = Post("s" * 26, ROOM, ROOT, "@ミオ 相談 今の提案の要点は？", office=True)
+        delivery = asyncio.create_task(self.router.handle(follow))
+        await asyncio.sleep(0)
+        acknowledged.set()
+        await asyncio.wait_for(asyncio.gather(first, delivery), 2)
+        if self.router.active:
+            await asyncio.wait_for(self.router.active.task, 2)
+        self.chat.announce.assert_not_called()
+        self.assertEqual(self.model.propose.await_count, 4)
+        self.assertIn("受付に案内板", self.model.propose.await_args.args[1][0]["content"])
+        self.assertEqual(self.speakers.respond.await_args.args[:3], ("QA", ROOM, ROOT))
+        await self.router.handle(follow)
+        self.assertEqual(self.model.propose.await_count, 4)
+        self.host.execute.assert_not_called()
+
+    async def pending_last_reply(self, *, fail=False):
+        visible, acknowledged = asyncio.Event(), asyncio.Event()
+
+        async def respond(*args, **kwargs):
+            visible.set()
+            await asyncio.wait_for(acknowledged.wait(), 3)
+            if fail:
+                raise RuntimeError("unknown delivery result")
+
+        self.speakers.respond.side_effect = respond
+        post = Post("p" * 26, ROOM, ROOT, "@シオリ 相談 会場はどこ？", office=True)
+        await self.router.handle(post)
+        await asyncio.wait_for(visible.wait(), 2)
+        return self.router.active.task, acknowledged
+
+    async def send_followup(self, *, root=ROOT):
+        post = Post("s" * 26, ROOM, root, "@シオリ 相談 もう一度教えて", office=True)
+        await self.router.handle(post)
+
+    async def test_delayed_ack_does_not_hold_other_threads_or_cancel_first_send(self):
+        first, acknowledged = await self.pending_last_reply()
+        await asyncio.wait_for(self.send_followup(root="t" * 26), 0.5)
+        self.chat.announce.assert_awaited_once()
+        self.assertFalse(first.done())
+        acknowledged.set()
+        await asyncio.wait_for(first, 1)
+        self.model.propose.assert_awaited_once()
+
+    async def test_timeout_keeps_delivery_alive_without_replaying_the_followup(self):
+        first, acknowledged = await self.pending_last_reply()
+        await asyncio.wait_for(self.send_followup(), 2)
+        self.assertFalse(first.done())
+        self.chat.announce.assert_awaited_once()
+        acknowledged.set()
+        await asyncio.wait_for(first, 1)
+        await self.send_followup()
+        self.model.propose.assert_awaited_once()
+        self.assertIsNone(self.router.active)
+
+    async def test_lost_membership_while_waiting_blocks_followup(self):
+        first, acknowledged = await self.pending_last_reply()
+        delivery = asyncio.create_task(self.send_followup())
+        await asyncio.sleep(0)
+        self.chat.validate_room.return_value = False
+        acknowledged.set()
+        await asyncio.wait_for(asyncio.gather(first, delivery), 2)
+        self.model.propose.assert_awaited_once()
+        self.chat.announce.assert_not_awaited()
+        self.assertIsNone(self.router.active)
+
+    async def test_room_pause_while_waiting_blocks_followup(self):
+        first, acknowledged = await self.pending_last_reply()
+        delivery = asyncio.create_task(self.send_followup())
+        await asyncio.sleep(0)
+        self.office.pause(ROOM, True)
+        acknowledged.set()
+        await asyncio.wait_for(asyncio.gather(first, delivery), 2)
+        self.model.propose.assert_awaited_once()
+        self.assertIn("停止中", self.chat.announce.await_args.args[2])
+        self.assertIsNone(self.router.active)
+
+    async def test_failed_final_delivery_does_not_trigger_a_new_model_call(self):
+        first, acknowledged = await self.pending_last_reply(fail=True)
+        delivery = asyncio.create_task(self.send_followup())
+        await asyncio.sleep(0)
+        acknowledged.set()
+        await asyncio.wait_for(asyncio.gather(first, delivery), 2)
+        self.model.propose.assert_awaited_once()
+        self.speakers.respond.assert_awaited_once()
+        self.assertEqual(self.router.meetings.history(self.scope, "Research"), ())
+        self.assertIsNone(self.router.active)
+
     async def test_missing_malformed_or_private_file_is_not_a_work_request(self):
         for i, ref in enumerate(
             [
