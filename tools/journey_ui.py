@@ -33,6 +33,11 @@ async def walkthrough(page, *, touch=False):
             await tip.wait_for(state="visible", timeout=1200 if not index else 420)
         except TimeoutError:
             return
+        # A thread permalink can show both tips at once. The front tour's backdrop
+        # intercepts clicks on the welcome link, even though it is still visible.
+        front = page.locator(".tour-tip__box:visible").get_by_text(dismiss).first
+        if await front.is_visible():
+            tip = front
         await (tip.tap(timeout=3000) if touch else tip.click(timeout=3000))
         await tip.wait_for(state="hidden", timeout=3500)
 
