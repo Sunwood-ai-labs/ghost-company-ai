@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import re
+import warnings
 from collections import OrderedDict
 from collections.abc import Callable
 from contextlib import contextmanager
@@ -21,7 +22,16 @@ from .harnesses import ROLES, Registry
 from .host import PYTEST_IMAGE, Host, Request, Result
 from .ledger import BudgetExceeded, Busy, Job, Ledger, Scope
 from .mattermost import Mattermost, Post, approval_code
-from .model import Model, ModelError, NextStep, Proposal, ProviderError, exact_source
+from .model import (
+    SOLO_TASK,
+    WORK_REQUEST,
+    Model,
+    ModelError,
+    NextStep,
+    Proposal,
+    ProviderError,
+    exact_source,
+)
 from .names import DEFAULT_NAMES, Names
 from .office import LABEL, Office, command, help_text, targeted
 from .records import save_approval, save_document
@@ -43,10 +53,6 @@ _SHORT_ANSWER = re.compile(
     r"\b(?:reply|respond|answer|summarize|write) (?:only |in )?(?:a |one )?(?:short )?(?:sentence|line|word)\b",
     re.IGNORECASE,
 )
-_WORK = re.compile(
-    r"実行|操作|ファイル|書き込|保存|テスト|変更|修正|読み込|検索|スクリプト|プログラム|\b(?:file|run|test|python|execute|write to|save)\b",
-    re.IGNORECASE,
-)
 # Do not offer a program to someone asking for a list of suggestions.
 _POINTS = re.compile(
     r"箇条書き|(?:[二三四五六七八九十]|(?<![0-9０-９])[2-9２-９])(?:つ|点|項目|個)(?:だけ|ずつ|に|を|挙げ|教え|[。、？?]|$)|"
@@ -65,7 +71,7 @@ def _wants_list(text):
     return (
         _POINTS.search(text)
         and not _ONE_WORD.search(text)
-        and not _WORK.search(text)
+        and not WORK_REQUEST.search(text)
         and not _OTHER_FORMAT.search(text)
     )
 
@@ -428,6 +434,15 @@ class Run:
         if not code:
             raise ValueError("実行コードがありません。")
         approval_code(code)
+        # Check the same bytes that would be sent for approval. Never repair or run them here.
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", SyntaxWarning)
+                compile(code, "<proposal>", "exec", dont_inherit=True)
+        except (SyntaxError, RecursionError, ValueError, OverflowError):
+            raise ModelError(
+                "この環境でPythonの構文を確認できませんでした。承認依頼は送らず、実行もしていません。"
+            ) from None
         db, host = self.router.ledger, self.router.host
         if verify:
             verify()
@@ -547,7 +562,7 @@ class Run:
         failed = False
         after_success = False
         for turn in range(24):
-            instructions = "開発担当。具体的な操作には必ず code を提案する。"
+            instructions = SOLO_TASK
             if verbatim and turn:
                 instructions = "原文指定の処理は終了した。実行記録から本人の求めた報告だけを返す。code は null。"
             if verbatim and not turn:
@@ -583,7 +598,7 @@ class Run:
                 proposal = await self.propose("", messages, report=True, outline=True)
                 if proposal.code is not None:
                     raise Halt("FAILED", "一覧の回答にプログラムを含めることはできません。")
-            elif not turn and _SHORT_ANSWER.search(text) and not _WORK.search(text):
+            elif not turn and _SHORT_ANSWER.search(text) and not WORK_REQUEST.search(text):
                 proposal = await self.propose(
                     _reply_instructions(text),
                     messages,
