@@ -20,4 +20,6 @@ In `assets/screens/releases.json`, add the version with its numeric `run` and an
 
 ### Verify and publish
 
+Build from a clean export of the release commit. From the checkout at that commit, run `python -m tools.check_wheel path/to/package.whl` before uploading. The checker compares each package entry with the Git object in `HEAD`. A clean `git status` can hide line endings that differ from the commit. If the check fails, rebuild from the export, regenerate the checksums and verify the files you intend to upload.
+
 Run `python -m tools.check_docs --tag v0.x.y`, `python -m tools.check_gallery`, `python -m tools.check_release_art` and `python -m tools.check_release_screens`. After pushing the tag, use `python -m tools.release_notes v0.x.y RUN_ID` for the GitHub title and body. Open the published page at desktop and narrow widths. Check the cover, each screenshot, the full-size links and the downloads. For documentation fixes on old releases, pin the artwork to its full commit ID using `--art-commit`. Preserve the existing tags and download hashes.

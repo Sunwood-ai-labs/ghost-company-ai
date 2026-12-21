@@ -21,6 +21,10 @@
 - [この PC の常設版 #80](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/80)　検証用の環境とデータを分け、サービス再起動後も同じ工房と資料を開けるようにしました。[入口と復旧](resident.ja.md)に電源・サインインの条件を記載しました。
 - [社員のデスクトップブラウザ #81](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/81)　本人の DM から登録ページのリンクを選び、Windows の Chrome で開いた見出しと調査担当の回答を照合しました。[操作例と共有範囲](browser.md)を確認できます。
 
+### 公開後の検査で見つかった改行の差
+
+v0.5.0 の wheel をタグから作り直し、[ダウンロード後の検査](https://github.com/Sunwood-ai-labs/ghost-company-ai/actions/runs/50769227526)でインストールとプラグインの再ビルドを確認しました。[配布物の検査 #29](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/29)を更新し、公開前にもコミットの原本と比較します。
+
 ## 公開する単位
 
 | 版 | できるようになること | その版で確認すること | 状態 |

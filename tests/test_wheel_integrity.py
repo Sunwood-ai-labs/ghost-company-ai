@@ -9,6 +9,60 @@ from zipfile import ZipFile
 from tools.check_wheel import check
 
 
+class CommittedWheelTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.wheel = self.root / "demo.whl"
+        self.name = "ghostco/browser/calendar.js"
+        self.source = self.root / "src" / self.name
+        self.source.parent.mkdir(parents=True)
+        self.original = b"const day = 1;\nconst time = 2;\n"
+        self.source.write_bytes(self.original)
+        (self.root / ".gitattributes").write_bytes(b"*.js text eol=lf\n")
+        self.git("init", "--quiet")
+        self.git("add", ".gitattributes", "src")
+        self.git(
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "--quiet",
+            "--no-gpg-sign",
+            "-m",
+            "release",
+        )
+
+    def git(self, *args):
+        return subprocess.check_output(
+            ["git", "-c", "core.hooksPath=.no-hooks", *args], cwd=self.root, timeout=10
+        )
+
+    def inspect(self, payload):
+        with ZipFile(self.wheel, "w") as z:
+            z.writestr(self.name, payload)
+        return check(self.root, self.wheel)
+
+    def test_clean_checkout_can_disagree_with_the_published_source(self):
+        for count in (1, 2):
+            with self.subTest(crlf_lines=count):
+                converted = self.original.replace(b"\n", b"\r\n", count)
+                self.source.write_bytes(converted)
+                self.git("add", "src")
+                self.assertEqual(self.git("status", "--porcelain", "--", "src"), b"")
+                self.assertIn(f"Content mismatch: {self.name}", self.inspect(converted))
+                self.assertEqual(self.inspect(self.original), [])
+
+    def test_staged_content_is_not_a_release(self):
+        changed = self.original.replace(b"1", b"3")
+        self.source.write_bytes(changed)
+        self.git("add", "src")
+        self.assertIn(f"Content mismatch: {self.name}", self.inspect(changed))
+        self.assertEqual(self.inspect(self.original), [])
+
+
 class WheelIntegrityTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -25,7 +79,14 @@ class WheelIntegrityTests(unittest.TestCase):
             path = self.root / "src" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-            tracked += f"src/{name}\0".encode()
+            oid = (
+                subprocess.check_output(
+                    ["git", "hash-object", "--stdin"], input=data, cwd=self.root, timeout=5
+                )
+                .strip()
+                .decode("ascii")
+            )
+            tracked += f"100644 blob {oid} {len(data)}\tsrc/{name}\0".encode()
         self.git = self.enterContext(patch("tools.check_wheel.subprocess.check_output"))
         self.git.return_value = tracked
 
@@ -95,3 +156,13 @@ class WheelIntegrityTests(unittest.TestCase):
     def test_no_tracked_files(self):
         self.git.return_value = b""
         self.assertTrue(self.inspect(self.files[2:]))
+
+    def test_nonregular_or_invalid_git_entries(self):
+        for row in (
+            b"120000 blob " + b"a" * 40 + b" 4\tsrc/ghostco/link\0",
+            b"160000 commit " + b"b" * 40 + b" -\tsrc/ghostco/nested\0",
+            b"bad row\0",
+        ):
+            with self.subTest(row=row):
+                self.git.return_value = row
+                self.assertIn("Cannot read package at HEAD", str(self.inspect(self.files)))
