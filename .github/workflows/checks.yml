@@ -117,7 +117,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install '.[test]'
-      - name: Exercise Windows sessions and capacity handoffs
+      - name: Exercise Windows sessions, profile paths and capacity handoffs
         env:
           PYTHONUTF8: '1'
           GHOSTCO_NATIVE_LAB_HOME: ${{ runner.temp }}\native-check
@@ -130,7 +130,8 @@ jobs:
           Remove-Item Env:GHOSTCO_HOME
           python -B -m pytest -q tests/test_native_notes.py tests/test_native_inbox.py tests/test_native_cancel_session.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python -B -m pytest -q tests/test_native_capacity.py tests/test_capacity_check.py tests/test_capacity_evidence.py tests/test_lab_native_inspection.py
+          python -B -m pytest -q tests/test_native_capacity.py tests/test_capacity_check.py `
+            tests/test_capacity_evidence.py tests/test_lab_native_inspection.py tests/test_native_client_home.py
 
   published:
     if: github.event_name == 'release' && !github.event.release.prerelease

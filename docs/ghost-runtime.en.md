@@ -102,6 +102,14 @@ Use `ghostco native run ghost --help` to check the pinned CLI. Legacy free text 
 
 The CLI, scripts and console have the operator’s OS permissions. Mattermost approvals do not govern them. Browsing ACP choices in this console reads saved entries only. Establish which external clients, credentials and costs you authorize before connecting a provider.
 
+### Keep Grok updates in the chosen profile
+
+When starting `run`, `script` or `console serve`, `ghostco native` sets the child's `GROK_HOME` to the selected profile's `.grok` directory. With `--profile sales` the location under `GHOSTCO_HOME` is `native/operator-sales/.grok`. The default is `native/operator/.grok`. Selecting a profile does not install Grok or copy login data.
+
+The npm installer can write executables and settings outside its package directory. Ghost Company checks for redirects through `.grok`, `bin` and `config.toml`, and rejects a hard-linked settings file at startup. If a check fails, leave the shared files intact and choose a fresh profile. This setting does not restrict operating system permissions or apply to a tool that overrides the location or runs outside Ghost Company.
+
+### Pass one task from another app
+
 A trusted MCP client can start `ghostco native --profile sales run mcp serve` over standard input and output. The fixed version lists 11 tools including package installation and screen observation. Restrict client access accordingly. No persistent client configuration is installed by this command. Submitting work can start an upstream host. Check its status after disconnecting.
 
 The [one-off task test](../tools/lab_native_mcp.py) uses `run_task` with `workspace` set to `none` and scripted model replies. An optional `budget` accepts an object such as `{"max_model_calls":2,"max_wall_seconds":8}`. Scalars and arrays were rejected. A `chat` field does not route this task to a Ghost conversation.

@@ -151,6 +151,22 @@ def install(home: Path, archive: Path | None = None, wheels: Path | None = None)
     return dest
 
 
+def _grok_home(folder: Path) -> Path:
+    """Grok's npm installer writes the CLI and config outside the npm prefix."""
+    base = _path(folder / ".grok")
+    for path in (base, _path(base / "bin")):
+        if path.exists() and not path.is_dir():
+            raise ValueError("Grok の保存先を確認してください。")
+    config = _path(base / "config.toml")
+    try:
+        info = config.lstat()
+    except FileNotFoundError:
+        return base
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("Grok の設定ファイルを確認してください。")
+    return base
+
+
 def environment(folder: Path) -> dict[str, str]:
     """The operator and DM bridge have distinct homes, caches, config and temp paths."""
     env = {
@@ -366,6 +382,8 @@ def main(argv: list[str]) -> int:
             args.file = Path(__file__).with_name("native_local.py")
             args.args = [args.action, args.model, args.origin + "/v1"]
         env = environment(folder)
+        if args.action in {"run", "script"} or (args.action == "console" and args.mode == "serve"):
+            env["GROK_HOME"] = str(_grok_home(folder))
         if args.action in {"local", "probe"}:
             env["PATH"] = env["TEMP"]
         if args.action == "console":
