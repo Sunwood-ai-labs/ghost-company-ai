@@ -8,6 +8,21 @@ from tools.lab_native_inspection import exercise
 
 class InspectionTest(unittest.TestCase):
     @unittest.skipUnless(os.getenv("GHOSTCO_NATIVE_LAB_HOME"), "requires dedicated native lab")
+    def test_handoff(self):
+        self.assertEqual(
+            exercise(handoff=True),
+            {
+                "early": 0,
+                "due": 1,
+                "duplicates": 0,
+                "inputs": 2,
+                "volumes": 1,
+                "results": [1, 2, 0],
+                "receipts": [0, 0, 1],
+            },
+        )
+
+    @unittest.skipUnless(os.getenv("GHOSTCO_NATIVE_LAB_HOME"), "requires dedicated native lab")
     def test_one_shot(self):
         result = exercise()
         table = result.pop("table")

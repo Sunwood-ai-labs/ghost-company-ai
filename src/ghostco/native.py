@@ -253,6 +253,10 @@ def main(argv: list[str]) -> int:
         from . import native_capacity
 
         return native_capacity.main(argv[1:])
+    if argv[:1] == ["capacity-check"]:
+        from . import capacity_check
+
+        return capacity_check.main(argv[1:])
     if argv[:1] == ["lessons"]:
         from . import native_lessons
 
@@ -271,6 +275,7 @@ def main(argv: list[str]) -> int:
     )
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("capacity", help="指定した保存先の容量を点検。パス名は報告しません")
+    commands.add_parser("capacity-check", help="元の測定値から点検表と警告の報告件数を照合")
     commands.add_parser("lessons", help="原文を含まない指摘の一覧から再発防止の候補を抽出")
     setup = commands.add_parser(
         "install", help="指定版を取得して検証し、専用の保存先に導入", allow_abbrev=False
@@ -305,15 +310,18 @@ def main(argv: list[str]) -> int:
     python = commands.add_parser("script", help="信頼する運用者の Python ファイルを純正SDKで実行")
     python.add_argument("file", type=Path)
     python.add_argument("args", nargs=argparse.REMAINDER)
-    args = parser.parse_args(argv)
+    # Reject unsupported profile combinations before argparse echoes private file names.
+    args, extra = parser.parse_known_args(argv)
     if args.profile and (
         len(args.profile) != 1
-        or args.action in {"install", "check", "capacity", "lessons", "acp-check"}
+        or args.action in {"install", "check", "capacity", "capacity-check", "lessons", "acp-check"}
         or not re.fullmatch(r"[a-z][a-z0-9-]{0,31}", args.profile[0])
     ):
         parser.error(
             "--profile は個体を扱う操作で1回だけ指定できます。英小文字で始まる英小文字・数字・ハイフンの32文字以内です。"
         )
+    if extra:
+        parser.error("使用できない引数があります。ヘルプで指定方法を確認してください。")
     profile = f"operator-{args.profile[0]}" if args.profile else "operator"
     try:
         home = home_dir(create=args.action == "install")
