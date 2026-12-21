@@ -47,6 +47,29 @@ _WORK = re.compile(
     r"実行|操作|ファイル|書き込|保存|テスト|変更|修正|読み込|検索|スクリプト|プログラム|\b(?:file|run|test|python|execute|write to|save)\b",
     re.IGNORECASE,
 )
+# Do not offer a program to someone asking for a list of suggestions.
+_POINTS = re.compile(
+    r"箇条書き|(?:[二三四五六七八九十]|(?<![0-9０-９])[2-9２-９])(?:つ|点|項目|個)(?:だけ|ずつ|に|を|挙げ|教え|[。、？?]|$)|"
+    r"\b(?:bullet(?:ed)? (?:list|points)|list (?:the |a few |some )?(?:ideas|tasks|priorities|steps)|"
+    r"(?:two|three|four|five|[2-9]) (?:tasks?|points?|suggestions?|steps?|ideas?|options?))\b",
+    re.IGNORECASE,
+)
+_OTHER_FORMAT = re.compile(
+    r"一文で|表で|表に|図で|原文|そのまま|箇条書き(?:は不要|にしない|なし|を使わず)|"
+    r"\b(?:sentence|table|diagram|verbatim|no bullets|without bullets)\b",
+    re.IGNORECASE,
+)
+
+
+def _wants_list(text):
+    return (
+        _POINTS.search(text)
+        and not _ONE_WORD.search(text)
+        and not _WORK.search(text)
+        and not _OTHER_FORMAT.search(text)
+    )
+
+
 _VOTE = re.compile(r"!(approve|reject) ([0-9a-fA-F]{8})")
 
 
@@ -556,6 +579,10 @@ class Run:
                     raise Halt("FAILED", "ファイル名の回答にプログラムを含めることはできません。")
             elif not turn and conversation.changes:
                 proposal = await self.propose(instructions, messages, changes=conversation.changes)
+            elif not turn and _wants_list(text):
+                proposal = await self.propose("", messages, report=True, outline=True)
+                if proposal.code is not None:
+                    raise Halt("FAILED", "一覧の回答にプログラムを含めることはできません。")
             elif not turn and _SHORT_ANSWER.search(text) and not _WORK.search(text):
                 proposal = await self.propose(
                     _reply_instructions(text),

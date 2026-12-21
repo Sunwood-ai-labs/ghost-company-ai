@@ -73,6 +73,19 @@ def handover_list(body: str) -> bool:
     ) == [(False, True), (True, False)]
 
 
+def submitted_list(proposal) -> str:
+    """Independently derive the expected post from the real, non-executing fields."""
+    require(set(proposal) == {"heading", "items"})
+    title, values = proposal["heading"], proposal["items"]
+    require(isinstance(title, str) and title.strip())
+    require(isinstance(values, list) and len(values) == 2)
+    require(all(isinstance(v, str) and v.strip() for v in values))
+    title = title.strip().strip("*")
+    items = [re.sub(r"^(?:[-+*]\s+|[・•]\s*)", "", item.strip()) for item in values]
+    require(all("\n" not in v and "\r" not in v for v in [title, *items]))
+    return f"**{title}**\n- {items[0]}\n- {items[1]}"
+
+
 def list_shape(body: str) -> str:
     """Return structural counters only. Do not put chat text in a public job log."""
     lines = [line.rstrip() for line in body.splitlines() if line.strip()]
@@ -90,6 +103,11 @@ def check_history(payload, answers):
     messages = payload["messages"]
     turns = [m for m in messages if m["role"] != "system"]
     require(turns[-1] == {"role": "user", "content": QUESTIONS[n]})
+    if n >= 3:
+        schema = payload["response_format"]["json_schema"]["schema"]
+        require(schema["required"] == ["heading", "items"])
+        require(set(schema["properties"]) == {"heading", "items"})
+        require(not schema["additionalProperties"])
     if n == 1:
         require(len(turns) == 3 and turns[0] == {"role": "user", "content": ASK})
         require(turns[1]["role"] == "assistant")
@@ -121,7 +139,10 @@ async def observe(base):
                 require(message["role"] == "assistant" and not message.get("tool_calls"))
                 proposal = json.loads(message["content"])
                 require(proposal.get("code") is None)
-                answer = proposal["summary"].strip()
+                if len(answers) >= 3:
+                    answer = submitted_list(proposal)
+                else:
+                    answer = proposal["summary"].strip()
                 require(answer and not FORBIDDEN.search(answer))
                 answers.append(answer)
                 return web.Response(body=response.content, content_type="application/json")

@@ -114,3 +114,19 @@ def test_system_prompt_shows_valid_json_for_multi_point_replies():
     assert heading.startswith("**") and heading.endswith("**")
     assert first.startswith("- ") and second.startswith("- ")
     assert all(token not in INSTRUCTIONS for token in ("名札", "筆記用具", "会議室", "受付"))
+
+
+def test_list_evidence_is_grounded_in_the_received_fields():
+    data = {"heading": "準備", "items": ["一", "二"]}
+    assert direct.submitted_list(data) == "**準備**\n- 一\n- 二"
+    for patch in (
+        {"code": None},
+        {"items": "AB"},
+        {"items": ["a"]},
+        {"items": ["a", "b\nc"]},
+        {"items": ["a", "b", "c"]},
+        {"heading": ""},
+        {"items": ["a", {}]},
+    ):
+        with pytest.raises(ValueError):
+            direct.submitted_list(data | patch)

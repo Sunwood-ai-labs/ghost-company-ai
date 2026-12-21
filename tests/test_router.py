@@ -92,6 +92,45 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(follow.kwargs["report"])
         self.assertTrue(self.dm.tickets.empty())
 
+    async def test_lists_are_answers_without_tools_in_either_language(self):
+        questions = [
+            "必要な準備を二つ教えて。",
+            "要点だけ箇条書きで教えて。",
+            "List three steps to get ready.",
+            "What are the two tasks?",
+            "要点を３点だけ教えて",
+        ]
+        self.model.propose.side_effect = [Proposal("要点")] * len(questions)
+        for i, question in enumerate(questions):
+            await self.send(f"turn{i}", question, root=f"turn{i}")
+            await asyncio.wait_for(self.router.active.task, 3)
+            self.assertTrue(self.model.propose.await_args.kwargs.get("outline"), question)
+            self.assertTrue(self.model.propose.await_args.kwargs.get("report"))
+        self.assertTrue(self.dm.tickets.empty())
+
+    async def test_list_request_cannot_turn_into_an_approval(self):
+        await self.send("root", "やることを2つ教えて。")
+        run = self.router.active
+        await asyncio.wait_for(run.task, 3)
+        self.assertEqual(self.ledger.get(run.job_id).state, "FAILED")
+        self.assertTrue(self.dm.tickets.empty())
+        self.assertFalse(self.path.exists())
+
+    async def test_explicit_operations_and_exact_answers_stay_out_of_list_mode(self):
+        questions = [
+            "ファイルを二つ作成して",
+            "Run two checks and list errors.",
+            "二つの候補から一語だけで答えて",
+            "2人分の費用は？",
+            "選択肢を二つ、一文で",
+            "案を二つ、表で比較して",
+        ]
+        self.model.propose.side_effect = [Proposal("回答")] * len(questions)
+        for i, question in enumerate(questions):
+            await self.send(f"turn{i}", question, root=f"turn{i}")
+            await asyncio.wait_for(self.router.active.task, 3)
+            self.assertFalse(self.model.propose.await_args.kwargs.get("outline"), question)
+
     async def test_a_program_cannot_replace_a_requested_sentence(self):
         await self.send("root", "明日の予定を一文でまとめて。")
         run = self.router.active

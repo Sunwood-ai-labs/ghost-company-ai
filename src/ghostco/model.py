@@ -141,6 +141,47 @@ class Proposal:
             raise ModelError("モデルの応答形式が不正です。実行を中止しました。") from None
 
 
+_OUTLINE = """質問と同じ言語で、求められた情報だけをJSONで返す。
+{"heading":"短い見出し","items":["一つ目","二つ目"]}
+heading には指定された見出しがあればそのまま入れる。items の各要素は一つの簡潔な項目。
+Markdown、箇条書きの記号、番号、改行を入れない。足りない情報を想像で補わない。
+情報が足りなければ heading で不足を説明し items を空にする。
+作業は実施していない。プログラム、承認番号、リンクを出力しない。"""
+
+
+def _outline(content: str) -> Proposal:
+    fields = json.loads(content)
+    if not isinstance(fields, dict) or set(fields) != {"heading", "items"}:
+        raise ValueError
+    items = fields["items"]
+    if not isinstance(items, list) or len(items) > 12:
+        raise ValueError
+
+    def line(value, limit):
+        if not isinstance(value, str) or len(value) > limit or len(value.splitlines()) != 1:
+            raise ValueError
+        value = value.strip()
+        if not value or re.search(
+            r"[\x00-\x1f*`]|^[#>]|!(?:approve|reject)\b", value, re.IGNORECASE
+        ):
+            raise ValueError
+        return value
+
+    heading = fields["heading"]
+    if isinstance(heading, str):
+        heading = re.sub(r"^(?:\*\*([^*]+)\*\*|\*([^*]+)\*)$", r"\1\2", heading.strip())
+    heading = line(heading, 100)
+    rows = []
+    for item in items:
+        if isinstance(item, str):
+            item = re.sub(r"^(?:[-+*]\s+|[・•]\s*)", "", item.strip())
+        rows.append("- " + line(item, 500))
+    summary = "\n".join([f"**{heading}**", *rows]) if rows else heading
+    if len(summary) > 3000:
+        raise ValueError
+    return Proposal(summary)
+
+
 INSTRUCTIONS = """あなたは Ghost Company の担当者。返答全体はコード枠で囲まず、JSON オブジェクト1個だけ。
 summary は質問の言語で結論から書く。複数の要点は Markdown で、短い見出しを **太字** にし、改行して各項目を「- 」で始める。識別子はインラインコードにする。
 複数の要点を返す場合の書式例。項目ごとに改行し、ハイフンの直後は半角スペースを一つ空ける。
@@ -176,12 +217,28 @@ class Agent:
         *,
         source: str | None = None,
         report: bool = False,
+        outline: bool = False,
         after_success: bool = False,
         changes: str = "",
         paths: tuple[str, ...] = (),
     ) -> Proposal | NextStep:
         properties = {"summary": {"type": "string"}}
-        if after_success:
+        if outline:
+            if (
+                not report
+                or not messages
+                or source is not None
+                or after_success
+                or changes
+                or paths
+            ):
+                raise ModelError("箇条書きは実行を伴わない質問にだけ使えます。")
+            properties = {
+                "heading": {"type": "string"},
+                "items": {"type": "array", "items": {"type": "string"}, "maxItems": 12},
+            }
+            instructions = _OUTLINE
+        elif after_success:
             if not messages or source is not None or report or changes or paths:
                 raise ModelError("実行後の報告と他の操作を同時に指定できません。")
             properties = {
@@ -261,6 +318,8 @@ JSON 以外は出力しない。"""
                 or not isinstance(msg.get("content"), str)
             ):
                 raise ValueError
+            if outline:
+                return _outline(msg["content"])
             if after_success:
                 verdict = json.loads(msg["content"])
                 if not isinstance(verdict, dict) or set(verdict) != set(properties):

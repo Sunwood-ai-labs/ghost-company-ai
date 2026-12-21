@@ -218,8 +218,19 @@ async def exercise(mm, cfg, channel, speakers, ui):
                     r"^(FAILED|CANCELLED|EXPIRED|UNKNOWN|DONE)　J-", text
                 ):
                     job = ledger.latest(scope)
+                    # Report a fixed diagnosis, never the user text, model answer or ticket.
+                    labels = (
+                        ("insufficient", "再現の根拠が不足"),
+                        ("handover", "引き継ぎ要約を確認できません"),
+                        ("provider", "モデルの接続先"),
+                        ("timeout", "時間内"),
+                        ("scope", "担当の権限"),
+                        ("format", "応答形式"),
+                    )
+                    cause = next((key for key, marker in labels if marker in text), "other")
                     phase(
-                        f"unexpected state={job.state} step={job.step} calls={job.calls} artifacts={len(ledger.artifacts(job.job_id))}"
+                        f"unexpected state={job.state} step={job.step} calls={job.calls} "
+                        f"artifacts={len(ledger.artifacts(job.job_id))} cause={cause}"
                     )
                     raise ValueError("unexpected transition")
             return None
