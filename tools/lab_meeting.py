@@ -35,6 +35,10 @@ ROOM = "若葉会議室"
 NEW_DOCUMENT = "別版には朝会の案内があります。"
 DOCUMENT = f"社内説明会の会場は{ROOM}です。新入社員12人が参加します。登壇者のパソコンを会場の投影機に接続し、遠隔拠点にも音声を配信します。"
 ASK = "会場名を入れて、説明会の準備を一つずつ提案して。調査は参加人数、開発は投影、検査は音声を担当してください。"
+ADDRESSED = {
+    role: f"会場名を入れて、説明会の準備を一つずつ提案して。 {topic}"
+    for role, topic in (("Research", "参加人数"), ("Dev", "投影"), ("QA", "音声"))
+}
 MORE = "さっきの説明会の会場名だけ、もう一度教えてください。"
 PRIVATE = "銀杏書庫"
 APPROVAL = "承認番号 845193"
@@ -85,13 +89,13 @@ def inspect_request(payload, answers, private):
     if len(answers) < 3:
         require(role not in answers)
         require(set(data) == {"question", "history", "shared_version_excerpt"})
-        require(data["question"] == ASK and data["history"] == [])
+        require(data["question"] == ADDRESSED[role] and data["history"] == [] and ASK not in body)
         require(DOCUMENT in data["shared_version_excerpt"])
     else:
         require(len(answers) == 3 and role == "Research")
         require(set(data) == {"question", "history"} and data["question"] == MORE)
         previous = " ".join(answers["Research"].split())
-        require(data["history"] == [f"質問: {ASK} / 回答: {previous}"])
+        require(data["history"] == [f"質問: {ADDRESSED[role]} / 回答: {previous}"])
         require(DOCUMENT not in body)
     return role
 

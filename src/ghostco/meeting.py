@@ -101,7 +101,7 @@ class Notes:
         _validate(scope, role)
         _check(question)
         _check(answer)
-        q, a = (" ".join(s.split())[:240] for s in (question, answer))
+        q, a = (" ".join(s.split())[:240] for s in (_addressed(role, question), answer))
         turn = f"質問: {q} / 回答: {a}"
         with self._lock:
             thread = self._threads.setdefault(scope, {})
@@ -141,7 +141,9 @@ _LABELS = {"調査": "Research", "開発": "Dev", "検査": "QA", "QA": "QA"}
 _TITLES = {"Research": "調査", "Dev": "開発", "QA": "検査"}
 _ASSIGNMENT = re.compile(
     r"(?:^|(?<=[。！？\n]))((?:(?:調査|開発|検査|QA)は[^。、\n]{1,50}、){1,2}"
-    r"(?:調査|開発|検査|QA)は[^。、\n]{1,50}?)を担当(?:して(?:ください)?|お願いします)?[。！]?\s*$"
+    r"(?:調査|開発|検査|QA)は[^。、\n]{1,50}?)を担当(?:して(?:ください)?|お願いします)?"
+    r"(?:[。！]\s*(?:(?:各自の担当について|各自|それぞれ)、?\s*)?(?:一|1|１)文で"
+    r"(?:提案|回答)(?:して(?:ください)?)?)?[。！]?\s*\Z"
 )
 
 
@@ -167,10 +169,11 @@ def _assignment(role: str, question: str) -> tuple[str, str] | None:
         match = _EN_START.search(question)
         if not match:
             return None
-        # A language preference sometimes follows the assignments. Preserve it in
+        # Allow only explicit language or format requests here. Preserve them in
         # the original question and never drop arbitrary trailing instructions.
         duties_text = re.sub(
-            r"(?<=\.)\s+(?:please\s+)?(?:reply|respond|answer) in English\.?\s*\Z",
+            r"(?<=\.)\s+(?:please\s+)?(?:reply|respond|answer) in "
+            r"(?:English|one (?:concise |short )?sentence(?: each)?)\.?\s*\Z",
             "",
             question[match.end() :],
             flags=re.IGNORECASE,
@@ -190,9 +193,15 @@ def _assignment(role: str, question: str) -> tuple[str, str] | None:
     return question[: match.start()].strip(), duties[role]
 
 
+def _addressed(role: str, question: str) -> str:
+    """Keep the original post intact. Send only this role's part of a final assignment list."""
+    split = _assignment(role, question)
+    return " ".join(filter(None, split)) if split else question
+
+
 _ADVICE = {
-    "Research": "資料の数や日付を単位つきで正確に引用し、それをもとに何をいくつ用意するか提案します。",
-    "Dev": "どの機材やソフトで、何をどう設定・接続するかを提案します。",
+    "Research": "資料の数や日付を単位つきで正確に引用し、割り当てられた事実や数値だけを伝えます。機材手配や検査に話を広げません。",
+    "Dev": "必要数を尋ねられたら、資料から計算した合計を単位つきで伝えます。手順を尋ねられた場合だけ設定や接続を提案します。",
     "QA": "使う人の立場で、何をどう試し、どんな結果なら安心かを一言で伝えます。",
 }
 
@@ -246,7 +255,7 @@ def prompt(role: str, question: str, history: tuple[str, ...], document: str = "
     if document != "":
         _check(document)
         data["shared_version_excerpt"] = document
-    data["question"] = question
+    data["question"] = _addressed(role, question)
     closing = (
         "最新の質問で求められた値だけを返してください。"
         if value_only(question)
