@@ -139,10 +139,21 @@ async def capture(mm, root, post, key, name):
     async with phone(mm) as ui:
         await ui.open()
         await ui.thread(root)
-        await ui.visible(post, key)
         topic = ui.page.locator("#threadViewerScrollContainer")
         require(await topic.locator(f'[id$="{root}"]').count() > 0)
-        require(await topic.get_by_text(key, exact=False).last.is_visible())
+        if post["props"].get("ghostco_brief"):
+            # Mattermost keeps the original text hidden next to the rendered note.
+            require(re.fullmatch("[a-z0-9]{26}", post["id"]))
+            article = topic.locator(
+                f'[id$="{post["id"]}"].post-message__text ~ .gc-rich.gc-brief:visible'
+            )
+            await article.wait_for(timeout=10000)
+            await article.scroll_into_view_if_needed()
+            body = await article.inner_text()
+            require(key in body and RULE in body)
+            require(await article.evaluate("e=>e.scrollWidth<=e.clientWidth+1"))
+        else:
+            require(key in await ui.visible(post, key))
         require(await topic.evaluate("e=>e.scrollWidth<=e.clientWidth+1"))
         await ui.capture("ghost-" + name)
 
