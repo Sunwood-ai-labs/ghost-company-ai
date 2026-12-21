@@ -103,3 +103,25 @@
         outline-offset:-4px !important;
     }
 }
+
+/* Keep the short refresh and unlink examples intact in narrow thread replies. */
+.gc-rich.gc-repository > p:last-of-type {text-wrap:balance; word-break:keep-all;}
+.gc-rich.gc-repository strong.gc-chat-command {
+    display:inline-block; box-sizing:border-box; max-width:100%; vertical-align:baseline;
+}
+.gc-rich.gc-repository .gc-repository-links {
+    display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center;
+    margin-top:8px; font-size:14px; line-height:1.45; overflow-wrap:anywhere;
+}
+.gc-repository-links bdi {flex-basis:100%; min-width:0; font-weight:600;}
+.gc-rich .gc-repository-links a {
+    display:inline-flex; align-items:center; min-height:36px; max-width:100%;
+    color:var(--link-color, currentColor); text-decoration:underline; text-underline-offset:3px;
+}
+.gc-repository-links a:focus-visible {outline:2px solid currentColor; outline-offset:2px;}
+@media (max-width:640px) {
+    .gc-rich .gc-repository-links a {min-height:44px;}
+}
+@media (forced-colors:active) {
+    .gc-rich .gc-repository-links a {color:LinkText;}
+}

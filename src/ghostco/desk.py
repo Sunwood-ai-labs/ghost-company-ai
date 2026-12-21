@@ -3,7 +3,7 @@
 import sqlite3
 from typing import TYPE_CHECKING
 
-from . import briefs, integrations, people, rules, skillbook, usage
+from . import briefs, forge_config, integrations, people, rules, skillbook, usage
 from .ledger import Scope
 
 if TYPE_CHECKING:
@@ -45,6 +45,8 @@ def respond(router: "Router", scope: Scope, text: str) -> str | briefs.Brief:
             }
             if router.harnesses:
                 available.add("model")
+            if forge_config.optional(cfg.home):
+                available.add("repo")
             return integrations.describe(
                 text, owner=cfg.owner, requester=scope.owner, available=available | {"mattermost"}
             )

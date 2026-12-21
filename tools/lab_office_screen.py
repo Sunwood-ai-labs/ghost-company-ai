@@ -423,8 +423,37 @@ async def _ready_desk(dialog, *, guest=False):
     controls = dialog.locator("details[data-command]")
     await controls.first.wait_for(state="visible", timeout=3500)
     cases = await dialog.locator('[data-private="case"]').count()
-    if await controls.count() != 8 or cases != int(not guest):
+    commands = await controls.evaluate_all("rows=>rows.map(row=>row.dataset.command)")
+    expected = [
+        "!models",
+        "!consult",
+        "!repo",
+        "!usage",
+        "!identity",
+        "!memory",
+        "!skill",
+        "!rule",
+        "!tools",
+    ]
+    if sorted(commands) != sorted(expected) or cases != int(not guest):
         raise _Failure("office_owner_menu_scope")
+
+
+async def _repository_guide(dialog, lang):
+    item = dialog.locator('details[data-command="!repo"]')
+    toggle = item.locator("summary")
+    await toggle.press("Enter")
+    suffix = "repositories.ja.md" if lang == "ja" else "repositories.md"
+    text = await item.inner_text()
+    if (
+        "!repo list" not in text
+        or "!repo link NAME issue 12 pr 15" not in text
+        or await item.locator("a").get_attribute("href")
+        != f"https://github.com/Sunwood-ai-labs/ghost-company-ai/blob/develop/docs/{suffix}"
+        or await dialog.evaluate("e=>e.scrollWidth>e.clientWidth+1")
+    ):
+        raise _Failure("office_repository_guide")
+    await toggle.press("Enter")
 
 
 async def _company(page, mm, path, dialog, guest):
@@ -434,6 +463,7 @@ async def _company(page, mm, path, dialog, guest):
         await _shot(page, mm, path.with_stem(path.stem + "-home"))
     await dialog.locator('[data-go="desk"]').click()
     await _ready_desk(dialog, guest=guest)
+    await _repository_guide(dialog, "ja")
     if "本人用ツール" not in await dialog.inner_text():
         raise _Failure("office_owner_menu_scope")
     models = dialog.locator('details[data-command="!models"] summary')
@@ -1328,6 +1358,7 @@ async def _english_gallery(page, mm, path, control, target):
 
     await open_section("desk")
     await _ready_desk(dialog)
+    await _repository_guide(dialog, "en")
     if "Owner tools" not in await dialog.inner_text():
         raise _Failure("office_owner_menu_english")
     models = dialog.locator('details[data-command="!models"] summary')

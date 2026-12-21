@@ -142,7 +142,18 @@ async def set_lab_avatars(mm, speakers):
         human = role in ("ceo", "observer")
         name = role if human else ("rin" if uid == mm.bot else HANDLES[role])
         require(profile["username"] == name and bool(profile.get("is_bot")) != human)
-    images = await render()
+    try:
+        images = await render()
+    except RuntimeError as exc:
+        # Never include driver details or access tokens in a public job log.
+        cause = exc.__context__ or exc
+        frames = [
+            f.lineno
+            for f in traceback.extract_tb(cause.__traceback__)
+            if Path(f.filename).name == "avatars.py"
+        ]
+        print(f"Avatar renderer: {type(cause).__name__} in avatars.py {frames}", flush=True)
+        raise
     images["observer"] = await observer_badge()
     require(set(images) == {role.lower() for role in audience} and len(set(images.values())) == 6)
     headers = {"Authorization": "Bearer " + mm.admin}

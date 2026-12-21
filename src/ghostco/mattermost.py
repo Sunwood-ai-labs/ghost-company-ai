@@ -490,6 +490,10 @@ class Mattermost:
             # Only the owner's private replies carry the exact public origin.
             props = {"ghostco_room": room, "ghostco_root": parent}
         if brief:
+            if text.repository is not None:
+                if kind or files:
+                    raise ValueError("資料とリポジトリ参照は別の返信にしてください。")
+                props["ghostco_repository"] = text.repository.payload()
             locale = await self.check_owner()
             message, alternate = text.localize(locale)
             props.update(
