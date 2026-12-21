@@ -68,6 +68,50 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("桜会議室", self.dm.sent[-1][1])
         self.assertTrue(self.dm.tickets.empty())
 
+    async def test_program_prompt_keeps_formatting_examples_out_of_file_requests(self):
+        systems = []
+
+        def answer(req):
+            system = json.loads(req.content)["messages"][0]["content"]
+            systems.append(system)
+            payload = json.dumps({"summary": "確認します。", "code": None})
+            return httpx.Response(200, json={"choices": [{"message": {"content": payload}}]})
+
+        self.router.model = Model(
+            ModelConfig("http://localhost/v1", "local"), transport=httpx.MockTransport(answer)
+        )
+        for num, request in enumerate(
+            [
+                "hello.txt に「テスト」とだけ書いてください。ファイルを1件作成してください。",
+                "Save this note to a file.",
+                "会議の準備についてアドバイスをください。",
+            ]
+        ):
+            key = f"request-{num}"
+            await self.send(key, request, root=key)
+            await asyncio.wait_for(self.router.active.task, 3)
+        self.assertEqual(len(systems), 3)
+        for system in systems[:2]:
+            self.assertNotIn("**見出し**", system)
+            self.assertIn("実行可能な Python", system)
+            self.assertIn("外部通信、公開", system)
+        self.assertIn("**見出し**", systems[-1])
+        self.assertTrue(self.dm.tickets.empty())
+
+    async def test_broken_program_stops_before_approval_and_host_preparation(self):
+        self.model.propose.side_effect = [Proposal("ファイルを作成", 'open("sensitive.txt", "w"')]
+        with patch.object(self.host, "prepare", wraps=self.host.prepare) as prepare:
+            await self.send("root", "ファイルを作成して")
+            run = self.router.active
+            await asyncio.wait_for(run.task, 3)
+        prepare.assert_not_called()
+        self.assertTrue(self.dm.tickets.empty())
+        self.assertEqual(self.ledger.get(run.job_id).state, "FAILED")
+        self.assertIn("構文", self.dm.sent[-1][1])
+        self.assertNotIn("sensitive", repr(self.dm.sent))
+        self.assertFalse(list(self.work.iterdir()))
+        self.assertEqual(self.model.propose.await_count, 1)
+
     async def test_one_word_request_cannot_ask_the_agent_for_a_program(self):
         self.model.propose.side_effect = [Proposal("LANTERN")]
         await self.send("root", "回答は英大文字の LANTERN の1語だけにしてください")

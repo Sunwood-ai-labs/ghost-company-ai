@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import re
+import warnings
 from collections import OrderedDict
 from collections.abc import Callable
 from contextlib import contextmanager
@@ -428,6 +429,15 @@ class Run:
         if not code:
             raise ValueError("実行コードがありません。")
         approval_code(code)
+        # Check the same bytes that would be sent for approval. Never repair or run them here.
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", SyntaxWarning)
+                compile(code, "<proposal>", "exec", dont_inherit=True)
+        except (SyntaxError, RecursionError, ValueError, OverflowError):
+            raise ModelError(
+                "この環境でPythonの構文を確認できませんでした。承認依頼は送らず、実行もしていません。"
+            ) from None
         db, host = self.router.ledger, self.router.host
         if verify:
             verify()
@@ -578,7 +588,12 @@ class Run:
                 if proposal.code is not None:
                     raise Halt("FAILED", "ファイル名の回答にプログラムを含めることはできません。")
             elif not turn and conversation.changes:
-                proposal = await self.propose(instructions, messages, changes=conversation.changes)
+                proposal = await self.propose(
+                    instructions,
+                    messages,
+                    changes=conversation.changes,
+                    program=bool(_WORK.search(text)),
+                )
             elif not turn and _wants_list(text):
                 proposal = await self.propose("", messages, report=True, outline=True)
                 if proposal.code is not None:
@@ -592,6 +607,8 @@ class Run:
                 if proposal.code is not None:
                     raise Halt("FAILED", "回答だけを求める依頼で実行の提案を拒否しました。")
                 proposal = replace(proposal, summary=_concise_answer(text, proposal.summary))
+            elif _WORK.search(text):
+                proposal = await self.propose(instructions, messages, program=True)
             else:
                 proposal = await self.propose(instructions, messages)
             if verbatim and not turn and proposal.code != verbatim:
