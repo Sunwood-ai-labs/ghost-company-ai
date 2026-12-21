@@ -67,6 +67,32 @@ def test_refuse_foreign_or_malformed_host_before_connect(tmp_path, url):
         _address(path)
 
 
+@pytest.mark.parametrize("field", ["busy", "current", "queues", "approvals", "_queued"])
+def test_idle_counts_real_work_and_unresolved_decisions_only(field):
+    import threading
+
+    from ghostco.native_console import _has_work
+
+    item = SimpleNamespace(
+        alive=True,
+        busy=set(),
+        current={},
+        queues={"idle": []},
+        _queued={},
+        approvals=SimpleNamespace(pending=list),
+        _ready=threading.Condition(),
+    )
+    service = SimpleNamespace(active=lambda: [item])
+    assert not _has_work(service)
+    if field == "approvals":
+        item.approvals.pending = lambda: ["pending"]
+    else:
+        setattr(item, field, {"one": [object()]})
+    assert _has_work(service)
+    item.alive = False
+    assert not _has_work(service)
+
+
 def test_no_duplicate_host(tmp_path):
     path = tmp_path / "host.json"
     assert _address(path) is None

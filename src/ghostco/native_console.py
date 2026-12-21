@@ -60,6 +60,22 @@ def _catalog(onboarding, models):
     return local
 
 
+def _has_work(service):
+    # Upstream's default keep_alive() treats an idle, registered Life as work.
+    # In this console only, let HostServer time out when no jobs need the host.
+    for life in service.active():
+        with life._ready:
+            if life.alive and (
+                life.busy
+                or life.current
+                or life._queued
+                or any(life.queues.values())
+                or life.approvals.pending()
+            ):
+                return True
+    return False
+
+
 def _serve(serve, running, idle):
     if running is not None:
         raise ValueError("host already running")
@@ -108,6 +124,9 @@ def main(action, idle=7200):
             )
         return 0
     if action == "serve":
+        from harness_agent.runtime.life import Service
+
+        Service.keep_alive = _has_work
         onboarding.offered = _catalog(onboarding, model_list)
         return _serve(serve, running, idle)
     if not running:
