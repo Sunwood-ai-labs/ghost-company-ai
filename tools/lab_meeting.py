@@ -79,8 +79,13 @@ def topic_result(role: str, text: str) -> str:
     }[role]
     if not re.search(signal, text, re.IGNORECASE):
         return "missing-topic"
-    if role == "QA" and not re.search(r"遠隔|リモート|配信先|受信側|受け手側|別拠点|他拠点", text):
-        return "missing-recipient"
+    if role == "QA":
+        if not re.search(r"遠隔|リモート|別拠点|他拠点", text):
+            return "missing-recipient"
+        if re.search(r"新入社員|(?:12|１２|十二)[人名]", text):
+            return "other-role"
+        if re.search(r"(?:説明会|本番|配信)(?:が|の)?終了(?:した)?後", text):
+            return "late-check"
     return "ok"
 
 
@@ -105,9 +110,15 @@ def inspect_request(payload, answers, private):
     data, _ = json.JSONDecoder().raw_decode(content[content.index('{"history":') :])
     if len(answers) < 3:
         require(role not in answers)
+        focused = {
+            "Dev": "登壇者のパソコンを会場の投影機に接続し",
+            "QA": "遠隔拠点にも音声を配信します",
+        }
+        if role in focused:
+            require(data.pop("assigned_excerpt") == focused[role])
         require(set(data) == {"question", "history", "shared_version_excerpt"})
         require(data["question"] == ADDRESSED[role] and data["history"] == [] and ASK not in body)
-        require(DOCUMENT in data["shared_version_excerpt"])
+        require(data["shared_version_excerpt"] == DOCUMENT)
     else:
         require(len(answers) == 3 and role == "Research")
         require(set(data) == {"question", "history"} and data["question"] == MORE)
@@ -117,6 +128,17 @@ def inspect_request(payload, answers, private):
     return role
 
 
+def relay_failure(error: Exception) -> str:
+    """Return only a fixed category. Transport exception text can contain private data."""
+    if isinstance(error, httpx.ReadTimeout):
+        return "read-timeout"
+    if isinstance(error, httpx.TransportError):
+        return "transport"
+    if isinstance(error, httpx.HTTPStatusError):
+        return "http-status"
+    return "validation"
+
+
 @asynccontextmanager
 async def proxy(base, private):
     require(re.fullmatch(r"http://127\.0\.0\.1:\d{1,5}/v1", base))
@@ -124,12 +146,15 @@ async def proxy(base, private):
     async with httpx.AsyncClient(timeout=89, trust_env=False) as client:
 
         async def relay(request):
+            start = asyncio.get_running_loop().time()
+            key = "request"
             try:
                 payload = await request.json()
                 role = inspect_request(payload, answers, private)
                 key = role if len(answers) < 3 else "followup"
                 require(key not in calls)
                 calls.append(key)
+                print(f"Meeting relay started {key}", flush=True)
                 response = await client.post(base + "/chat/completions", json=payload)
                 response.raise_for_status()
                 result = response.json()
@@ -147,6 +172,8 @@ async def proxy(base, private):
                 answers[key] = answer
                 return web.Response(body=response.content, content_type="application/json")
             except Exception as exc:  # noqa: BLE001 - keep request and credentials private
+                elapsed = round(asyncio.get_running_loop().time() - start, 1)
+                print(f"Meeting relay {key} {relay_failure(exc)} after {elapsed}s", flush=True)
                 failures.append(
                     [
                         f.lineno

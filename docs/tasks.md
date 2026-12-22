@@ -6,11 +6,11 @@
 
 ## タスクの進捗
 
-確認済み **94 / 101**　`█████████▎ 93.1%`
+確認済み **96 / 102**　`█████████▍ 94.1%`
 
-登録102件のうち対象外1件を除き、80件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
+登録103件のうち対象外1件を除き、81件のIssueに紐づく作業を集計しました。同じIssueに複数の作業がある場合は行ごとに数えます。
 
-一部 1 ・ 進行中 3 ・ 検証待ち 1 ・ 保留 2
+一部 1 ・ 進行中 2 ・ 保留 3
 
 以下はこの版の作業表で受入条件を確認した行数です。GitHubのマイルストーン集計や自動試験の成功数は加算しません。
 
@@ -38,7 +38,7 @@
 | v0.8.0 | 7 / 7 | `██████████ 100%` |
 | v0.8.1 | 1 / 1 | `██████████ 100%` |
 | v0.8.2 | 1 / 1 | `██████████ 100%` |
-| v0.8.3 | 0 / 1 | `·········· 0%` |
+| v0.8.3 | 2 / 2 | `██████████ 100%` |
 | 未定 | 0 / 6 | `·········· 0%` |
 
 ## 受入条件と根拠
@@ -141,12 +141,13 @@
 | [#92](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/92) | BOT92 | 開発 | v0.8.0 | 確認済み | 複数の個体で会話、反応、未読、資料の版とボードの競合を確かめる。Mattermostの非公開資料を勝手に渡さない | [資料](../docs/ghost-runtime.md) |
 | [#93](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/93) | BOT93 | 開発 | v0.8.0 | 確認済み | モデルの選択、試験用ACPクライアントとの通信、予算、承認範囲、管理画面を検査する。状態照会でインストールや起動を行わない | [資料](../docs/ghost-runtime.md) |
 | [#94](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/94) | BOT94 | 開発 | v0.8.0 | 確認済み | 隔離した会社で依頼を受け、複数担当の報告を元の数値と照合する。指摘の反映と手順の再利用まで記録する | [資料](../docs/ghost-runtime.md) |
-| [#95](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/95) | BOT95 | 開発 | 未定 | 進行中 | 許可した外部アカウントで認証と宛先を照合し、送達・取消・解除後の拒否と通信範囲を確認する | [資料](../docs/ghost-runtime.md) |
+| [#95](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/95) | BOT95 | 開発 | 未定 | 保留 | 実アカウントでの外部送達試験を今回の評価から除外。認証・送達・取消・解除後の拒否は未確認 | [資料](../docs/roadmap.md) |
 | [#96](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/96) | BOT96 | 運用 | 未定 | 進行中 | 継続運転の期間と停止条件を決め、予定の重複や担当別の引き継ぎと訂正件数を同等の条件で測定する | [資料](../docs/verification.md) |
 | [#97](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/97) | BOT97 | 開発 | 未定 | 進行中 | デスクトップアプリの入力優先と通知・待受・再起動後の復旧を実機で検証する | [資料](../docs/verification.md) |
 | [#98](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/98) | BOT98 | 開発 | v0.8.1 | 確認済み | Windowsの深い保存先で同じ会話の履歴とメモを再読し、停止後に別の会話で回答を受け取る | [資料](../docs/verification.md) |
 | [#99](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/99) | BOT99 | 開発 | v0.8.2 | 確認済み | 容量点検表を元の測定値と照合し、報告件数の相違と資料の差し替えを区別する | [資料](../docs/verification.md) |
-| [#100](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/100) | BOT100 | 開発 | v0.8.3 | 検証待ち | 引き継ぎ前に担当ごとの共有資料の未取得・差し替え・取得失敗を検出し、再取得後に本文を照合する | [資料](../docs/ghost-runtime.md) |
+| [#100](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/100) | BOT100 | 開発 | v0.8.3 | 確認済み | 引き継ぎ前に担当ごとの共有資料の未取得・差し替え・取得失敗を検出し、再取得後に本文を照合する | [資料](../docs/verification.md) |
+| [#101](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/101) | BOT101 | 開発 | v0.8.3 | 確認済み | 会議の原資料を維持し、検査役が担当外の設営や参加人数を混ぜず受信側の確認方法を提案する | [資料](../docs/verification.md) |
 
 ## 比較元からたどる
 
