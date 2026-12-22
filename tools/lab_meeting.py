@@ -128,6 +128,17 @@ def inspect_request(payload, answers, private):
     return role
 
 
+def relay_failure(error: Exception) -> str:
+    """Return only a fixed category. Transport exception text can contain private data."""
+    if isinstance(error, httpx.ReadTimeout):
+        return "read-timeout"
+    if isinstance(error, httpx.TransportError):
+        return "transport"
+    if isinstance(error, httpx.HTTPStatusError):
+        return "http-status"
+    return "validation"
+
+
 @asynccontextmanager
 async def proxy(base, private):
     require(re.fullmatch(r"http://127\.0\.0\.1:\d{1,5}/v1", base))
@@ -135,12 +146,15 @@ async def proxy(base, private):
     async with httpx.AsyncClient(timeout=89, trust_env=False) as client:
 
         async def relay(request):
+            start = asyncio.get_running_loop().time()
+            key = "request"
             try:
                 payload = await request.json()
                 role = inspect_request(payload, answers, private)
                 key = role if len(answers) < 3 else "followup"
                 require(key not in calls)
                 calls.append(key)
+                print(f"Meeting relay started {key}", flush=True)
                 response = await client.post(base + "/chat/completions", json=payload)
                 response.raise_for_status()
                 result = response.json()
@@ -158,6 +172,8 @@ async def proxy(base, private):
                 answers[key] = answer
                 return web.Response(body=response.content, content_type="application/json")
             except Exception as exc:  # noqa: BLE001 - keep request and credentials private
+                elapsed = round(asyncio.get_running_loop().time() - start, 1)
+                print(f"Meeting relay {key} {relay_failure(exc)} after {elapsed}s", flush=True)
                 failures.append(
                     [
                         f.lineno

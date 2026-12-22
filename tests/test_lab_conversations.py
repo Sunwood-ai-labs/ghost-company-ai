@@ -1,5 +1,7 @@
+import httpx
 import pytest
 
+from ghostco import meeting
 from tools import lab_dialogue as direct
 from tools import lab_inference as infer
 from tools import lab_meeting as group
@@ -45,6 +47,28 @@ from tools import lab_meeting as group
 )
 def test_case_facts(role, text, ok):
     assert group.on_topic(role, text) is ok
+
+
+def test_meeting_does_not_repeat_role_guidance_around_the_document():
+    characters = 0
+    for role in group.ROLES:
+        prompt = meeting.prompt(role, group.ASK, (), group.DOCUMENT)
+        system = meeting.instructions(role, group.ASK)
+        assert prompt.count(group.DOCUMENT) == 1
+        assert group.ADDRESSED[role] in prompt
+        assert meeting._ADVICE[role] not in prompt
+        characters += len(system) + len(prompt)
+    # Bound the whole three-person request for this exact brief, including all three copies.
+    assert characters <= 1900
+
+
+def test_relay_failure_does_not_print_inputs_or_exception_text():
+    for exc, label in (
+        (httpx.ReadTimeout("sensitive"), "read-timeout"),
+        (httpx.ConnectError("sensitive"), "transport"),
+        (ValueError("sensitive"), "validation"),
+    ):
+        assert group.relay_failure(exc) == label
 
 
 def test_meeting_diagnostics_reveal_a_reason_without_reproducing_a_reply():
