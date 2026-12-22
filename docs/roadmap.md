@@ -16,7 +16,9 @@
 
 [5部署17人の試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/100)で、3件目の資料が届いていなくても検査役が「すべて確認済み」という報告を受け入れました。運用者のスクリプトで、担当者ごとの取得記録と純正 Commons の本文を照合できるようにしました。未取得・変更・取得失敗の資料は、番号を確認して取り直せます。
 
-実アカウントでの外部接続は [#95](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/95)、長期運用と訂正の効果測定は [#96](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/96)、デスクトップ同梱版の実機検証は [#97](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/97) で追跡しています。
+日本語の会議では、[担当する話題に該当する箇所](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/101)が一つに絞れるときに、資料の全文と一緒にその一節をモデルに渡します。音声の検査案と投影機の準備を別々に提案できるか確認しました。
+
+[実アカウントでの外部送達試験](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/95)は保留し、今回の評価から除外しました。長期運用と訂正の効果測定は [#96](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/96)、デスクトップ同梱版の実機検証は [#97](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/97) で追跡しています。
 
 ## v0.8.2　点検表の照合と Grok の保存先
 
@@ -48,7 +50,7 @@
 
 [継続して確認する項目](https://github.com/Sunwood-ai-labs/ghost-company-ai/milestone/22)は、検証条件がそろってから判定します。
 
-- [#95 外部サービスへの接続](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/95) では、認証、相手への到達、解除後の拒否を実際の接続先で照合します。
+- [#95 外部サービスへの接続](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/95) は保留中です。実アカウントでの認証、相手への到達、取消・解除後の拒否は今回の評価に含めません。
 - [#96 業務と訂正の継続記録](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/96) では、日をまたいだ予定の実行と停止、引き継ぎ、訂正前後の件数と対象件数を確認します。
 - [#97 デスクトップと復旧](https://github.com/Sunwood-ai-labs/ghost-company-ai/issues/97) では、同梱アプリ、本人の入力優先、再起動と接続障害からの復帰を実機で確認します。
 

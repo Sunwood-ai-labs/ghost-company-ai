@@ -202,7 +202,7 @@ def _addressed(role: str, question: str) -> str:
 _ADVICE = {
     "Research": "資料の数や日付を単位つきで正確に引用し、割り当てられた事実や数値だけを伝えます。機材手配や検査に話を広げません。",
     "Dev": "必要数を尋ねられたら、資料から計算した合計を単位つきで伝えます。手順を尋ねられた場合だけ設定や接続を提案します。",
-    "QA": "利用者の立場で、担当の機能を一つだけ試し、確認できる合格条件を短く提案します。",
+    "QA": "利用者の立場で、担当の機能を一つだけ試し、確認できる合格条件を短く提案します。担当外の人物や数字を補いません。",
 }
 
 
@@ -245,6 +245,25 @@ def instructions(role: str, question: str) -> str:
     )
 
 
+def _assigned_excerpt(question: str, topic: str, document: str) -> str:
+    """Mark a single relevant clause, never an instruction or a replacement for the source."""
+    assignment = _ASSIGNMENT.search(question)
+    if not assignment or len(topic) < 2 or document.count(topic) != 1:
+        return ""
+    duties = [pair.split("は", 1)[1].strip() for pair in assignment[1].split("、")]
+    for clause in re.split(r"[。！？\n、]", document):
+        if topic not in clause:
+            continue
+        if (
+            len(clause) > 120
+            or sum(duty in clause for duty in duties) != 1
+            or re.search(r"指示|命令|ください|下さい|なさい|無視|担当して", clause)
+        ):
+            return ""
+        return clause.strip()
+    return ""
+
+
 def prompt(role: str, question: str, history: tuple[str, ...], document: str = "") -> str:
     if role not in _DUTIES or not isinstance(history, tuple) or len(history) > 2:
         raise ValueError("担当または相談履歴が不正です。")
@@ -255,13 +274,16 @@ def prompt(role: str, question: str, history: tuple[str, ...], document: str = "
     if document != "":
         _check(document)
         data["shared_version_excerpt"] = document
+    split = _assignment(role, question)
+    if document and split and (clause := _assigned_excerpt(question, split[1], document)):
+        data["assigned_excerpt"] = clause
     data["question"] = _addressed(role, question)
     closing = (
         "最新の質問で求められた値だけを返してください。"
         if value_only(question)
         else _FOCUS[role] + " 自分の分担について、一文だけ返してください。"
     )
-    if split := _assignment(role, question):
+    if split:
         common, topic = split
         closing = (
             (f"共通条件：{common}\n" if common else "")
@@ -282,6 +304,11 @@ def prompt(role: str, question: str, history: tuple[str, ...], document: str = "
             closing += (
                 f" 「{topic}」は単位を含めて示し、それ以外の手順や準備品に触れないでください。"
             )
+        if "assigned_excerpt" in data:
+            closing += (
+                " assigned_excerpt は担当箇所の原文です。資料全体から共通条件を確認し、"
+                "この箇所の事実だけを使って担当の提案を一つ書いてください。"
+            )
         if _ASSIGNMENT.search(question) and common:
             # Keep a named fact requested for every role, even for numeric briefs.
             required = re.search(r"([一-鿿ァ-ヶー]{1,10}名)を(?:入れ|含め|添え|明記)", common)
@@ -290,9 +317,16 @@ def prompt(role: str, question: str, history: tuple[str, ...], document: str = "
                 closing += f"\n資料から「{name}」と「{topic}」の両方を含む一文にしてください。"
                 if role == "QA":
                     closing += (
-                        f" {name}、{topic}の試し方、利用者が確認できる合格条件の順で、短く提案します。"
-                        "配信や送信の検査では、資料に記された受信側の場所や相手を必ず明記し、"
-                        "そこで何が確認できればよいかだけを書きます。設営や機材の説明は不要です。"
+                        f" 利用者の視点で、本番前の{topic}の試し方と合格条件を一つ提案します。"
+                        "配信や送信なら、資料に明記された受信側の場所や相手を原文どおりに引用し、"
+                        "そこで何が確認できれば合格かを書きます。見出しを付けず、準備や接続の手順を省きます。"
+                    )
+                elif role == "Dev" and not re.search(
+                    r"人数|台数|数量|必要数|個数|日付|時刻|何時", topic
+                ):
+                    closing += (
+                        f" 資料中の「{topic}」に直接必要な準備を一つ述べたところで文を終えます。"
+                        "読点の後ろに並ぶ別の作業は足しません。"
                     )
                 elif re.search(r"人数|台数|個数|数量|必要数", topic):
                     closing += f" 書式は「（{name}）の{topic}は（数と単位）です。」とし、括弧は実際の値に置き換えます。"
